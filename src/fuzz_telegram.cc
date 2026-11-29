@@ -10,7 +10,7 @@
 // harness calls Telegram::parse directly so those are visible.
 //
 //   make build_fuzz_clang
-//   build_debug/fuzztelegram fuzz_testcases/telegrams_clang
+//   build/<host>/fuzz_clang/fuzztelegram fuzz_testcases/telegrams_clang
 
 #include"wmbus.h"
 #include"meters.h"

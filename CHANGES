@@ -1,3 +1,17 @@
+
+New makefiles for building:
+
+./configure                        # Build with your default compiler
+CXX=/opt/fil/bin/fil++ ./configure # Build with the filc compiler
+make                               # builds release
+make release                       # Same as above
+make debug                         # Build a gdb debuggable version
+make asan                          # Build with asan to trap memory errors and more.
+
+make test                          # Test the release build
+make testd                         # Test the debug build
+make testa                         # Test the asan build
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.

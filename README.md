@@ -1008,27 +1008,33 @@ time that the MacOSX travis build is disabled for the moment.)
 
 `./configure && make && make test`
 
-Binary generated: `./build/wmbusmeters`
+Binary generated: `./build/x86_64-pc-linux-gnu/release/wmbusmeters`
+(the directory is named after the configured host). The latest build
+also links `./build/wmbusmeters` to its binary.
 
 `make install` will install this binary.
 
-`make HOST=arm` to cross compile from GNU/Linux to Raspberry PI.
+The compiler is chosen when configuring, eg `CXX=clang++ ./configure`
+or `CXX=/opt/fil/bin/fil++ ./configure` for the memory safe Fil-C.
+With Fil-C, librtlsdr and libusb are only used if Fil-C builds of them
+exist (rtlsdr dongles are not detected without librtlsdr). Use
+`--without-rtlsdr` or `--without-libusb` to build without them elsewhere.
 
-Binary generated: `./build_arm/wmbusmeters`
+`make debug` (or `make DEBUG=true`) builds `./build/<host>/debug/wmbusmeters`
+with -O0 and gcov coverage, `make testd` runs all tests with it.
 
-`make DEBUG=true`
-
-Binary generated: `./build_debug/wmbusmeters`
-
-`make testd` to run all tests using the debug build.
+`make asan` builds `./build/<host>/asan/wmbusmeters` with the address and
+undefined behaviour sanitizers, `make testa` runs all tests with it.
 
 Debug builds only work on FreeBSD if the compiler is LLVM. If your
-system default compiler is gcc, set `CXX=clang++` to the build
-environment to force LLVM to be used.
+system default compiler is gcc, configure with `CXX=clang++` to force
+LLVM to be used.
 
-`make DEBUG=true HOST=arm`
+To cross compile from GNU/Linux to Raspberry PI, configure for it and
+select it with HOST=arm:
+`./configure --host=arm-linux-gnueabihf && make HOST=arm`
 
-Binary generated: `./build_arm_debug/wmbusmeters`
+Binary generated: `./build/arm-unknown-linux-gnueabihf/release/wmbusmeters`
 
 # How to run fuzzing
 
@@ -1041,7 +1047,7 @@ make run_fuzz_difvifparser
 
 ```
 make build_fuzz_clang
-build_debug/fuzztelegram fuzz_testcases/telegrams_clang
+build/x86_64-pc-linux-gnu/fuzz_clang/fuzztelegram fuzz_testcases/telegrams_clang
 ```
 
 # System configuration

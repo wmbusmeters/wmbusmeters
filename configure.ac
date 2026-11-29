@@ -36,7 +36,11 @@ mkdir -p "$OUTPUT_ROOT"
 
 AC_LANG_PUSH([C++])
 
+# AC_PROG_CXX sets CXXFLAGS to "-g -O2" if empty, but the optimization level
+# belongs to the build type (release/debug/asan), so keep only what the user gave.
+USER_CXXFLAGS="$CXXFLAGS"
 AC_PROG_CXX
+CXXFLAGS="$USER_CXXFLAGS"
 
 AC_MSG_CHECKING([whether CXX is Clang])
 if $CXX --version 2>/dev/null | grep -qi clang; then
@@ -46,26 +50,123 @@ else
 fi
 AC_MSG_RESULT([$is_clangxx])
 
+# Fil-C (fil++) is a memory safe clang. Everything linked into the binary must
+# also be compiled with Fil-C, so the libraries are looked up in the Fil-C
+# prefix (eg /opt/fil/lib/pkgconfig) instead of the system ones.
+AC_MSG_CHECKING([whether CXX is Fil-C])
+if $CXX --version 2>/dev/null | grep -q 'Fil-C'; then
+    is_filc=yes
+    CXX_PATH="$(command -v $CXX)"
+    FILC_PREFIX="$(cd "$(dirname "$CXX_PATH")/.." && pwd)"
+    if test "x$PKG_CONFIG_LIBDIR" = "x"; then
+        PKG_CONFIG_LIBDIR="$FILC_PREFIX/lib/pkgconfig"
+        export PKG_CONFIG_LIBDIR
+    fi
+    AC_MSG_RESULT([yes, using libraries from $PKG_CONFIG_LIBDIR])
+else
+    is_filc=no
+    AC_MSG_RESULT([no])
+fi
+
 if test "x$GXX" = "xyes" && test "x$is_clangxx" = "xno"; then
     CXXFLAGS="$CXXFLAGS -fdump-tree-optimized"
 fi
+
+AC_CHECK_TOOL([STRIP], [strip], [true])
 
 PKG_CHECK_MODULES([LIBXML], [libxml-2.0 >= 2.0])
 AC_SUBST(LIBXML_CFLAGS)
 AC_SUBST(LIBXML_LIBS)
 
-PKG_CHECK_MODULES([LIBRTLSDR], [librtlsdr >= 0.6])
+# librtlsdr and libusb are required, except for Fil-C where they are only used
+# if a Fil-C build of them exists. Use --without-rtlsdr/--without-libusb to skip them.
+if test "x$is_filc" = "xyes"; then
+    LIB_DEFAULT=check
+else
+    LIB_DEFAULT=yes
+fi
+
+AC_ARG_WITH([rtlsdr],
+  [AS_HELP_STRING([--without-rtlsdr], [build without librtlsdr, rtlsdr dongles cannot be detected])],
+  [], [with_rtlsdr=$LIB_DEFAULT])
+
+HAVE_RTLSDR=no
+if test "x$with_rtlsdr" = "xyes"; then
+    PKG_CHECK_MODULES([LIBRTLSDR], [librtlsdr >= 0.6])
+    HAVE_RTLSDR=yes
+elif test "x$with_rtlsdr" = "xcheck"; then
+    PKG_CHECK_MODULES([LIBRTLSDR], [librtlsdr >= 0.6], [HAVE_RTLSDR=yes],
+                      [AC_MSG_WARN([librtlsdr not found, building without rtlsdr support])])
+fi
+if test "x$HAVE_RTLSDR" = "xyes"; then
+    LIBRTLSDR_CFLAGS="$LIBRTLSDR_CFLAGS -DHAVE_RTLSDR"
+else
+    LIBRTLSDR_CFLAGS=""
+    LIBRTLSDR_LIBS=""
+fi
 AC_SUBST(LIBRTLSDR_CFLAGS)
 AC_SUBST(LIBRTLSDR_LIBS)
 
-PKG_CHECK_MODULES([LIBUSB], [libusb-1.0 >= 1.0])
+AC_ARG_WITH([libusb],
+  [AS_HELP_STRING([--without-libusb], [do not link with libusb])],
+  [], [with_libusb=$LIB_DEFAULT])
+
+HAVE_LIBUSB=no
+if test "x$with_libusb" = "xyes"; then
+    PKG_CHECK_MODULES([LIBUSB], [libusb-1.0 >= 1.0])
+    HAVE_LIBUSB=yes
+elif test "x$with_libusb" = "xcheck"; then
+    PKG_CHECK_MODULES([LIBUSB], [libusb-1.0 >= 1.0], [HAVE_LIBUSB=yes],
+                      [AC_MSG_WARN([libusb not found, building without libusb])])
+fi
+if test "x$HAVE_LIBUSB" != "xyes"; then
+    LIBUSB_CFLAGS=""
+    LIBUSB_LIBS=""
+fi
 AC_SUBST(LIBUSB_CFLAGS)
 AC_SUBST(LIBUSB_LIBS)
+
+# The build types: make release (the default), make debug (gcov coverage) and
+# make asan (AddressSanitizer and UndefinedBehaviorSanitizer). Fil-C is memory
+# safe by itself and supports neither the sanitizers nor gcov.
+CXXFLAGS_release="-O2 -g"
+LDFLAGS_release=""
+if test "x$is_filc" = "xyes"; then
+    CXXFLAGS_debug="-O0 -g"
+    LDFLAGS_debug=""
+    ENABLE_ASAN=no
+else
+    CXXFLAGS_debug="-O0 -ggdb -fprofile-arcs -ftest-coverage"
+    LDFLAGS_debug="--coverage"
+    ENABLE_ASAN=yes
+fi
+CXXFLAGS_asan="-O0 -ggdb -fsanitize=address,undefined -fno-omit-frame-pointer"
+LDFLAGS_asan="-fsanitize=address,undefined"
+
+if test "x$is_clangxx" = "xyes"; then
+    GCOV="llvm-cov gcov"
+else
+    GCOV="gcov"
+fi
+
+AC_SUBST(CXX)
+AC_SUBST(STRIP)
+AC_SUBST(GCOV)
+AC_SUBST(ENABLE_ASAN)
+AC_SUBST(HAVE_RTLSDR)
+AC_SUBST(HAVE_LIBUSB)
+AC_SUBST(CXXFLAGS_release)
+AC_SUBST(CXXFLAGS_debug)
+AC_SUBST(CXXFLAGS_asan)
+AC_SUBST(LDFLAGS_release)
+AC_SUBST(LDFLAGS_debug)
+AC_SUBST(LDFLAGS_asan)
 
 AC_SUBST(CONF_NAME)
 
 AC_SUBST(CFLAGS)
 AC_SUBST(CXXFLAGS)
+AC_SUBST(LDFLAGS)
 AC_CONFIG_FILES([$OUTPUT_ROOT/spec.gmk:$SRC_ROOT/autoconf/spec.gmk.in])
 
 # Make sure config.status ends up in the build directory instead of the src root.
@@ -73,4 +174,8 @@ CONFIG_STATUS="$OUTPUT_ROOT/config.status"
 # Write out spec.gmk and build/Makefile
 AC_OUTPUT
 
-echo "version: $($CXX --version | head -1)"
+echo "configured: $OUTPUT_ROOT"
+echo "compiler:   $CXX ($($CXX --version | head -1))"
+echo "rtlsdr:     $HAVE_RTLSDR"
+echo "libusb:     $HAVE_LIBUSB"
+echo "asan:       $ENABLE_ASAN"

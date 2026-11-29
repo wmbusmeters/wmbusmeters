@@ -8,14 +8,20 @@ This file provides guidance to AI coding agents when working with code in this r
 # First-time setup (run once after clone)
 ./configure
 
-# Standard build
+# Standard build, build/<host>/release/wmbusmeters, the latest build is linked from build/wmbusmeters
 make
 
-# Debug build (ASAN + gcov coverage)
-make DEBUG=true
+# Another compiler is chosen when configuring, eg Fil-C
+CXX=/opt/fil/bin/fil++ ./configure && make
+
+# Debug build (-O0 + gcov coverage), also make DEBUG=true
+make debug
+
+# AddressSanitizer + UBSan build (not with Fil-C)
+make asan
 
 # Cross-compile for Raspberry Pi ARM
-make HOST=arm
+./configure --host=arm-linux-gnueabihf && make HOST=arm
 
 # Remove build artifacts
 make clean

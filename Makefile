@@ -13,12 +13,23 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-# To compile for Raspberry PI ARM:
-# make HOST=arm
+# Configure first, the compiler is picked up by configure:
+#   ./configure                         (or CXX=clang++ ./configure, CXX=/opt/fil/bin/fil++ ./configure)
 #
-# To build with debug information:
-# make DEBUG=true
-# make DEBUG=true HOST=arm
+# Then build one of the build types:
+#   make  or  make release   build/<conf>/release/wmbusmeters
+#   make debug               build/<conf>/debug/wmbusmeters, -O0 with gcov coverage
+#   make DEBUG=true          the same as make debug
+#   make asan                build/<conf>/asan/wmbusmeters, AddressSanitizer + UBSan
+#   make profile             build/<conf>/profile/wmbusmeters, gprof (also PROFILE=true)
+#
+# <conf> is the configured host, eg x86_64-pc-linux-gnu. The latest build links
+# build/wmbusmeters, build/wmbusmetersd and build/testinternals to its binaries.
+#
+# To compile for Raspberry PI ARM, configure for it and select it with HOST=arm (or CONF=<conf>):
+#   ./configure --host=arm-linux-gnueabihf
+#   make HOST=arm
+#
 # Collect telegrams and other data for perf testing.
 # make COLLECT=true
 
@@ -28,56 +39,77 @@ DEFAULT_CONF_DIR?=/etc
 DEFAULT_DEAMON_DRIVER_DOWNLOAD_DIR?=/var/lib/wmbusmeters/wmbusmeters.drivers.d/downloaded
 DEFAULT_USER_DRIVER_DOWNLOAD_DIR?=.local/share/wmbusmeters/wmbusmeters.drivers.d
 
-include $(wildcard build/*/spec.gmk)
+# Pick the configuration: CONF=<conf>, HOST=arm, or else the native one (or the only one).
+CONF_SPECS:=$(wildcard build/*/spec.gmk)
+ifneq ($(CONF),)
+    SPEC:=$(wildcard build/$(CONF)/spec.gmk)
+else ifeq "$(HOST)" "arm"
+    SPEC:=$(firstword $(filter build/arm%,$(CONF_SPECS)))
+else
+    NATIVE_CONF:=$(shell sh autoconf/config.guess 2>/dev/null)
+    SPEC:=$(firstword $(filter build/$(NATIVE_CONF)/spec.gmk,$(CONF_SPECS)) $(CONF_SPECS))
+endif
 
+ifneq (,$(SPEC))
+    include $(SPEC)
+endif
+
+NO_CONF_GOALS:=clean clean_executables distclean clean_cc
 ifeq (,$(CONF_NAME))
-    $(error Run configure first!)
+    ifeq (,$(MAKECMDGOALS))
+        $(error Run configure first!)
+    endif
+    ifneq (,$(filter-out $(NO_CONF_GOALS),$(MAKECMDGOALS)))
+        $(error Run configure first!)
+    endif
 endif
 
-ifeq "$(HOST)" "arm"
-    CXX?=arm-linux-gnueabihf-g++
-    STRIP?=arm-linux-gnueabihf-strip
-    BUILD=build_arm
-    DEBARCH=armhf
+# The build type comes from the goal (make debug), then DEBUG=true/PROFILE=true,
+# or TYPE=<type> (used by the fuzz builds), else release.
+TYPE_GOALS:=$(filter release debug asan profile,$(MAKECMDGOALS))
+ifneq (1,$(words $(TYPE_GOALS)))
+    ifneq (0,$(words $(TYPE_GOALS)))
+        $(error Build one type at a time, not: $(TYPE_GOALS))
+    endif
+endif
+
+ifeq ($(TYPE),)
+    ifneq (,$(TYPE_GOALS))
+        TYPE:=$(TYPE_GOALS)
+    else ifneq (,$(filter testa,$(MAKECMDGOALS)))
+        TYPE:=asan
+    else ifneq (,$(filter testd testdriverd gcov lcov,$(MAKECMDGOALS)))
+        TYPE:=debug
+    else ifeq "$(DEBUG)" "true"
+        TYPE:=debug
+    else ifeq "$(PROFILE)" "true"
+        TYPE:=profile
+    else
+        TYPE:=release
+    endif
+endif
+
+ifeq ($(TYPE),asan)
+    ifneq ($(ENABLE_ASAN),yes)
+        $(error The asan build is not available with $(CXX), see the asan line printed by configure)
+    endif
+endif
+
+CXXFLAGS_profile?=-O0 -ggdb -fno-omit-frame-pointer -fprofile-arcs -pg
+LDFLAGS_profile?=-pg --coverage
+CXXFLAGS_fuzz?=-O2 -g
+LDFLAGS_fuzz?=
+
+# DEBUG_FLAGS and DEBUG_LDFLAGS can be overridden on the command line (see build_fuzz_clang).
+DEBUG_FLAGS?=$(CXXFLAGS_$(TYPE))
+DEBUG_LDFLAGS?=$(LDFLAGS_$(TYPE))
+
+BUILD:=build/$(CONF_NAME)/$(TYPE)
+
+ifeq ($(TYPE),release)
+    STRIP_BINARY=$(STRIP) $(BUILD)/wmbusmeters
 else
-    CXX?=g++
-    STRIP?=strip
-#--strip-unneeded --remove-section=.comment --remove-section=.note
-    BUILD=build
-    DEBARCH=amd64
-endif
-
-ifeq "$(DEBUG)" "true"
-    DEBUG_FLAGS=-O0 -ggdb -fsanitize=address -fno-omit-frame-pointer -fprofile-arcs -ftest-coverage
     STRIP_BINARY=
-    STRIP_ADMIN=
-    BUILD:=$(BUILD)_debug
-    ifneq '' '$(findstring clang++,$(CXX))'
-        DEBUG_LDFLAGS=-fsanitize=address --coverage
-        GCOV?=llvm-cov gcov
-    else
-        DEBUG_LDFLAGS=-lasan -lgcov --coverage
-        GCOV?=gcov
-    endif
-else
-    ifeq "$(PROFILE)" "true"
-        DEBUG_FLAGS=-O0 -ggdb -fno-omit-frame-pointer -fprofile-arcs -pg
-        STRIP_BINARY=
-        STRIP_ADMIN=
-        BUILD:=$(BUILD)_profile
-        ifneq '' '$(findstring clang++,$(CXX))'
-            DEBUG_LDFLAGS=
-            GCOV=To_run_gcov_add_DEBUG=true
-        else
-            DEBUG_LDFLAGS=-lgcov --coverage
-            GCOV=To_run_gcov_add_DEBUG=true
-        endif
-    else
-        # Release build
-        DEBUG_FLAGS=-O2 -g
-        STRIP_BINARY=cp $(BUILD)/wmbusmeters $(BUILD)/wmbusmeters.g; $(STRIP) $(BUILD)/wmbusmeters
-        GCOV=To_run_gcov_add_DEBUG=true
-    endif
 endif
 
 ifeq "$(COLLECT)" "true"
@@ -86,7 +118,9 @@ else
     COLLECT_FLAGS=
 endif
 
+ifneq (,$(CONF_NAME))
 $(shell mkdir -p $(BUILD))
+endif
 
 define DQUOTE
 "
@@ -142,7 +176,7 @@ endif
 $(info Building $(VERSION))
 
 FUZZFLAGS ?= -DFUZZING=false
-CXXFLAGS ?= $(EXTRA_CXXFLAGS) $(DEBUG_FLAGS) $(FUZZFLAGS) -fPIC -Wall -Werror=format-security -Wno-unused-function
+CXXFLAGS ?= $(DEBUG_FLAGS) $(EXTRA_CXXFLAGS) $(FUZZFLAGS) -fPIC -Wall -Werror=format-security -Wno-unused-function
 
 # Inject default paths
 CXXFLAGS +=\
@@ -153,7 +187,7 @@ CXXFLAGS +=\
 # Additional fedora rpm package build flags
 # -O2 -flto=auto -ffat-lto-objects -fexceptions -g -grecord-gcc-switches -pipe -Wall -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -Wp,-D_GLIBCXX_ASSERTIONS -fstack-protector-strong -mtune=generic -fasynchronous-unwind-tables -fstack-clash-protection -fcf-protection
 CXXFLAGS += -I$(BUILD) -Isrc $(LIBXML_CFLAGS) $(LIBRTLSDR_CFLAGS) $(LIBUSB_CFLAGS) $(COLLECT_FLAGS)
-LDFLAGS  ?= $(DEBUG_LDFLAGS)
+LDFLAGS  ?= $(DEBUG_LDFLAGS) $(EXTRA_LDFLAGS)
 LDFLAGS  += $(LIBXML_LIBS) $(LIBRTLSDR_LIBS) $(LIBUSB_LIBS)
 
 #ifeq ($(shell uname -s),Darwin)
@@ -161,19 +195,19 @@ LDFLAGS  += $(LIBXML_LIBS) $(LIBRTLSDR_LIBS) $(LIBUSB_LIBS)
 #    LDFLAGS  += -L$(shell brew --prefix)/lib
 #endif
 
-$(BUILD)/%.o: src/%.cc $(wildcard src/%.h)
+$(BUILD)/%.o: src/%.cc $(wildcard src/%.h) $(SPEC)
 	$(CXX) $(CXXFLAGS) $< -MMD -c -o $@
 
-$(BUILD)/%.o: src/%.c $(wildcard src/%.h)
+$(BUILD)/%.o: src/%.c $(wildcard src/%.h) $(SPEC)
 	$(CXX) -fpermissive $(CXXFLAGS) $< -MMD -c -o $@
 
-$(BUILD)/%.o: src/utils/%.cc $(wildcard src/utils/%.h)
+$(BUILD)/%.o: src/utils/%.cc $(wildcard src/utils/%.h) $(SPEC)
 	$(CXX) $(CXXFLAGS) $< -MMD -c -o $@
 
-$(BUILD)/%.o: src/wmbus/%.cc $(wildcard src/wmbus/%.h)
+$(BUILD)/%.o: src/wmbus/%.cc $(wildcard src/wmbus/%.h) $(SPEC)
 	$(CXX) $(CXXFLAGS) $< -MMD -c -o $@
 
-$(BUILD)/%.o: src/crypto/%.cc $(wildcard src/crypto/%.h)
+$(BUILD)/%.o: src/crypto/%.cc $(wildcard src/crypto/%.h) $(SPEC)
 	$(CXX) $(CXXFLAGS) $< -MMD -c -o $@
 
 PROG_OBJS:=\
@@ -241,7 +275,14 @@ else
 endif
 DRIVER_OBJS:=$(patsubst src/%.cc,$(BUILD)/%.o,$(DRIVER_OBJS))
 
-all: $(BUILD)/wmbusmeters $(BUILD)/wmbusmetersd $(BUILD)/wmbusmeters.g $(BUILD)/testinternals
+all: $(TYPE)
+
+BINARIES:=$(BUILD)/wmbusmeters $(BUILD)/wmbusmetersd $(BUILD)/wmbusmeters.g $(BUILD)/testinternals
+
+# Build the type and link build/wmbusmeters, build/wmbusmetersd and build/testinternals to it.
+release debug asan profile: $(BINARIES)
+	@for b in wmbusmeters wmbusmetersd testinternals; do ln -sfn $(CONF_NAME)/$(TYPE)/$$b build/$$b; done
+	@echo "build/wmbusmeters -> $(BUILD)/wmbusmeters"
 
 # Create a local binary only package.
 deb_local:
@@ -309,8 +350,8 @@ $(BUILD)/authors.h:
 $(BUILD)/wmbusmeters.g: $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/main.o $(BUILD)/short_manual.h
 	$(CXX) $(DEBUG_FLAGS) -o $(BUILD)/wmbusmeters.g $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/main.o $(LDFLAGS) -lpthread
 
-# Production build will have debug information stripped. ~1.5M size binary.
-# DEBUG=true builds, which has address sanitizer code, will always keep the debug information.
+# The release build will have debug information stripped. ~1.5M size binary.
+# The debug, asan and profile builds always keep the debug information.
 $(BUILD)/wmbusmeters: $(BUILD)/wmbusmeters.g
 	cp $(BUILD)/wmbusmeters.g $(BUILD)/wmbusmeters
 	$(STRIP_BINARY)
@@ -374,40 +415,45 @@ $(BUILD)/%.benchmark: $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/%.benchmark.o
 	$(CXX) $(DEBUG_FLAGS) -o $@ $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/$*.benchmark.o $(LDFLAGS) -lpthread
 
 clean_executables:
-	rm -rf build/wmbusmeters* build_arm/wmbusmeters* build_debug/wmbusmeters* build_arm_debug/wmbusmeters* *~
-	rm -rf build/testinternal* build_arm/testinternal* build_debug/testinternal* build_arm_debug/testinternal*
+	rm -rf build/wmbusmeters* build/*/*/wmbusmeters* build_arm/wmbusmeters* build_debug/wmbusmeters* build_arm_debug/wmbusmeters* *~
+	rm -rf build/testinternal* build/*/*/testinternal* build_arm/testinternal* build_debug/testinternal* build_arm_debug/testinternal*
 	$(RM) testaes/test_input.txt testaes/test_stderr.txt
 	$(RM) testoutput/test_expected.txt testoutput/test_input.txt \
           testoutput/test_response.txt testoutput/test_responses.txt \
           testoutput/test_stderr.txt
 
+# Remove all builds but keep the configurations (build/*/spec.gmk).
 clean:
-	rm -rf build/* build_arm/* build_debug/* build_arm_debug/* build_profile/* *~
+	rm -rf build/*/release build/*/debug build/*/asan build/*/profile build/*/fuzz build/*/fuzz_clang
+	rm -f build/wmbusmeters build/wmbusmetersd build/testinternals build/xmq build/simulation*.txt
+	rm -f build/*.o build/*.d build/*.optimized build/*.gcno build/*.gcda build/*.h build/wmbusmeters.g
+	rm -rf build_arm/* build_debug/* build_arm_debug/* build_profile/* *~
 	$(RM) testaes/test_input.txt testaes/test_stderr.txt
 	$(RM) testoutput/test_expected.txt testoutput/test_input.txt \
           testoutput/test_response.txt testoutput/test_responses.txt \
           testoutput/test_stderr.txt
 
+# Remove the configurations too.
 distclean: clean
+	rm -rf build/*
 	$(RM) config.log
 
 clean_cc:
 	find . -name "*.gcov" -delete
 	find . -name "*.gcda" -delete
 
-# This generates annotated source files ending in .gcov
-# inside the build_debug where non-executed source lines are marked #####
+# This generates annotated source files ending in .gcov inside build/<conf>/debug
+# where non-executed source lines are marked #####. Run make debug and testd first.
 gcov:
-	@if [ "$(DEBUG)" = "" ]; then echo "You have to run \"make gcov DEBUG=true\""; exit 1; fi
-	$(GCOV) -o build_debug $(PROG_OBJS) $(DRIVER_OBJS)
-	mv *.gcov build_debug
+	$(GCOV) -o $(BUILD) $(PROG_OBJS) $(DRIVER_OBJS)
+	mv *.gcov $(BUILD)
 
 lcov:
-	@if [ "$(DEBUG)" = "" ]; then echo "You have to run \"make lcov DEBUG=true\""; exit 1; fi
-	lcov --directory . -c --no-external --output-file build_debug/lcov.info
-	(cd build_debug; genhtml lcov.info)
-	xdg-open build_debug/src/index.html
+	lcov --directory $(BUILD) -c --no-external --output-file $(BUILD)/lcov.info
+	(cd $(BUILD); genhtml lcov.info)
+	xdg-open $(BUILD)/src/index.html
 
+# Test the latest build (build/wmbusmeters).
 test: build/xmq
 	@./test.sh build/wmbusmeters
 
@@ -421,13 +467,16 @@ enable_address_randomization:
 	echo 2 | sudo tee /proc/sys/kernel/randomize_va_space
 
 testd: build/xmq
-	@./test.sh build_debug/wmbusmeters
+	@./test.sh $(BUILD)/wmbusmeters
+
+testa: build/xmq
+	@./test.sh $(BUILD)/wmbusmeters
 
 testdriver: build/xmq
 	@./tests/test_drivers.sh build/wmbusmeters driver_${DRIVER}.cc
 
 testdriverd: build/xmq
-	@./tests/test_drivers.sh build_debug/wmbusmeters driver_${DRIVER}.cc
+	@./tests/test_drivers.sh $(BUILD)/wmbusmeters driver_${DRIVER}.cc
 
 update_manufacturers:
 	@./scripts/download_dlms.sh
@@ -444,26 +493,29 @@ afl_prepared:  AFLplusplus/src/afl-cc.c
 	(cd AFLplusplus; make)
 	touch afl_prepared
 
+FUZZ_BUILD:=build/$(CONF_NAME)/fuzz
+FUZZ_CLANG_BUILD:=build/$(CONF_NAME)/fuzz_clang
+
 build_fuzz: afl_prepared
-	$(MAKE) AFL_HARDEN=1 CXX=$(AFL_HOME)/afl-g++-fast FUZZFLAGS=-DFUZZING=true $(BUILD)/fuzz
-	$(MAKE) AFL_HARDEN=1 CXX=$(AFL_HOME)/afl-g++-fast FUZZFLAGS=-DFUZZING=true $(BUILD)/wmbusmeters
+	$(MAKE) TYPE=fuzz AFL_HARDEN=1 CXX=$(AFL_HOME)/afl-g++-fast FUZZFLAGS=-DFUZZING=true $(FUZZ_BUILD)/fuzz
+	$(MAKE) TYPE=fuzz AFL_HARDEN=1 CXX=$(AFL_HOME)/afl-g++-fast FUZZFLAGS=-DFUZZING=true $(FUZZ_BUILD)/wmbusmeters
 
 # In-process libFuzzer harness over Telegram::parse, built with clang +
 # AddressSanitizer + UndefinedBehaviorSanitizer. Complements the AFL targets
 # above (AFL_HARDEN is not a sanitizer and counts exit() as a clean exit).
 #   make build_fuzz_clang
-#   build_debug/fuzztelegram fuzz_testcases/telegrams_clang
+#   build/<conf>/fuzz_clang/fuzztelegram fuzz_testcases/telegrams_clang
 build_fuzz_clang:
-	$(MAKE) DEBUG=true CXX=clang++ FUZZFLAGS=-DFUZZING=true EXTRA_CXXFLAGS="-g" \
+	$(MAKE) TYPE=fuzz_clang CXX=clang++ FUZZFLAGS=-DFUZZING=true EXTRA_CXXFLAGS="-g" \
 	  DEBUG_FLAGS="-O1 -g -fno-omit-frame-pointer -fno-pie -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined" \
 	  DEBUG_LDFLAGS="-fsanitize=fuzzer,address,undefined -no-pie" \
-	  build_debug/fuzztelegram
+	  $(FUZZ_CLANG_BUILD)/fuzztelegram
 
 run_fuzz_difvifparser:
-	${AFL_HOME}/afl-fuzz -i fuzz_testcases/difvifparser -o fuzz_findings_difvifparser/ build/fuzz
+	${AFL_HOME}/afl-fuzz -i fuzz_testcases/difvifparser -o fuzz_findings_difvifparser/ $(FUZZ_BUILD)/fuzz
 
 run_fuzz_telegrams: extract_fuzz_telegram_seeds
-	${AFL_HOME}/afl-fuzz -i fuzz_testcases/telegrams -o fuzz_findings_telegrams/ build/wmbusmeters --listento=any stdin
+	${AFL_HOME}/afl-fuzz -i fuzz_testcases/telegrams -o fuzz_findings_telegrams/ $(FUZZ_BUILD)/wmbusmeters --listento=any stdin
 
 extract_fuzz_telegram_seeds:
 	@cat drivers/src/*.xmq | grep ".*telegram.*=" | tr -d '_' | sed 's|.*telegram = ||' > $(BUILD)/seeds
@@ -509,4 +561,4 @@ build/xmq: 3rdparty/xmq/build/default/release/xmq
 # Include dependency information generated by gcc in a previous compile.
 include $(wildcard $(patsubst %.o,%.d,$(PROG_OBJS) $(DRIVER_OBJS)))
 
-.PHONY: deb test testd deploy release_major release_minor release_rc collect_copyrights
+.PHONY: all release debug asan profile deb test testd testa deploy release_major release_minor release_rc collect_copyrights

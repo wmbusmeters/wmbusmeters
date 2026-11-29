@@ -612,12 +612,23 @@ ac_subst_vars='LTLIBOBJS
 LIBOBJS
 CFLAGS
 CONF_NAME
+LDFLAGS_asan
+LDFLAGS_debug
+LDFLAGS_release
+CXXFLAGS_asan
+CXXFLAGS_debug
+CXXFLAGS_release
+HAVE_LIBUSB
+HAVE_RTLSDR
+ENABLE_ASAN
+GCOV
 LIBUSB_LIBS
 LIBUSB_CFLAGS
 LIBRTLSDR_LIBS
 LIBRTLSDR_CFLAGS
 LIBXML_LIBS
 LIBXML_CFLAGS
+STRIP
 OBJEXT
 EXEEXT
 ac_ct_CXX
@@ -678,6 +689,8 @@ SHELL'
 ac_subst_files=''
 ac_user_opts='
 enable_option_checking
+with_rtlsdr
+with_libusb
 '
       ac_precious_vars='build_alias
 host_alias
@@ -1314,6 +1327,13 @@ if test -n "$ac_init_help"; then
      short | recursive ) echo "Configuration of wmbusmeters wmbusmeters:";;
    esac
   cat <<\_ACEOF
+
+Optional Packages:
+  --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
+  --without-PACKAGE       do not use PACKAGE (same as --with-PACKAGE=no)
+  --without-rtlsdr        build without librtlsdr, rtlsdr dongles cannot be
+                          detected
+  --without-libusb        do not link with libusb
 
 Some influential environment variables:
   PKG_CONFIG  path to pkg-config utility
@@ -2395,6 +2415,9 @@ ac_link='$CXX -o conftest$ac_exeext $CXXFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ex
 ac_compiler_gnu=$ac_cv_cxx_compiler_gnu
 
 
+# AC_PROG_CXX sets CXXFLAGS to "-g -O2" if empty, but the optimization level
+# belongs to the build type (release/debug/asan), so keep only what the user gave.
+USER_CXXFLAGS="$CXXFLAGS"
 
 
 
@@ -3046,6 +3069,7 @@ ac_compile='$CXX -c $CXXFLAGS $CPPFLAGS conftest.$ac_ext >&5'
 ac_link='$CXX -o conftest$ac_exeext $CXXFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
 ac_compiler_gnu=$ac_cv_cxx_compiler_gnu
 
+CXXFLAGS="$USER_CXXFLAGS"
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether CXX is Clang" >&5
 printf %s "checking whether CXX is Clang... " >&6; }
@@ -3057,9 +3081,135 @@ fi
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $is_clangxx" >&5
 printf "%s\n" "$is_clangxx" >&6; }
 
+# Fil-C (fil++) is a memory safe clang. Everything linked into the binary must
+# also be compiled with Fil-C, so the libraries are looked up in the Fil-C
+# prefix (eg /opt/fil/lib/pkgconfig) instead of the system ones.
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether CXX is Fil-C" >&5
+printf %s "checking whether CXX is Fil-C... " >&6; }
+if $CXX --version 2>/dev/null | grep -q 'Fil-C'; then
+    is_filc=yes
+    CXX_PATH="$(command -v $CXX)"
+    FILC_PREFIX="$(cd "$(dirname "$CXX_PATH")/.." && pwd)"
+    if test "x$PKG_CONFIG_LIBDIR" = "x"; then
+        PKG_CONFIG_LIBDIR="$FILC_PREFIX/lib/pkgconfig"
+        export PKG_CONFIG_LIBDIR
+    fi
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes, using libraries from $PKG_CONFIG_LIBDIR" >&5
+printf "%s\n" "yes, using libraries from $PKG_CONFIG_LIBDIR" >&6; }
+else
+    is_filc=no
+    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
 if test "x$GXX" = "xyes" && test "x$is_clangxx" = "xno"; then
     CXXFLAGS="$CXXFLAGS -fdump-tree-optimized"
 fi
+
+if test -n "$ac_tool_prefix"; then
+  # Extract the first word of "${ac_tool_prefix}strip", so it can be a program name with args.
+set dummy ${ac_tool_prefix}strip; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_STRIP+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$STRIP"; then
+  ac_cv_prog_STRIP="$STRIP" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_STRIP="${ac_tool_prefix}strip"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+fi ;;
+esac
+fi
+STRIP=$ac_cv_prog_STRIP
+if test -n "$STRIP"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $STRIP" >&5
+printf "%s\n" "$STRIP" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+fi
+if test -z "$ac_cv_prog_STRIP"; then
+  ac_ct_STRIP=$STRIP
+  # Extract the first word of "strip", so it can be a program name with args.
+set dummy strip; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_ac_ct_STRIP+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$ac_ct_STRIP"; then
+  ac_cv_prog_ac_ct_STRIP="$ac_ct_STRIP" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_ac_ct_STRIP="strip"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+fi ;;
+esac
+fi
+ac_ct_STRIP=$ac_cv_prog_ac_ct_STRIP
+if test -n "$ac_ct_STRIP"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_ct_STRIP" >&5
+printf "%s\n" "$ac_ct_STRIP" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+  if test "x$ac_ct_STRIP" = x; then
+    STRIP="true"
+  else
+    case $cross_compiling:$ac_tool_warned in
+yes:)
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: using cross tools not prefixed with host triplet" >&5
+printf "%s\n" "$as_me: WARNING: using cross tools not prefixed with host triplet" >&2;}
+ac_tool_warned=yes ;;
+esac
+    STRIP=$ac_ct_STRIP
+  fi
+else
+  STRIP="$ac_cv_prog_STRIP"
+fi
+
 
 
 pkg_failed=no
@@ -3155,6 +3305,27 @@ fi
 
 
 
+# librtlsdr and libusb are required, except for Fil-C where they are only used
+# if a Fil-C build of them exists. Use --without-rtlsdr/--without-libusb to skip them.
+if test "x$is_filc" = "xyes"; then
+    LIB_DEFAULT=check
+else
+    LIB_DEFAULT=yes
+fi
+
+
+# Check whether --with-rtlsdr was given.
+if test ${with_rtlsdr+y}
+then :
+  withval=$with_rtlsdr;
+else case e in #(
+  e) with_rtlsdr=$LIB_DEFAULT ;;
+esac
+fi
+
+
+HAVE_RTLSDR=no
+if test "x$with_rtlsdr" = "xyes"; then
 
 pkg_failed=no
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for LIBRTLSDR" >&5
@@ -3246,9 +3417,104 @@ else
 printf "%s\n" "yes" >&6; }
 
 fi
+    HAVE_RTLSDR=yes
+elif test "x$with_rtlsdr" = "xcheck"; then
+
+pkg_failed=no
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for LIBRTLSDR" >&5
+printf %s "checking for LIBRTLSDR... " >&6; }
+
+if test -n "$LIBRTLSDR_CFLAGS"; then
+    pkg_cv_LIBRTLSDR_CFLAGS="$LIBRTLSDR_CFLAGS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"librtlsdr >= 0.6\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "librtlsdr >= 0.6") 2>&5
+  ac_status=$?
+  printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_LIBRTLSDR_CFLAGS=`$PKG_CONFIG --cflags "librtlsdr >= 0.6" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+if test -n "$LIBRTLSDR_LIBS"; then
+    pkg_cv_LIBRTLSDR_LIBS="$LIBRTLSDR_LIBS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"librtlsdr >= 0.6\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "librtlsdr >= 0.6") 2>&5
+  ac_status=$?
+  printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_LIBRTLSDR_LIBS=`$PKG_CONFIG --libs "librtlsdr >= 0.6" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
 
 
 
+if test $pkg_failed = yes; then
+   	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+
+if $PKG_CONFIG --atleast-pkgconfig-version 0.20; then
+        _pkg_short_errors_supported=yes
+else
+        _pkg_short_errors_supported=no
+fi
+        if test $_pkg_short_errors_supported = yes; then
+	        LIBRTLSDR_PKG_ERRORS=`$PKG_CONFIG --short-errors --print-errors --cflags --libs "librtlsdr >= 0.6" 2>&1`
+        else
+	        LIBRTLSDR_PKG_ERRORS=`$PKG_CONFIG --print-errors --cflags --libs "librtlsdr >= 0.6" 2>&1`
+        fi
+	# Put the nasty error message in config.log where it belongs
+	echo "$LIBRTLSDR_PKG_ERRORS" >&5
+
+	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: librtlsdr not found, building without rtlsdr support" >&5
+printf "%s\n" "$as_me: WARNING: librtlsdr not found, building without rtlsdr support" >&2;}
+elif test $pkg_failed = untried; then
+     	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: librtlsdr not found, building without rtlsdr support" >&5
+printf "%s\n" "$as_me: WARNING: librtlsdr not found, building without rtlsdr support" >&2;}
+else
+	LIBRTLSDR_CFLAGS=$pkg_cv_LIBRTLSDR_CFLAGS
+	LIBRTLSDR_LIBS=$pkg_cv_LIBRTLSDR_LIBS
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+printf "%s\n" "yes" >&6; }
+	HAVE_RTLSDR=yes
+fi
+fi
+if test "x$HAVE_RTLSDR" = "xyes"; then
+    LIBRTLSDR_CFLAGS="$LIBRTLSDR_CFLAGS -DHAVE_RTLSDR"
+else
+    LIBRTLSDR_CFLAGS=""
+    LIBRTLSDR_LIBS=""
+fi
+
+
+
+
+# Check whether --with-libusb was given.
+if test ${with_libusb+y}
+then :
+  withval=$with_libusb;
+else case e in #(
+  e) with_libusb=$LIB_DEFAULT ;;
+esac
+fi
+
+
+HAVE_LIBUSB=no
+if test "x$with_libusb" = "xyes"; then
 
 pkg_failed=no
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for LIBUSB" >&5
@@ -3340,6 +3606,123 @@ else
 printf "%s\n" "yes" >&6; }
 
 fi
+    HAVE_LIBUSB=yes
+elif test "x$with_libusb" = "xcheck"; then
+
+pkg_failed=no
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for LIBUSB" >&5
+printf %s "checking for LIBUSB... " >&6; }
+
+if test -n "$LIBUSB_CFLAGS"; then
+    pkg_cv_LIBUSB_CFLAGS="$LIBUSB_CFLAGS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"libusb-1.0 >= 1.0\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "libusb-1.0 >= 1.0") 2>&5
+  ac_status=$?
+  printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_LIBUSB_CFLAGS=`$PKG_CONFIG --cflags "libusb-1.0 >= 1.0" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+if test -n "$LIBUSB_LIBS"; then
+    pkg_cv_LIBUSB_LIBS="$LIBUSB_LIBS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"libusb-1.0 >= 1.0\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "libusb-1.0 >= 1.0") 2>&5
+  ac_status=$?
+  printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_LIBUSB_LIBS=`$PKG_CONFIG --libs "libusb-1.0 >= 1.0" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+
+
+
+if test $pkg_failed = yes; then
+   	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+
+if $PKG_CONFIG --atleast-pkgconfig-version 0.20; then
+        _pkg_short_errors_supported=yes
+else
+        _pkg_short_errors_supported=no
+fi
+        if test $_pkg_short_errors_supported = yes; then
+	        LIBUSB_PKG_ERRORS=`$PKG_CONFIG --short-errors --print-errors --cflags --libs "libusb-1.0 >= 1.0" 2>&1`
+        else
+	        LIBUSB_PKG_ERRORS=`$PKG_CONFIG --print-errors --cflags --libs "libusb-1.0 >= 1.0" 2>&1`
+        fi
+	# Put the nasty error message in config.log where it belongs
+	echo "$LIBUSB_PKG_ERRORS" >&5
+
+	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: libusb not found, building without libusb" >&5
+printf "%s\n" "$as_me: WARNING: libusb not found, building without libusb" >&2;}
+elif test $pkg_failed = untried; then
+     	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: libusb not found, building without libusb" >&5
+printf "%s\n" "$as_me: WARNING: libusb not found, building without libusb" >&2;}
+else
+	LIBUSB_CFLAGS=$pkg_cv_LIBUSB_CFLAGS
+	LIBUSB_LIBS=$pkg_cv_LIBUSB_LIBS
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+printf "%s\n" "yes" >&6; }
+	HAVE_LIBUSB=yes
+fi
+fi
+if test "x$HAVE_LIBUSB" != "xyes"; then
+    LIBUSB_CFLAGS=""
+    LIBUSB_LIBS=""
+fi
+
+
+
+# The build types: make release (the default), make debug (gcov coverage) and
+# make asan (AddressSanitizer and UndefinedBehaviorSanitizer). Fil-C is memory
+# safe by itself and supports neither the sanitizers nor gcov.
+CXXFLAGS_release="-O2 -g"
+LDFLAGS_release=""
+if test "x$is_filc" = "xyes"; then
+    CXXFLAGS_debug="-O0 -g"
+    LDFLAGS_debug=""
+    ENABLE_ASAN=no
+else
+    CXXFLAGS_debug="-O0 -ggdb -fprofile-arcs -ftest-coverage"
+    LDFLAGS_debug="--coverage"
+    ENABLE_ASAN=yes
+fi
+CXXFLAGS_asan="-O0 -ggdb -fsanitize=address,undefined -fno-omit-frame-pointer"
+LDFLAGS_asan="-fsanitize=address,undefined"
+
+if test "x$is_clangxx" = "xyes"; then
+    GCOV="llvm-cov gcov"
+else
+    GCOV="gcov"
+fi
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -4506,5 +4889,9 @@ printf "%s\n" "$as_me: WARNING: unrecognized options: $ac_unrecognized_opts" >&2
 fi
 
 
-echo "version: $($CXX --version | head -1)"
+echo "configured: $OUTPUT_ROOT"
+echo "compiler:   $CXX ($($CXX --version | head -1))"
+echo "rtlsdr:     $HAVE_RTLSDR"
+echo "libusb:     $HAVE_LIBUSB"
+echo "asan:       $ENABLE_ASAN"
 
