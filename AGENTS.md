@@ -462,7 +462,7 @@ To reproduce CI locally: `./configure && make && make test` plus `cd drivers && 
 ## Dependencies
 - `xmq` CLI tool in PATH — required by `drivers/generate.sh`, `drivers/Makefile`, and all test scripts; built from `3rdparty/xmq/` via `make build/xmq`
 - `jq` — required by `test.sh`
-- `librtlsdr`, `libusb`, `libxml2`, `libxslt` — required by `./configure`
+- `librtlsdr`, `libusb` — required by `./configure`
 - C++17 compiler (g++ or clang++)
 
 ## Writing pull requests

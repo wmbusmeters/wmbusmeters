@@ -74,10 +74,6 @@ fi
 
 AC_CHECK_TOOL([STRIP], [strip], [true])
 
-PKG_CHECK_MODULES([LIBXML], [libxml-2.0 >= 2.0])
-AC_SUBST(LIBXML_CFLAGS)
-AC_SUBST(LIBXML_LIBS)
-
 # librtlsdr and libusb are required, except for Fil-C where they are only used
 # if a Fil-C build of them exists. Use --without-rtlsdr/--without-libusb to skip them.
 if test "x$is_filc" = "xyes"; then

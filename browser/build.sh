@@ -5,8 +5,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SRC="$SCRIPT_DIR/../src"
 OUT="$SCRIPT_DIR/dist"
 BUILD="$SCRIPT_DIR/build"
-LIBXML2="$SCRIPT_DIR/../3rdparty/libxml2"
-LIBXML2_A="$LIBXML2/.libs/libxml2.a"
 WASM_OPT_FLAGS="-O4 --converge --strip-debug --strip-dwarf --strip-producers"
 VERSION="$(git describe --tags --dirty --always)-wasm"
 COMMIT="$(git rev-parse --short HEAD)"
@@ -18,7 +16,7 @@ mkdir -p "$OUT" "$BUILD"
 echo "#define VERSION \"$VERSION\"" > $BUILD/version.h
 echo "#define COMMIT \"$COMMIT\"" >> $BUILD/version.h
 
-CXX_FLAGS="-std=c++20 -Wall -Wextra -O2 -flto -I$SRC -I$BUILD -I$SCRIPT_DIR -I$LIBXML2/include -D__EMSCRIPTEN_BUILD__ -Dexit=wm_exit_trap -include ./usleep_async.h -include $BUILD/version.h"
+CXX_FLAGS="-std=c++20 -Wall -Wextra -O2 -flto -I$SRC -I$BUILD -I$SCRIPT_DIR -D__EMSCRIPTEN_BUILD__ -Dexit=wm_exit_trap -include ./usleep_async.h -include $BUILD/version.h"
 
 BUILD_SIGNATURE="emcc=$EMCC_VERSION
 flags=$CXX_FLAGS"
@@ -26,7 +24,6 @@ flags=$CXX_FLAGS"
 if [ ! -f "$BUILD_SIGNATURE_FILE" ] || [ "$(cat "$BUILD_SIGNATURE_FILE")" != "$BUILD_SIGNATURE" ]; then
     echo "==> Emscripten build inputs changed, rebuilding browser cache..."
     rm -f "$BUILD"/*.o
-    rm -f "$LIBXML2_A"
     printf '%s\n' "$BUILD_SIGNATURE" > "$BUILD_SIGNATURE_FILE"
 fi
 
@@ -73,42 +70,11 @@ d
 }' wmbusmeters.html.template > wmbusmeters.html
 echo "==> Inserted authors into wmbusmeters.html"
 
-# ── 1. libxml2 ────────────────────────────────────────
-if [ ! -f "$LIBXML2_A" ]; then
-  echo "==> Building libxml2 for WASM..."
-
-  if [ ! -d "$LIBXML2" ] || [ -z "$(ls -A "$LIBXML2" 2>/dev/null)" ]; then
-    echo "INFO: Missing libxml2 sources in $LIBXML2"
-    echo "INFO: Cloning from https://gitlab.gnome.org/GNOME/libxml2.git"
-    mkdir -p "$SCRIPT_DIR/../3rdparty"
-    git clone https://gitlab.gnome.org/GNOME/libxml2.git "$LIBXML2"
-  fi
-
-  cd "$LIBXML2"
-  if [ ! -f "./configure" ]; then
-    if [ -x "./autogen.sh" ]; then
-      ./autogen.sh
-    elif [ -x "./autogen" ]; then
-      ./autogen
-    else
-      echo "ERROR: Neither ./configure nor ./autogen(.sh) found in $LIBXML2"
-      exit 1
-    fi
-  fi
-  emconfigure ./configure --enable-static --disable-shared --without-http --without-ftp \
-    --without-modules --without-python --without-zlib --without-lzma --without-threads \
-    --without-iconv --without-icu --host=wasm32-unknown-emscripten
-  emmake make -j$(nproc)
-  cd "$SCRIPT_DIR"
-else
-  echo "==> libxml2 already built, skipping"
-fi
-
 # ── 2. xmq.c ─────────────────────────────────────────
 XMQ_OBJ="$BUILD/xmq.o"
 if [ ! -f "$XMQ_OBJ" ] || [ "$SRC/xmq.c" -nt "$XMQ_OBJ" ]; then
     echo "  [compile] xmq.c" >&2
-    emcc -O2 -flto  -I"$SRC" -I"$LIBXML2/include" -c "$SRC/xmq.c" -o "$XMQ_OBJ"
+    emcc -O2 -flto  -I"$SRC" -c "$SRC/xmq.c" -o "$XMQ_OBJ"
 fi
 
 # ── 3. Core + Drivers + wmbus devices + bus ───────────
@@ -169,7 +135,6 @@ echo "==> Linking wmbusmeters WASM..."
 
 em++ \
   $ALL_OBJS \
-  "$LIBXML2_A" \
   -flto \
   -lidbfs.js \
   -s FORCE_FILESYSTEM=1 \
