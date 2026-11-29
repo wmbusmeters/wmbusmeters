@@ -20,6 +20,7 @@
 #include"meters.h"
 #include"units.h"
 #include"xmq.h"
+#include"xmq_foreach.h"
 
 #include"utils/fs.h"
 
@@ -264,9 +265,8 @@ struct MeterConfigEach
     bool keep_going;
 };
 
-static XMQProceed meterConfigEach(XMQDoc *doc, XMQNode *node, void *user_data)
+static XMQProceed meterConfigEach(XMQDoc *doc, XMQNode *node, MeterConfigEach *each)
 {
-    MeterConfigEach *each = (MeterConfigEach*) user_data;
 
     const char *key_c = xmqGetName(node);
     if (!key_c) return each->keep_going ? XMQ_CONTINUE : XMQ_STOP;
@@ -313,7 +313,7 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
                 MeterConfigEach each;
                 each.m = &m;
                 each.keep_going = true;
-                xmqForeachRel(doc, "*", meterConfigEach, &each, mn);
+                xmq_foreach(doc, "*", meterConfigEach, &each, mn);
                 abort_meter = !each.keep_going;
             }
             if (!pok)
@@ -1009,9 +1009,8 @@ struct GlobalConfigEach
     Configuration *c;
 };
 
-static XMQProceed wmbusMetersConfigEach(XMQDoc *doc, XMQNode *node, void *user_data)
+static XMQProceed wmbusMetersConfigEach(XMQDoc *doc, XMQNode *node, GlobalConfigEach *each)
 {
-    GlobalConfigEach *each = (GlobalConfigEach*) user_data;
 
     const char *key_c = xmqGetName(node);
     if (!key_c) return XMQ_CONTINUE;
@@ -1080,7 +1079,7 @@ shared_ptr<Configuration> loadConfiguration(string root, ConfigOverrides overrid
             {
                 GlobalConfigEach each;
                 each.c = c;
-                xmqForeachRel(doc, "*", wmbusMetersConfigEach, &each, rpok);
+                xmq_foreach(doc, "*", wmbusMetersConfigEach, &each, rpok);
                 xmq_ok = true;
             }
             if (!pok)

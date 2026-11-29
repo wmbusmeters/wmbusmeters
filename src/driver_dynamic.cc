@@ -16,6 +16,7 @@
 */
 
 #include"driver_dynamic.h"
+#include"xmq_foreach.h"
 #include"always.h"
 #include"log.h"
 #include"meters_common_implementation.h"
@@ -158,11 +159,11 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
 
         di->setDynamic(file, doc);
 
-        xmqForeach(doc, "/driver/detect/mvt", (XMQNodeCallback)add_detect, di);
-        xmqForeach(doc, "/driver/compact_frame_formats/difvif", (XMQNodeCallback)add_compact_frame_format, di);
-        xmqForeach(doc, "/driver/mfct_tpl_status_bits", (XMQNodeCallback)add_mfct_tpl_status, di);
-        xmqForeach(doc, "/driver/default_keys/key", (XMQNodeCallback)add_default_key, di);
-        xmqForeach(doc, "/driver/flags/flag", (XMQNodeCallback)add_flag, di);
+        xmq_foreach(doc, "/driver/detect/mvt", add_detect, di);
+        xmq_foreach(doc, "/driver/compact_frame_formats/difvif", add_compact_frame_format, di);
+        xmq_foreach(doc, "/driver/mfct_tpl_status_bits", add_mfct_tpl_status, di);
+        xmq_foreach(doc, "/driver/default_keys/key", add_default_key, di);
+        xmq_foreach(doc, "/driver/flags/flag", add_flag, di);
 
         if (!deprecated_by)
         {
@@ -181,8 +182,9 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
     }
     catch (...)
     {
-        xmqFreeDoc(doc);
-        di->setDynamic(file, NULL);
+        // Once setDynamic has been called the doc is owned (and freed) by di.
+        if (di->getDynamicDriver() == doc) di->setDynamic(file, NULL);
+        else xmqFreeDoc(doc);
         return false;
     }
 }
@@ -228,9 +230,9 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
             }
         }
 
-        xmqForeach(doc, "/driver/templates/template_field", (XMQNodeCallback)add_template_field, this);
-        xmqForeach(doc, "/driver/library/use", (XMQNodeCallback)add_use, this);
-        xmqForeach(doc, "/driver/fields/field", (XMQNodeCallback)add_field, this);
+        xmq_foreach(doc, "/driver/templates/template_field", add_template_field, this);
+        xmq_foreach(doc, "/driver/library/use", add_use, this);
+        xmq_foreach(doc, "/driver/fields/field", add_field, this);
 
         // If a status field has INCLUDE_TPL_STATUS and a lookup but no matcher,
         // use that lookup to decode manufacturer-specific TPL status bits.
@@ -247,7 +249,7 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
     }
     catch(...)
     {
-        xmqFreeDoc(doc);
+        // The doc is owned by the DriverInfo and shared by all meters using this driver.
     }
 
     if (driverInfo()->hasError())
@@ -567,7 +569,7 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     // Now find all matchers.
     FieldMatcher match = FieldMatcher::build();
     dd->tmp_matcher_ = &match;
-    int num_matches = xmqForeachRel(doc, "match", (XMQNodeCallback)add_match, dd, field);
+    int num_matches = xmq_foreach(doc, "match", add_match, dd, field);
     // Check if there were any matches at all, if not, then disable the matcher.
     match.active = num_matches > 0;
 
@@ -617,12 +619,12 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     dd->tmp_lookup_ = &lookup;
 
     vector<XMQNode*> field_lookup_nodes;
-    xmqForeachRel(doc, "lookup", (XMQNodeCallback)collect_node, &field_lookup_nodes, field);
+    xmq_foreach(doc, "lookup", collect_node, &field_lookup_nodes, field);
 
     vector<XMQNode*> template_lookup_nodes;
     if (template_field_node)
     {
-        xmqForeachRel(doc, "lookup", (XMQNodeCallback)collect_node, &template_lookup_nodes, template_field_node);
+        xmq_foreach(doc, "lookup", collect_node, &template_lookup_nodes, template_field_node);
     }
 
     size_t num_lookup_nodes = field_lookup_nodes.size() > template_lookup_nodes.size() ?
@@ -748,8 +750,8 @@ XMQProceed DriverDynamic::add_match(XMQDoc *doc, XMQNode *match, DriverDynamic *
     checked_set_tariffnr_range(xmqGetStringRel(doc, "tariff_nr", match), fm, dd);
     checked_set_subunitnr_range(xmqGetStringRel(doc, "subunit_nr", match), fm, dd);
 
-    xmqForeachRel(doc, "add_combinable", (XMQNodeCallback)add_combinable, dd, match);
-    xmqForeachRel(doc, "add_combinable_raw", (XMQNodeCallback)add_combinable_raw, dd, match);
+    xmq_foreach(doc, "add_combinable", add_combinable, dd, match);
+    xmq_foreach(doc, "add_combinable_raw", add_combinable_raw, dd, match);
 
     return XMQ_CONTINUE;
 }
@@ -908,12 +910,12 @@ XMQProceed DriverDynamic::add_lookup(XMQDoc *doc, XMQNode *lookup, DriverDynamic
     }
     rule.set(DefaultMessage(default_message));
 
-    xmqForeachRel(doc, "map", (XMQNodeCallback)add_map, dd, lookup);
+    xmq_foreach(doc, "map", add_map, dd, lookup);
     if (fallback)
     {
         // Inherit the template's map{} entries too, merging them with the field's own.
         // A field's own entry for a given bit/value wins over the template's.
-        xmqForeachRel(doc, "map", (XMQNodeCallback)add_inherited_map, dd, fallback);
+        xmq_foreach(doc, "map", add_inherited_map, dd, fallback);
     }
 
     dd->tmp_lookup_->add(rule);
@@ -949,7 +951,7 @@ XMQProceed DriverDynamic::add_mfct_tpl_status(XMQDoc *doc, XMQNode *node, Driver
     rule.set(MaskBits(mask_bits));
     rule.set(DefaultMessage(default_message));
 
-    xmqForeachRel(doc, "map", (XMQNodeCallback)add_mfct_tpl_status_map, &rule, node);
+    xmq_foreach(doc, "map", add_mfct_tpl_status_map, &rule, node);
 
     Translate::Lookup lookup;
     lookup.add(rule);
