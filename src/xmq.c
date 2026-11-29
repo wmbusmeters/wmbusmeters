@@ -10242,9 +10242,11 @@ XMQReturnNode xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQN
 
 XMQReturnNode xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns)
 {
+    assert(key);
+    assert(value);
     XMQReturnNode rn = xmqAddElement(doq, parent, key, ns);
     if (rn.status != XMQ_OK) return rn;
-    if (value && *value) xml_node_append_child(rn.node, xml_node_new_text(doq->dom_, value));
+    xml_node_append_child(rn.node, xml_node_new_text(doq->dom_, value));
     return rn;
 }
 
