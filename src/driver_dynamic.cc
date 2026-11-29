@@ -324,7 +324,7 @@ XMQProceed DriverDynamic::add_detect(XMQDoc *doc, XMQNode *detect, DriverInfo *d
 
     if (version > 255 || version < 0)
     {
-        warning("(driver) error in %s, bad version in mvt triplet: %02x\n"
+        warning("(driver) error in %s, bad version in mvt triplet: %02lx\n"
                 "%s\n"
                 "The version must be a hex value from 00 to ff, or * as a wildcard.\n"
                 "%s\n",
@@ -337,7 +337,7 @@ XMQProceed DriverDynamic::add_detect(XMQDoc *doc, XMQNode *detect, DriverInfo *d
 
     if (type > 255 || type < 0)
     {
-        warning("(driver) error in %s, bad type in mvt triplet: %02x\n"
+        warning("(driver) error in %s, bad type in mvt triplet: %02lx\n"
                 "%s\n"
                 "The type must be a hex value from 00 to ff, or * as a wildcard.\n"
                 "%s\n",
@@ -349,7 +349,7 @@ XMQProceed DriverDynamic::add_detect(XMQDoc *doc, XMQNode *detect, DriverInfo *d
     }
 
     string mfct_flag = manufacturerFlag(mfct_code);
-    debug("(driver) %s register detection from \"%s\" mvt=%s,%02x,%02x\n",
+    debug("(driver) %s register detection from \"%s\" mvt=%s,%02lx,%02lx\n",
           di->name().str().c_str(),
           di->getDynamicFileName().c_str(),
           mfct_flag.c_str(),
@@ -929,7 +929,7 @@ XMQProceed DriverDynamic::add_mfct_tpl_status_map(XMQDoc *doc, XMQNode *map, Tra
 
     if (!name || !value_s || !test_s) return XMQ_CONTINUE;
 
-    uint64_t value = strtoul(value_s, NULL, 0);
+    uint64_t value = strtoull(value_s, NULL, 0);
     TestBit test = (strcasecmp(test_s, "set") == 0) ? TestBit::Set : TestBit::NotSet;
 
     rule->add(Translate::Map(value, name, test));
@@ -942,7 +942,7 @@ XMQProceed DriverDynamic::add_mfct_tpl_status(XMQDoc *doc, XMQNode *node, Driver
     const char *mask_bits_s = xmqGetStringRel(doc, "mask_bits", node);
     const char *default_message = xmqGetStringRel(doc, "default_message", node);
 
-    uint64_t mask_bits = mask_bits_s ? strtoul(mask_bits_s, NULL, 0) : 0xff;
+    uint64_t mask_bits = mask_bits_s ? strtoull(mask_bits_s, NULL, 0) : 0xff;
     if (!default_message) default_message = "OK";
 
     Translate::Rule rule("TPL_STS", Translate::MapType::BitToString);
@@ -1820,7 +1820,7 @@ uint64_t checked_mask_bits(const char *mask_bits_s, DriverDynamic *dd)
         throw 1;
     }
 
-    uint64_t mask = strtol(mask_bits_s, NULL, 16);
+    uint64_t mask = strtoull(mask_bits_s, NULL, 16);
 
     return mask;
 }
@@ -1840,7 +1840,7 @@ uint64_t checked_value(const char *value_s, DriverDynamic *dd)
         throw 1;
     }
 
-    uint64_t value = strtol(value_s, NULL, 16);
+    uint64_t value = strtoull(value_s, NULL, 16);
 
     return value;
 }

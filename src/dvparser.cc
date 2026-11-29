@@ -2482,14 +2482,14 @@ double DVEntry::getCounter(DVEntryCounterType ct)
 string DVEntry::str()
 {
     string s =
-        tostrprintf("%d: %s %s vif=%x %s%s st=%d ta=%d su=%d",
+        tostrprintf("%d: %s %s vif=%x %s%s st=%llu ta=%d su=%d",
                     offset,
                     dif_vif_key.str().c_str(),
                     toString(measurement_type),
                     vif.intValue(),
                     combinable_vifs.size() > 0 ? "HASCOMB ":"",
                     combinable_vifs_raw.size() > 0 ? "HASCOMBRAW ":"",
-                    storage_nr.uint64Value(),
+                    (unsigned long long)storage_nr.uint64Value(),
                     tariff_nr.intValue(),
                     subunit_nr.intValue()
             );

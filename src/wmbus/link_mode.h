@@ -36,7 +36,7 @@
 // The im871a can for example receive C1a, but it is unclear if there are any meters that use it.
 
 #define LIST_OF_LINK_MODES \
-    X(Any,any,--anylinkmode,(~0UL)) \
+    X(Any,any,--anylinkmode,(~UINT64_C(0))) \
     X(MBUS,mbus,--mbus,(1UL<<1))    \
     X(S1,s1,--s1,      (1UL<<2))    \
     X(S1m,s1m,--s1m,   (1UL<<3))    \

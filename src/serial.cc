@@ -1334,7 +1334,7 @@ void *SerialCommunicationManagerImp::timerLoop()
             if (diff > exit_after_seconds_)
             {
                 // Running time limit hit, now stop.
-                verbose("(serial) exit after %ld seconds\n", diff);
+                verbose("(serial) exit after %lld seconds\n", (long long)diff);
                 stop();
                 break;
             }
@@ -1384,7 +1384,7 @@ void *SerialCommunicationManagerImp::eventLoop()
         // Perform a select call every second.
         struct timeval timeout { 1, 0 };
 
-        trace("[SERIAL] select timeout %d s\n", timeout.tv_sec);
+        trace("[SERIAL] select timeout %lld s\n", (long long)timeout.tv_sec);
 
         int max_fd = 0;
         for (shared_ptr<SerialDevice> &sp : serial_devices_)

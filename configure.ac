@@ -74,6 +74,21 @@ fi
 
 AC_CHECK_TOOL([STRIP], [strip], [true])
 
+# On 32 bit systems (eg Debian i386) time_t can still be 32 bit, which cannot
+# represent dates after 2038 (meters send dates like 2127-01-01). glibc 2.34+
+# switches to a 64 bit time_t with _TIME_BITS=64, which requires _FILE_OFFSET_BITS=64.
+AC_CHECK_SIZEOF([time_t], [], [#include <time.h>])
+if test "x$ac_cv_sizeof_time_t" = "x4"; then
+    AC_MSG_CHECKING([whether _TIME_BITS=64 gives a 64 bit time_t])
+    SAVED_CXXFLAGS="$CXXFLAGS"
+    CXXFLAGS="$CXXFLAGS -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64"
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <time.h>]],
+                                       [[static_assert(sizeof(time_t) == 8, "time_t");]])],
+                      [AC_MSG_RESULT([yes])],
+                      [AC_MSG_RESULT([no, dates after 2038 will be wrong])
+                       CXXFLAGS="$SAVED_CXXFLAGS"])
+fi
+
 # librtlsdr and libusb are required, except for Fil-C where they are only used
 # if a Fil-C build of them exists. Use --without-rtlsdr/--without-libusb to skip them.
 if test "x$is_filc" = "xyes"; then

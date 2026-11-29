@@ -4929,7 +4929,7 @@ void BusDeviceCommonImplementation::checkStatus()
 
     if (since < timeout_)
     {
-        trace("[WMBUS] No timeout since=%d timeout=%d. All ok.\n", since, timeout_);
+        trace("[WMBUS] No timeout since=%lld timeout=%lld. All ok.\n", (long long)since, (long long)timeout_);
         return;
     }
 
@@ -4942,7 +4942,7 @@ void BusDeviceCommonImplementation::checkStatus()
     if (!(isInsideTimePeriod(now, expected_activity_) &&
           isInsideTimePeriod(then, expected_activity_)))
     {
-        trace("[WMBUS] hit timeout(%d s) but this is ok, since there is no expected activity.\n", timeout_);
+        trace("[WMBUS] hit timeout(%lld s) but this is ok, since there is no expected activity.\n", (long long)timeout_);
         return;
     }
 
@@ -4953,10 +4953,10 @@ void BusDeviceCommonImplementation::checkStatus()
     string nowtxt = strdatetime(&nowtm);
 
     string msg;
-    strprintf(&msg, "%d seconds of inactivity resetting %s %s "
-              "(timeout %ds expected %s now %s)",
-              since, device().c_str(), toString(type()),
-              timeout_, expected_activity_.c_str(), nowtxt.c_str());
+    strprintf(&msg, "%lld seconds of inactivity resetting %s %s "
+              "(timeout %llds expected %s now %s)",
+              (long long)since, device().c_str(), toString(type()),
+              (long long)timeout_, expected_activity_.c_str(), nowtxt.c_str());
 
     logAlarm(Alarm::DeviceInactivity, msg);
 
@@ -4990,7 +4990,7 @@ void BusDeviceCommonImplementation::setTimeout(int seconds, string expected_acti
     expected_activity_ = expected_activity;
     if (seconds > 0)
     {
-        debug("(wmbus) set timeout %s to \"%d\" with expected activity \"%s\"\n", toString(type_), timeout_, expected_activity_.c_str());
+        debug("(wmbus) set timeout %s to \"%lld\" with expected activity \"%s\"\n", toString(type_), (long long)timeout_, expected_activity_.c_str());
     }
     else
     {

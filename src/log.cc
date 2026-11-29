@@ -312,16 +312,16 @@ void logTelegram(vector<uchar> &original, vector<uchar> &parsed, int header_size
         string content = parsed_hex.substr(header_size*2);
         if (suffix_size == 0)
         {
-            notice_always("telegram=|%s_%s|+%ld\n",
-                   header.c_str(), content.c_str(), diff);
+            notice_always("telegram=|%s_%s|+%lld\n",
+                   header.c_str(), content.c_str(), (long long)diff);
         }
         else
         {
             assert((suffix_size*2) < (int)content.size());
             string content2 = content.substr(0, content.size()-suffix_size*2);
             string suffix = content.substr(content.size()-suffix_size*2);
-            notice_always("telegram=|%s_%s_%s|+%ld\n",
-                   header.c_str(), content2.c_str(), suffix.c_str(), diff);
+            notice_always("telegram=|%s_%s_%s|+%lld\n",
+                   header.c_str(), content2.c_str(), suffix.c_str(), (long long)diff);
         }
     }
 }
