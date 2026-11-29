@@ -1030,11 +1030,28 @@ Debug builds only work on FreeBSD if the compiler is LLVM. If your
 system default compiler is gcc, configure with `CXX=clang++` to force
 LLVM to be used.
 
-To cross compile from GNU/Linux to Raspberry PI, configure for it and
-select it with HOST=arm:
-`./configure --host=arm-linux-gnueabihf && make HOST=arm`
+To cross compile from GNU/Linux to a 32 bit Raspberry PI (armhf), install
+the cross compiler and the armhf libraries, eg on Debian/Ubuntu:
+
+```
+sudo dpkg --add-architecture armhf
+sudo apt update
+sudo apt install crossbuild-essential-armhf librtlsdr-dev:armhf libusb-1.0-0-dev:armhf
+```
+
+Then configure for armhf, with pkg-config looking at the armhf libraries,
+and select that configuration with HOST=arm:
+
+```
+PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig \
+    ./configure --host=arm-linux-gnueabihf
+make HOST=arm
+```
 
 Binary generated: `./build/arm-unknown-linux-gnueabihf/release/wmbusmeters`
+
+A native build and an arm build can be configured side by side, plain
+`make` builds the native one.
 
 # How to run fuzzing
 
