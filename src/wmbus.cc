@@ -734,7 +734,7 @@ bool Telegram::parseMBusDLLandTPL(vector<uchar>::iterator &pos)
         return expectedMore(__LINE__);
     }
 
-    debug("(mbus) parse MBUS DLL @%d %d\n", distance(frame.begin(), pos), remaining);
+    debug("(mbus) parse MBUS DLL @%td %d\n", distance(frame.begin(), pos), remaining);
     debugPayload("(mbus) ", frame);
 
     if (*pos != 0x68) return false;
@@ -793,7 +793,7 @@ bool Telegram::parseDLL(vector<uchar>::iterator &pos)
     int remaining = distance(pos, frame.end());
     if (remaining == 0) return expectedMore(__LINE__);
 
-    debug("(wmbus) parseDLL @%d %d\n", distance(frame.begin(), pos), remaining);
+    debug("(wmbus) parseDLL @%td %d\n", distance(frame.begin(), pos), remaining);
     dll_len = *pos;
     if (remaining < dll_len) return expectedMore(__LINE__);
     addExplanationAndIncrementPos(pos, 1, KindOfData::PROTOCOL, Understanding::FULL, "%02x length (%d bytes)", dll_len, dll_len);
@@ -859,7 +859,7 @@ bool Telegram::parseELL(vector<uchar>::iterator &pos)
     int remaining = distance(pos, frame.end());
     if (remaining == 0) return false;
 
-    debug("(wmbus) parseELL @%d %d\n", distance(frame.begin(), pos), remaining);
+    debug("(wmbus) parseELL @%td %d\n", distance(frame.begin(), pos), remaining);
     int ci_field = *pos;
     if (!isCiFieldOfType(ci_field, CI_TYPE::ELL)) return true;
     addExplanationAndIncrementPos(pos, 1, KindOfData::PROTOCOL, Understanding::FULL, "%02x ell-ci-field (%s)",
@@ -994,7 +994,7 @@ bool Telegram::parseELL(vector<uchar>::iterator &pos)
 
             if (num_encrypted_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
 
             if (parser_warns_)
@@ -1026,7 +1026,7 @@ bool Telegram::parseNWL(vector<uchar>::iterator &pos)
     int remaining = distance(pos, frame.end());
     if (remaining == 0) return false;
 
-    debug("(wmbus) parseNWL @%d %d\n", distance(frame.begin(), pos), remaining);
+    debug("(wmbus) parseNWL @%td %d\n", distance(frame.begin(), pos), remaining);
     int ci_field = *pos;
     if (!isCiFieldOfType(ci_field, CI_TYPE::NWL)) return true;
     addExplanationAndIncrementPos(pos, 1, KindOfData::PROTOCOL, Understanding::FULL, "%02x nwl-ci-field (%s)",
@@ -1052,7 +1052,7 @@ bool Telegram::parseAFL(vector<uchar>::iterator &pos)
     int remaining = distance(pos, frame.end());
     if (remaining == 0) return false;
 
-    debug("(wmbus) parseAFL @%d %d\n", distance(frame.begin(), pos), remaining);
+    debug("(wmbus) parseAFL @%td %d\n", distance(frame.begin(), pos), remaining);
 
     CHECK(1);
     int ci_field = *pos;
@@ -1558,7 +1558,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " encrypted";
             if (num_encrypted_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
             if (parser_warns_)
             {
@@ -1626,7 +1626,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " failed decryption. Wrong key?";
             if (num_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
 
             if (parser_warns_)
@@ -1695,7 +1695,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
                 ssize_t len = frame.end()-pos;
                 if (len > 0)
                 {
-                    addExplanationAndIncrementPos(pos, frame.end()-pos, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                    addExplanationAndIncrementPos(pos, frame.end()-pos, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
                 }
                 if (meter_keys->confidentiality_key.size() > 0)
                 {
@@ -1741,7 +1741,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " failed decryption. Wrong key?";
             if (num_encrypted_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
 
             if (parser_warns_)
@@ -1848,7 +1848,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " encrypted";
             if (num_encrypted_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
             if (parser_warns_)
             {
@@ -1878,7 +1878,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " failed DES decryption";
             if (num_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
             return false;
         }
@@ -1897,7 +1897,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " failed decryption. Wrong key?";
             if (num_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
             if (parser_warns_)
             {
@@ -1928,7 +1928,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " encrypted";
             if (num_encrypted_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_encrypted_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
             if (parser_warns_)
             {
@@ -1994,7 +1994,7 @@ bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
             info += " failed decryption. Wrong key?";
             if (num_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, info.c_str());
+                addExplanationAndIncrementPos(pos, num_bytes, KindOfData::CONTENT, Understanding::ENCRYPTED, "%s", info.c_str());
             }
             if (parser_warns_)
             {
@@ -2130,7 +2130,7 @@ bool Telegram::parse_TPL_79(vector<uchar>::iterator &pos)
             {
                 addExplanationAndIncrementPos(pos, len,
                                               KindOfData::CONTENT, Understanding::COMPRESSED,
-                                              info.c_str());
+                                              "%s", info.c_str());
             }
             verbose("(wmbus) ignoring compressed telegram since format signature hash 0x%02x is yet unknown.\n"
                     "     this is not a problem, since you only need wait for at most 8 telegrams\n"
@@ -2199,7 +2199,7 @@ bool Telegram::parse_TPL_73(vector<uchar>::iterator &pos)
         {
             addExplanationAndIncrementPos(pos, len,
                                           KindOfData::CONTENT, Understanding::COMPRESSED,
-                                          info.c_str());
+                                          "%s", info.c_str());
         }
         verbose("(wmbus) ignoring compressed telegram since format signature hash 0x%02x is yet unknown.\n"
                 "     this is not a problem, since you only need wait for at most 8 telegrams\n"
@@ -2281,7 +2281,7 @@ bool Telegram::parse_TPL_7B(vector<uchar>::iterator &pos)
         {
             addExplanationAndIncrementPos(pos, len,
                                           KindOfData::CONTENT, Understanding::COMPRESSED,
-                                          info.c_str());
+                                          "%s", info.c_str());
         }
         verbose("(wmbus) ignoring compressed telegram since format signature hash 0x%02x is yet unknown.\n"
                 "     this is not a problem, since you only need wait for at most 8 telegrams\n"
@@ -2312,7 +2312,7 @@ bool Telegram::parseTPL(vector<uchar>::iterator &pos)
     int remaining = distance(pos, frame.end());
     if (remaining == 0) return false;
 
-    debug("(wmbus) parseTPL @%d %d\n", distance(frame.begin(), pos), remaining);
+    debug("(wmbus) parseTPL @%td %d\n", distance(frame.begin(), pos), remaining);
     CHECK(1);
     int ci_field = *pos;
     int mfct_specific = isCiFieldManufacturerSpecific(ci_field);
@@ -2355,7 +2355,7 @@ bool Telegram::parseTPL(vector<uchar>::iterator &pos)
             info += " mfct specific";
             if (num_mfct_bytes > 0)
             {
-                addExplanationAndIncrementPos(pos, num_mfct_bytes, KindOfData::CONTENT, Understanding::NONE, info.c_str());
+                addExplanationAndIncrementPos(pos, num_mfct_bytes, KindOfData::CONTENT, Understanding::NONE, "%s", info.c_str());
             }
 
             return true; // Manufacturer specific telegram payload. Oh well....
@@ -4719,7 +4719,7 @@ bool BusDeviceCommonImplementation::handleTelegram(AboutTelegram &about, vector<
         size_t expected_len = frame[0]+1;
         if (frame.size() > 0 && expected_len != frame.size())
         {
-            warning("(wmbus) telegram length byte (the first) 0x%02x (%d) is probably wrong. Expected 0x%02x (%zu) based on the length of the telegram.\n",
+            warning("(wmbus) telegram length byte (the first) 0x%02x (%d) is probably wrong. Expected 0x%02zx (%zu) based on the length of the telegram.\n",
                     frame[0], frame[0], frame.size()-1, frame.size()-1);
         }
     }
@@ -5207,14 +5207,14 @@ bool trimCRCsFrameFormatAInternal(std::vector<uchar> &payload, bool fail_is_ok)
     {
         if (!fail_is_ok)
         {
-            debug("(wmbus) ff a dll crc first (calculated %04x) did not match (expected %04x) for bytes 0-%zu!\n", calc_crc, check_crc, 10);
+            debug("(wmbus) ff a dll crc first (calculated %04x) did not match (expected %04x) for bytes 0-%d!\n", calc_crc, check_crc, 10);
         }
         return false;
     }
     out.insert(out.end(), payload.begin(), payload.begin()+10);
     if (!fail_is_ok)
     {
-        debug("(wmbus) ff a dll crc 0-%zu %04x ok\n", 10-1, calc_crc);
+        debug("(wmbus) ff a dll crc 0-%d %04x ok\n", 10-1, calc_crc);
     }
 
     size_t pos = 12;
@@ -5461,7 +5461,7 @@ FrameStatus checkWMBusFrame(vector<uchar> &data,
 
             return FullFrame;
         }
-        debug("(wmbus) not enough bytes, partial frame %d %d\n", data.size(), *frame_length);
+        debug("(wmbus) not enough bytes, partial frame %zu %zu\n", data.size(), *frame_length);
         return PartialFrame;
     }
 
@@ -5546,14 +5546,14 @@ FrameStatus checkMBusFrame(vector<uchar> &data,
     {
         if (!only_test)
         {
-            debug("(mbus) not enough bytes, partial frame %d %d\n", data.size(), *frame_length);
+            debug("(mbus) not enough bytes, partial frame %zu %zu\n", data.size(), *frame_length);
         }
         return PartialFrame;
     }
     uchar stop = data[*frame_length-1];
     if (stop != 0x16)
     {
-        warning("(mbus) stop byte (0x%02x) at pos %d is not 0x16, clearing buffer.\n", stop, *frame_length-1);
+        warning("(mbus) stop byte (0x%02x) at pos %zu is not 0x16, clearing buffer.\n", stop, *frame_length-1);
         data.clear();
         return ErrorInFrame;
     }

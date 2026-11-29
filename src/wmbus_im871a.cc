@@ -753,7 +753,7 @@ FrameStatus WMBusIM871aIM170A::checkIM871AFrame(vector<uchar> &data,
         {
             if (data[i] == 0xa5)
             {
-                debug("(im871a) found a5 at pos %d\n", i);
+                debug("(im871a) found a5 at pos %zu\n", i);
                 data.erase(data.begin(), data.begin()+i);
                 found_a5 = true;;
                 break;
@@ -825,7 +825,7 @@ FrameStatus WMBusIM871aIM170A::checkIM871AFrame(vector<uchar> &data,
 
     *frame_length = *payload_offset+payload_len+(has_timestamp?4:0)+(has_rssi?1:0)+(has_crc16?2:0);
     if (data.size() < *frame_length) {
-        debug("(im871a) not enough bytes yet, partial frame %d %d.\n", data.size(), *frame_length);
+        debug("(im871a) not enough bytes yet, partial frame %zu %zu.\n", data.size(), *frame_length);
         return PartialFrame;
     }
 

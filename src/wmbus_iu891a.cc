@@ -839,7 +839,7 @@ AccessCheck detectIU891A(Detected *detected, shared_ptr<SerialCommunicationManag
             debug("(iu891a) detection gives up reading device info\n");
             break; // Give up.
         }
-        debug("(iu891a) skipping frame frame_length=%d status=%s endpoint_id=%d msg_id=%d\n",
+        debug("(iu891a) skipping frame frame_length=%zu status=%s endpoint_id=%d msg_id=%d\n",
               frame_length, toString(status), endpoint_id, msg_id);
 
         if (status != PartialFrame && frame_length > 0)

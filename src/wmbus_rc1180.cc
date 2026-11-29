@@ -129,7 +129,7 @@ struct ConfigRC1180
                            "uart_baud_rate=%02x uart_flow_ctrl=%02x data_interface=%02x "
                            "radio_channel=%02x radio_power=%02x radio_data_rate=%02x preamble_length=%02x mbus_mode=%02x",
                            id, mfct, mfct_flag.c_str(), media, version, rssi_mode,
-                           uart_baud_rate, uart_flow_ctrl, data_interface,
+                           (unsigned)uart_baud_rate, uart_flow_ctrl, data_interface,
                            radio_channel, radio_power, radio_data_rate, preamble_length, mbus_mode);
     }
 

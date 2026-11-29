@@ -171,7 +171,7 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
 
         if (di->hasError())
         {
-            warning(di->errorInDriverMsg().c_str());
+            warning("%s", di->errorInDriverMsg().c_str());
             return false;
         }
 
@@ -252,7 +252,7 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
 
     if (driverInfo()->hasError())
     {
-        warning(driverInfo()->errorInDriverMsg().c_str());
+        warning("%s", driverInfo()->errorInDriverMsg().c_str());
     }
 }
 
@@ -798,7 +798,7 @@ XMQProceed DriverDynamic::add_map(XMQDoc *doc, XMQNode *map, DriverDynamic *dd)
     const char *name_s = xmqGetStringRel(doc, "name", map);
     if (!name_s)
     {
-        warning("(driver) a map must have a flag name.\n",
+        warning("(driver) error in %s, a map must have a flag name.\n",
                 dd->driverInfo()->getDynamicFileName().c_str());
         return XMQ_CONTINUE;
     }
@@ -807,9 +807,9 @@ XMQProceed DriverDynamic::add_map(XMQDoc *doc, XMQNode *map, DriverDynamic *dd)
         dd->tmp_rule_->type == Translate::MapType::BitToString &&
         !dd->driverInfo()->hasFlag(name_s))
     {
-        warning("(driver) trying to use (%s) in a map but it is not declared in flags {...}.\n",
-                name_s,
-                dd->driverInfo()->getDynamicFileName().c_str());
+        warning("(driver) error in %s, trying to use (%s) in a map but it is not declared in flags {...}.\n",
+                dd->driverInfo()->getDynamicFileName().c_str(),
+                name_s);
         return XMQ_CONTINUE;
     }
 
@@ -842,9 +842,9 @@ XMQProceed DriverDynamic::add_inherited_map(XMQDoc *doc, XMQNode *map, DriverDyn
         dd->tmp_rule_->type == Translate::MapType::BitToString &&
         !dd->driverInfo()->hasFlag(name))
     {
-        warning("(driver) trying to use (%s) in a template map but it is not declared in flags {...}.\n",
-                name,
-                dd->driverInfo()->getDynamicFileName().c_str());
+        warning("(driver) error in %s, trying to use (%s) in a template map but it is not declared in flags {...}.\n",
+                dd->driverInfo()->getDynamicFileName().c_str(),
+                name);
         return XMQ_CONTINUE;
     }
 
@@ -981,7 +981,7 @@ XMQProceed DriverDynamic::add_flag(XMQDoc *doc, XMQNode *node, DriverInfo *di)
     const char *name_s = xmqGetStringRel(doc, "name", node);
     if (!name_s)
     {
-        warning("(driver) a declared flag must have a name.\n",
+        warning("(driver) error in %s, a declared flag must have a name.\n",
                 di->getDynamicFileName().c_str());
         return XMQ_CONTINUE;
     }
@@ -992,9 +992,9 @@ XMQProceed DriverDynamic::add_flag(XMQDoc *doc, XMQNode *node, DriverInfo *di)
 
     if (di->hasFlag(name))
     {
-        warning("(driver) trying to declare flag %s twice.\n",
-                name_s,
-                di->getDynamicFileName().c_str());
+        warning("(driver) error in %s, trying to declare flag %s twice.\n",
+                di->getDynamicFileName().c_str(),
+                name_s);
         return XMQ_CONTINUE;
     }
     di->addFlag(name, info);
@@ -1282,7 +1282,8 @@ Change check_field_change(Quantity q, const char *change_s, DriverDynamic *dd)
                 "Net        (Net balance of imported/exported energy.)\n"
                 "Increasing (Total water consumption always increasing unless reset.\n",
                 dd->fileName().c_str(),
-                change_s);
+                change_s,
+                line);
         throw 1;
     }
 
@@ -1320,7 +1321,7 @@ VifScaling check_vif_scaling(const char *vif_scaling_s, DriverDynamic *dd)
 
     if (vif_scaling == VifScaling::Unknown)
     {
-        warning("(driver) error in %s, bad vif scaling: %s\n",
+        warning("(driver) error in %s, bad vif scaling: %s\n"
                 "%s\n"
                 "Available vif scalings:\n"
                 "Auto\n"
@@ -1347,7 +1348,7 @@ DifSignedness check_dif_signedness(const char *dif_signedness_s, DriverDynamic *
 
     if (dif_signedness == DifSignedness::Unknown)
     {
-        warning("(driver) error in %s, bad dif signedness: %s\n",
+        warning("(driver) error in %s, bad dif signedness: %s\n"
                 "%s\n"
                 "Available dif signedness:\n"
                 "Signed\n"

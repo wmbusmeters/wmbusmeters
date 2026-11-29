@@ -516,7 +516,7 @@ void BusManager::detectAndConfigureWmbusDevices(Configuration *config, Detection
                 !checkFileExists(specified_device.file.c_str()) &&
                 specified_device.file != "stdin")
             {
-                trace("Cannot open %s, no such device.\n", specified_device.file.c_str(),
+                trace("Cannot open %s, no such device. (%s)\n", specified_device.file.c_str(),
                         specified_device.str().c_str());
                 continue;
             }
@@ -858,7 +858,7 @@ void BusManager::sendQueue()
             continue;
         }
         bus->sendTelegram(sbc.link_mode, sbc.format, content);
-        notice("Sent %d bytes to bus %s\n", sbc.content.length()/2, sbc.bus.c_str());
+        notice("Sent %zu bytes to bus %s\n", sbc.content.length()/2, sbc.bus.c_str());
     }
     bus_send_queue_.clear();
 }

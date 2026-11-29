@@ -154,7 +154,7 @@ public:
         // then lets check if there is a template that can create a meter for it.
         if (!handled && !exact_id_match)
         {
-            debug("(meter) no meter handled %s checking %d templates.\n",
+            debug("(meter) no meter handled %s checking %zu templates.\n",
                     Address::concat(addresses).c_str(), meter_templates_.size());
             // Not handled, maybe we have a template to create a new meter instance for this telegram?
             Telegram t;
@@ -248,7 +248,7 @@ public:
                             string aesc = AddressExpression::concat(meter->addressExpressions());
                             // Oups, we added a new meter object tailored for this telegram
                             // but it still did not match! This is probably an error in wmbusmeters!
-                            warning("(meter) newly created meter (%s %s %s) did not match telegram! ",
+                            warning("(meter) newly created meter (%s %s %s) did not match telegram! "
                                     "Please open an issue at https://github.com/wmbusmeters/wmbusmeters/\n",
                                     meter->name().c_str(), aesc.c_str(), meter->driverName().str().c_str());
                         }

@@ -1265,7 +1265,7 @@ void SerialCommunicationManagerImp::closeAllDoNotRemove()
 
     if (serial_devices_.size() == 0) return;
 
-    debug("(serial) closing %d devices\n", serial_devices_.size());
+    debug("(serial) closing %zu devices\n", serial_devices_.size());
 
     for (auto i = serial_devices_.begin(); i != serial_devices_.end(); i++)
     {

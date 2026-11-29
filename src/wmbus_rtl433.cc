@@ -271,7 +271,7 @@ void WMBusRTL433::processSerialData()
                 {
                     if (!warning_dll_len_printed_)
                     {
-                        warning("(rtl433) dll_len adjusted to %d from %d. Fix rtl_433? This warning will not be printed again.\n", payload.size()-1, payload[0]);
+                        warning("(rtl433) dll_len adjusted to %zu from %d. Fix rtl_433? This warning will not be printed again.\n", payload.size()-1, payload[0]);
                         warning_dll_len_printed_ = true;
                     }
                     payload[0] = payload.size()-1;

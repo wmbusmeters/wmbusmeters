@@ -125,15 +125,13 @@ namespace
         i++;
 
         if (i+1 >= len) return;
-        uint16_t status = bytes[i+1]<<8 | bytes[i];
         t->addSpecialExplanation(i+offset, 2, KindOfData::CONTENT, Understanding::FULL,
-                                 "*** %02X%02X status", bytes[i], bytes[i+1], status);
+                                 "*** %02X%02X status", bytes[i], bytes[i+1]);
         i+=2;
 
         if (i+1 >= len) return;
-        uint16_t time = bytes[i+1]<<8 | bytes[i];
         t->addSpecialExplanation(i+offset, 2, KindOfData::CONTENT, Understanding::FULL,
-                                 "*** %02X%02X time", bytes[i], bytes[i+1], time);
+                                 "*** %02X%02X time", bytes[i], bytes[i+1]);
         i+=2;
 
         if (i+1 >= len) return;

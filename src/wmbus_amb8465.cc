@@ -668,7 +668,7 @@ FrameStatus WMBusAmber::checkAMB8465Frame(vector<uchar> &data,
         *frame_length = 4 + payload_len;
         if (data.size() < *frame_length)
         {
-            debug("(amb8465) not enough bytes yet, partial command response %d %d.\n", data.size(), *frame_length);
+            debug("(amb8465) not enough bytes yet, partial command response %zu %zu.\n", data.size(), *frame_length);
             return PartialFrame;
         }
 
@@ -715,13 +715,13 @@ FrameStatus WMBusAmber::checkAMB8465Frame(vector<uchar> &data,
     *frame_length = payload_len+offset+1;
     if (data.size() < *frame_length)
     {
-        debug("(amb8465) not enough bytes yet, partial frame %d %d.\n", data.size(), *frame_length);
+        debug("(amb8465) not enough bytes yet, partial frame %zu %zu.\n", data.size(), *frame_length);
         return PartialFrame;
     }
 
     if (offset > 0)
     {
-        verbose("(amb8465) out of sync, skipping %d bytes.\n", offset);
+        verbose("(amb8465) out of sync, skipping %zu bytes.\n", offset);
     }
     debug("(amb8465) received full frame\n");
 

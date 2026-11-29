@@ -79,7 +79,7 @@ bool decrypt_ELL_AES_CTR(Telegram *t, vector<uchar> &frame, vector<uchar>::itera
         uchar tmp[block_size];
         xorit(xordata, &encrypted_bytes[offset], tmp, block_size);
 
-        debug("(ELL) block %d block_size %d offset %zu\n", block, block_size, offset);
+        debug("(ELL) block %d block_size %zu offset %zu\n", block, block_size, offset);
         block++;
 
         vector<uchar> tmpv(tmp, tmp+block_size);
@@ -133,7 +133,7 @@ bool decrypt_TPL_AES_CBC_IV(Telegram *t,
 
     *num_not_encrypted_at_end = buffer.size()-num_bytes_to_decrypt;
 
-    debug("(TPL) num encrypted blocks %zu (%d bytes and remaining unencrypted %zu bytes)\n",
+    debug("(TPL) num encrypted blocks %d (%zu bytes and remaining unencrypted %zu bytes)\n",
           t->tpl_num_encr_blocks, num_bytes_to_decrypt, buffer.size()-num_bytes_to_decrypt);
 
     if (aeskey.size() == 0) return false;
@@ -248,7 +248,7 @@ bool decrypt_TPL_AES_CBC_NO_IV(Telegram *t, vector<uchar> &frame, vector<uchar>:
 
     *num_not_encrypted_at_end = buffer.size()-num_bytes_to_decrypt;
 
-    debug("(TPL) num encrypted blocks %d (%d bytes and remaining unencrypted %d bytes)\n",
+    debug("(TPL) num encrypted blocks %d (%zu bytes and remaining unencrypted %zu bytes)\n",
           t->tpl_num_encr_blocks, num_bytes_to_decrypt, buffer.size()-num_bytes_to_decrypt);
 
     if (aeskey.size() == 0) return false;

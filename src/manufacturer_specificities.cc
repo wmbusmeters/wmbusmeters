@@ -382,7 +382,7 @@ void qdsExtractWalkByField(Telegram *t, Meter *driver, DVEntry &mfctEntry, int p
     fieldInfo->performExtraction(driver, t, &fieldEntry);
     string info = "*** " + bytes + " (" + fieldInfo->renderJson(driver, &fieldEntry) + ")";
 
-    t->addSpecialExplanation(mfctEntry.offset + pos / 2, n / 2, KindOfData::CONTENT, Understanding::FULL, info.c_str());
+    t->addSpecialExplanation(mfctEntry.offset + pos / 2, n / 2, KindOfData::CONTENT, Understanding::FULL, "%s", info.c_str());
 }
 
 // Decode the AES-128-CBC encrypted Qundis WalkByDataSet body in-place inside

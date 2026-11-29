@@ -2036,7 +2036,7 @@ void FormulaImplementation::setDVEntry(DVEntry *dve)
 
 string NumericFormulaConstant::str()
 {
-    return tostrprintf("%.17g %s", constant_, siunit());
+    return tostrprintf("%.17g %s", constant_, siunit().str().c_str());
 }
 
 string NumericFormulaConstant::tree()

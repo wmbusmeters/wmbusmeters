@@ -29,23 +29,24 @@ enum class AddLogTimestamps
     NotSet, Never, Always, Important
 };
 
-void info(const char* fmt, ...);
-void notice(const char* fmt, ...);
-void notice_always(const char* fmt, ...);
-void notice_timestamp(const char* fmt, ...);
+// The format attributes let the compiler check the arguments against the format string.
+void info(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+void notice(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+void notice_always(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+void notice_timestamp(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
-void warning(const char* fmt, ...);
+void warning(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
-[[noreturn]] void errorAndExit(int __status, const char* fmt, ...);
+[[noreturn]] void errorAndExit(int __status, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
 
 #define verbose(...) { if (isVerboseEnabled()) { verbose_int(__VA_ARGS__); } }
-void verbose_int(const char* fmt, ...);
+void verbose_int(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #define trace(...) { if (isTraceEnabled()) { trace_int(__VA_ARGS__); } }
-void trace_int(const char* fmt, ...);
+void trace_int(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #define debug(...) { if (isDebugEnabled()) { debug_int(__VA_ARGS__); } }
-void debug_int(const char* fmt, ...);
+void debug_int(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #define debugPrefixed(prefix, content) { if (isDebugEnabled()) { debug_prefixed_int(prefix, content); } }
 void debug_prefixed_int(const char *prefix, const char* content);

@@ -327,7 +327,7 @@ void WMBusRTLWMBUS::processSerialData()
                 {
                     if (!warning_dll_len_printed_)
                     {
-                        warning("(rtlwmbus) dll_len adjusted to %d from %d. Upgrade rtl_wmbus? This warning will not be printed again.\n", payload.size()-1, payload[0]);
+                        warning("(rtlwmbus) dll_len adjusted to %zu from %d. Upgrade rtl_wmbus? This warning will not be printed again.\n", payload.size()-1, payload[0]);
                         warning_dll_len_printed_ = true;
                     }
                     payload[0] = payload.size()-1;

@@ -2010,7 +2010,7 @@ bool checkSizeHex(size_t expected_len, DifVifKey &dvk, string &v)
 {
     if (v.length() == expected_len) return true;
 
-    warning("(dvparser) bad decode since difvif %s expected %d hex chars but got \"%s\"\n",
+    warning("(dvparser) bad decode since difvif %s expected %zu hex chars but got \"%s\"\n",
             dvk.str().c_str(), expected_len, v.c_str());
     return false;
 }

@@ -506,14 +506,14 @@ public:
     // A vector of indentations and explanations, to be printed
     // below the raw data bytes to explain the telegram content.
     std::vector<Explanation> explanations;
-    void addExplanationAndIncrementPos(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...);
-    void setExplanation(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...);
-    void addMoreExplanation(int pos, const char* fmt, ...);
+    void addExplanationAndIncrementPos(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
+    void setExplanation(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
+    void addMoreExplanation(int pos, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
     void addMoreExplanation(int pos, std::string json);
     void addIXMLExplanation(int pos, const char *ixml_parse);
 
     // Add an explanation of data inside manufacturer specific data.
-    void addSpecialExplanation(int offset, int len, KindOfData k, Understanding u, const char* fmt, ...);
+    void addSpecialExplanation(int offset, int len, KindOfData k, Understanding u, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
     void explainParse(std::string intro, int from);
     std::string analyzeParse(OutputFormat o, int *content_length, int *understood_content_length);
 

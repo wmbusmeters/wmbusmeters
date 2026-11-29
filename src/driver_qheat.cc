@@ -167,25 +167,25 @@ namespace
             a.id = tostrprintf("%02x%02x%02x%02x", v[3], v[2], v[1], v[0]);
             t->addresses.push_back(a);
             std::string info = "*** " + entry.value.substr(0, 8) + " tpl-id (" + t->addresses.back().id + ")";
-            t->addSpecialExplanation(entry.offset, 4, KindOfData::CONTENT, Understanding::FULL, info.c_str());
+            t->addSpecialExplanation(entry.offset, 4, KindOfData::CONTENT, Understanding::FULL, "%s", info.c_str());
 
             v.clear();
             hex2bin(entry.value.substr(8, 4), &v);
             uint16_t tpl_mfct = *(uint16_t *) (&v[0]);
             info = "*** " + entry.value.substr(8, 4) + " tpl-mfct (" + manufacturerFlag(tpl_mfct) + ")";
-            t->addSpecialExplanation(entry.offset + 4, 2, KindOfData::PROTOCOL, Understanding::FULL, info.c_str());
+            t->addSpecialExplanation(entry.offset + 4, 2, KindOfData::PROTOCOL, Understanding::FULL, "%s", info.c_str());
 
             v.clear();
             hex2bin(entry.value.substr(12, 2), &v);
             uint8_t tpl_version = v[0];
             info = "*** " + entry.value.substr(12, 2) + " tpl-version";
-            t->addSpecialExplanation(entry.offset + 6, 1, KindOfData::PROTOCOL, Understanding::FULL, info.c_str());
+            t->addSpecialExplanation(entry.offset + 6, 1, KindOfData::PROTOCOL, Understanding::FULL, "%s", info.c_str());
 
             v.clear();
             hex2bin(entry.value.substr(14, 2), &v);
             uint8_t tpl_type = v[0];
             info = "*** " + entry.value.substr(14, 2) + " tpl-type (" + mediaType(v[0], tpl_mfct) + ")";
-            t->addSpecialExplanation(entry.offset + 7, 1, KindOfData::PROTOCOL, Understanding::FULL, info.c_str());
+            t->addSpecialExplanation(entry.offset + 7, 1, KindOfData::PROTOCOL, Understanding::FULL, "%s", info.c_str());
 
             t->tpl_id_found = true;
             t->tpl_mfct = tpl_mfct;
