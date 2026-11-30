@@ -391,7 +391,6 @@ typedef struct XMQTheme XMQTheme;
 */
 
 bool installTheme(XMQTheme *theme, const char *theme_spec);
-const char *ansiWin(int i);
 
 #define DEFAULT_THEMES_MODULE
 
@@ -8518,16 +8517,8 @@ void xmqSetupDefaultColors(XMQOutputSettings *os)
 const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truecolor);
 const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truecolor)
 {
-#ifdef PLATFORM_WINAPI
-    const char *tmp = ansiWin((int)n);
-    char *p = *pp;
-    char *color = p;
-    strcpy(p, tmp);
-    p += strlen(tmp);
-    *p++ = 0;
-    *pp = p;
-    return color;
-#else
+    // Also on windows, the console understands the 256 and true colors of the theme since
+    // xmq enables the virtual terminal processing (windows 10 and later).
     XMQColorDef *def = &colors[n];
     char *p = *pp;
     // Remember where the color starts in the buffer.
@@ -8542,7 +8533,6 @@ const char *add_color(XMQColorDef *colors, XMQColorName n, char **pp, bool truec
     *pp = p;
     // Return the color position;
     return color;
-#endif
 }
 void setup_terminal_coloring(XMQOutputSettings *os, XMQTheme *theme, bool dark_mode, bool use_color, bool truecolor, bool render_raw)
 {
@@ -12869,26 +12859,122 @@ int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_da
 
 int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative)
 {
-    if (!doq || !doq->dom_ || !xpath) return 0;
+    // Built on the selection, the nodes are taken one at a time and handed to the callback.
+    XMQSelection *sel = xmqSelectRel(doq, xpath, relative);
+    if (!sel) return 0;
+    int size = (int)xmqSelectionCount(sel);
+    if (cb)
+    {
+        XMQNode *node;
+        while (xmqSelectionNext(sel, &node))
+        {
+            if (cb(doq, node, user_data) == XMQ_STOP) break;
+        }
+    }
+    xmqFreeSelection(sel);
+    return size;
+}
+
+struct XMQSelection
+{
+    /** The xpath result, it also owns the namespace nodes it contains, so it is kept. NULL when the xpath failed. */
+    XmlXPathResult *result;
+    /** The number of nodes, 0 for a result that is not a node set. */
+    size_t count;
+    /** The position of the next node returned by xmqSelectionNext. */
+    size_t index;
+    XMQStatus status;
+    /** The error message, allocated, or NULL. */
+    char *error;
+};
+
+XMQSelection *xmqSelect(XMQDoc *doc, const char *xpath)
+{
+    return xmqSelectRel(doc, xpath, NULL);
+}
+
+XMQSelection *xmqSelectRel(XMQDoc *doc, const char *xpath, XMQNode *relative)
+{
+    if (!doc || !xpath) return NULL;
+    XMQSelection *sel = (XMQSelection*)calloc(1, sizeof(XMQSelection));
+    if (!sel) return NULL;
+    sel->status = XMQ_OK;
+    if (!doc->dom_) return sel; // An empty document, nothing is selected.
+
     XmlXPathSettings settings;
     xml_xpath_settings_default(&settings);
     // Without a relative node there is no context node, only the document (like libxml2).
     settings.no_context_node = (relative == NULL);
-    XMQNode *context = relative ? relative : xml_dom_document(doq->dom_);
-    XmlXPathResult *r = xml_xpath_eval(xpath, context, &settings, NULL);
-    if (!r) return 0;
-
-    int size = (int)xml_xpath_result_size(r);
-    if (cb)
+    XMQNode *context = relative ? relative : xml_dom_document(doc->dom_);
+    XmlXPathError error;
+    memset(&error, 0, sizeof(error));
+    sel->result = xml_xpath_eval(xpath, context, &settings, &error);
+    if (!sel->result)
     {
-        for (int i = 0; i < size; i++)
+        sel->status = XMQ_ERROR_XPATH;
+        // The detailed message includes the static one, eg "Unregistered function: f".
+        const char *msg = error.detail[0] ? error.detail : error.message ? error.message : "Invalid expression";
+        // Like the libxml2 xpath error report: the message, the expression and a ^ at the error.
+        size_t len = strlen(msg) + strlen(xpath) + error.offset + 64;
+        sel->error = (char*)malloc(len);
+        if (sel->error)
         {
-            XMQProceed proceed = cb(doq, xml_xpath_result_node(r, i), user_data);
-            if (proceed == XMQ_STOP) break;
+            if (error.evaluating)
+            {
+                snprintf(sel->error, len, "XPath error : %s\n%s", msg, xpath);
+            }
+            else
+            {
+                snprintf(sel->error, len, "XPath error : %s\n%s\n%*s^", msg, xpath, (int)error.offset, "");
+            }
         }
+        return sel;
     }
-    xml_xpath_result_free(r);
-    return size;
+    sel->count = xml_xpath_result_size(sel->result);
+    return sel;
+}
+
+bool xmqSelectionNext(XMQSelection *selection, XMQNode **node)
+{
+    if (node) *node = NULL;
+    if (!selection || selection->index >= selection->count) return false;
+    XMQNode *n = xml_xpath_result_node(selection->result, selection->index++);
+    if (node) *node = n;
+    return true;
+}
+
+size_t xmqSelectionCount(XMQSelection *selection)
+{
+    return selection ? selection->count : 0;
+}
+
+XMQNode *xmqSelectionAt(XMQSelection *selection, size_t index)
+{
+    if (!selection || index >= selection->count) return NULL;
+    return xml_xpath_result_node(selection->result, index);
+}
+
+void xmqSelectionReset(XMQSelection *selection)
+{
+    if (selection) selection->index = 0;
+}
+
+XMQStatus xmqSelectionStatus(XMQSelection *selection)
+{
+    return selection ? selection->status : XMQ_ERROR_OOM;
+}
+
+const char *xmqSelectionError(XMQSelection *selection)
+{
+    return selection ? selection->error : NULL;
+}
+
+void xmqFreeSelection(XMQSelection *selection)
+{
+    if (!selection) return;
+    if (selection->result) xml_xpath_result_free(selection->result);
+    free(selection->error);
+    free(selection);
 }
 
 const char *xmqGetName(XMQNode *node)
@@ -13408,6 +13494,26 @@ exit:
     }
 
     return ok;
+}
+
+/** Create a document from an xmq buffer, a xmqNewDoc and a
+    xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call. */
+XMQReturnDoc xmqFrom(const char *s)
+{
+    XMQReturnDoc rd = xmqNewDoc();
+    if (rd.status == XMQ_OK)
+    {
+        if (!s)
+        {
+            rd.status = XMQ_ERROR_BAD_VALUE;
+        }
+        else
+        {
+            if (!xmqParseBufferWithType(rd.doc, s, NULL, NULL, XMQ_CONTENT_XMQ, 0))
+                rd.status = xmqDocErrno(rd.doc);
+        }
+    }
+    return rd;
 }
 
 bool xmqParseFileWithType(XMQDoc *doq,
@@ -16761,24 +16867,6 @@ const char *default_darkbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "" // XMQ_COLOR_BG
 };
 
-const char *win_darkbg_ansi[NUM_XMQ_COLOR_NAMES] = {
-    "\033[96m\033[24m", // XMQ_COLOR_C --- CYAN
-    "\033[92m\033[24m", // XMQ_COLOR_Q --- GREEN
-    "\033[95m\033[24m", // XMQ_COLOR_E --- MAGENTA
-    "\033[37m\033[24m", // XMQ_COLOR_NS --- GRAY
-    "\033[93m\033[24m", // XMQ_COLOR_EN --- ORANGE
-    "\033[36m\033[24m", // XMQ_COLOR_EK --- LIGHT BLUE
-    "\033[92m\033[24m", // XMQ_COLOR_EKV --- GREEN
-    "\033[36m\033[24m", // XMQ_COLOR_AK --- LIGHT BLUE
-    "\033[94m\033[24m", // XMQ_COLOR_AKV --- BLUE
-    "\033[95m\033[24m", // XMQ_COLOR_CP --- MAGENTA
-    "\033[36m\033[24m", // XMQ_COLOR_NSD --- LIGHT BLUE
-    "\033[91m\033[4m", // XMQ_COLOR_UW --- RED UNDERLINE
-    "\033[95m\033[24m", // XMQ_COLOR_XSL -- MAGENTA
-    "", // XMQ_COLOR_FG
-    "" // XMQ_COLOR_BG
-};
-
 const char *default_lightbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "#2aa1b3", // XMQ_COLOR_C
     "#26a269_B", // XMQ_COLOR_Q
@@ -16796,11 +16884,6 @@ const char *default_lightbg_colors[NUM_XMQ_COLOR_NAMES] = {
     "", // XMQ_COLOR_FG
     "" // XMQ_COLOR_BG
 };
-
-const char *ansiWin(int i)
-{
-    return win_darkbg_ansi[i];
-}
 
 const char *default_color(int i, const char *theme_name)
 {
@@ -99824,6 +99907,7 @@ const char *xmqParseErrorToString(XMQStatus e)
     case XMQ_ERROR_XSD_COMPILE: return "xsd schema cannot be compiled";
     case XMQ_ERROR_XSD_INVALID: return "document is not valid according to the xsd schema";
     case XMQ_ERROR_EXCLUDED_FROM_BUILD: return "this feature was excluded when xmq was built";
+    case XMQ_ERROR_XPATH: return "the xpath cannot be compiled or evaluated";
     case XMQ_ERROR_INVALID_NAMESPACE_URI: return "invalid namespace uri";
     case XMQ_ERROR_INVALID_NAMESPACE_PREFIX: return "invalid namespace prefix";
     case XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN: return "namespace prefix already taken";
