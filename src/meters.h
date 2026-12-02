@@ -104,6 +104,8 @@ struct MeterInfo
 
     // If this is a meter that needs to be polled.
     int    poll_interval; // Poll every x seconds.
+    // Poll directly after startup (default), or wait a full poll interval before the first poll.
+    bool   poll_on_start {true};
 
     MeterInfo()
     {
