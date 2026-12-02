@@ -74,6 +74,7 @@ As {options} you can use:
     --overridedevice=<device> override device in config files. Use only in combination with --useconfig= option
     --ppjson pretty print the json
     --pollinterval=<time> time between polling of meters, must be set to get polling.
+    --pollonstart=<true|false> poll mbus meters directly after startup (default true), false waits a full pollinterval.
     --rawshell=<cmdline> invokes cmdline for every received telegram, also from unconfigured meters,
                          with env variables TELEGRAM_ID, TELEGRAM_HEX (as received, not decrypted),
                          TELEGRAM_DEVICE and TELEGRAM_RSSI_DBM
