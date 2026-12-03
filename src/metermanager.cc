@@ -48,6 +48,12 @@ private:
     string analyze_key_;
     bool analyze_verbose_;
     vector<MeterInfo> meter_templates_;
+    struct TemplateUpdates
+    {
+        bool received {};
+        vector<bool> addresses;
+    };
+    vector<TemplateUpdates> template_updates_;
     vector<shared_ptr<Meter>> meters_;
     vector<function<bool(AboutTelegram&,vector<uchar>)>> telegram_listeners_;
     function<void(Telegram*t,Meter*)> on_meter_updated_;
@@ -56,6 +62,7 @@ public:
     void addMeterTemplate(MeterInfo &mi)
     {
         meter_templates_.push_back(mi);
+        template_updates_.push_back({false, vector<bool>(mi.address_expressions.size(), false)});
     }
 
     void addMeter(shared_ptr<Meter> meter)
@@ -74,6 +81,11 @@ public:
     void removeAllMeters()
     {
         meters_.clear();
+        for (auto &updates : template_updates_)
+        {
+            updates.received = false;
+            fill(updates.addresses.begin(), updates.addresses.end(), false);
+        }
     }
 
     void forEachMeter(std::function<void(Meter*)> cb)
@@ -86,7 +98,20 @@ public:
 
     bool hasAllMetersReceivedATelegram()
     {
-        if (meters_.size() < meter_templates_.size()) return false;
+        for (size_t i = 0; i < meter_templates_.size(); ++i)
+        {
+            auto &updates = template_updates_[i];
+            if (!updates.received) return false;
+            auto &expressions = meter_templates_[i].address_expressions;
+            for (size_t j = 0; j < expressions.size(); ++j)
+            {
+                auto &expression = expressions[j];
+                // Wildcards cannot enumerate every meter; keep waiting for one match
+                // per template, but require every explicitly listed meter address.
+                if (!expression.has_wildcard && !expression.filter_out && !expression.required &&
+                    !updates.addresses[j]) return false;
+            }
+        }
 
         for (auto &meter : meters_)
         {
@@ -164,8 +189,9 @@ public:
 
             if (ok)
             {
-                for (auto &mi : meter_templates_)
+                for (size_t template_index = 0; template_index < meter_templates_.size(); ++template_index)
                 {
+                    auto &mi = meter_templates_[template_index];
                     if (MeterCommonImplementation::isTelegramForMeter(&t, NULL, &mi))
                     {
                         // We found a match, make a copy of the meter info.
@@ -212,6 +238,23 @@ public:
                         }
                         // Now build a meter object with for this exact id.
                         auto meter = createMeter(&meter_info);
+                        // Record successful updates before the application's oneshot check.
+                        meter->onUpdate([this, template_index](Telegram *telegram, Meter *) {
+                            auto &updates = template_updates_[template_index];
+                            updates.received = true;
+                            auto &expressions = meter_templates_[template_index].address_expressions;
+                            for (size_t i = 0; i < expressions.size(); ++i)
+                            {
+                                for (auto &address : telegram->addresses)
+                                {
+                                    if (expressions[i].match(address.id, address.mfct,
+                                                             address.version, address.type))
+                                    {
+                                        updates.addresses[i] = true;
+                                    }
+                                }
+                            }
+                        });
                         addMeter(meter);
                         verbose("(meter) used meter template %s %s %s to match %s\n",
                                 mi.name.c_str(),
