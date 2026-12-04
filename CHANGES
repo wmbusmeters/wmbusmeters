@@ -1,4 +1,21 @@
 
+ATTENTION! Driver mvt auto-lookup changed!
+
+For telegrams with both a dll mvt triplet and a tpl mvt the behaviour
+has changed. Previously a driver could never match against the dll mvt
+if there was a tpl mvt in the telegram. Now the dll mvt is tested
+first and then the tpl mvt. If two drivers match the same telegram,
+one against the dll and the other against the tpl, then the driver mvt
+matching the dll mvt wins. As before, only a single driver may register
+a specific mvt triplet, however dynamically added drivers can override
+internal drivers. If two or more dynamically loaded drivers try
+to register the same mvt, the first one wins.
+
+Hopefully this should not affect many meters, but it might, and the drivers
+might need to have their mvt:s updated. But since auto-detect is not
+recommended in production, most running systems should be un-affected,
+even if there is a problem.
+
 New makefiles for building:
 
 ./configure                        # Build with your default compiler
