@@ -342,7 +342,7 @@ string loadDriver(const string &file, const char *content)
         // For each mvt triplet in the new driver.
         for (DriverInfo *old : allDrivers())
         {
-            bool detect = old->detect(d.mfct, d.type, d.version);
+            bool detect = old->detect(d.mfct, d.version, d.type);
             if (detect)
             {
                 // Oups, the old driver as the same mvt as the new.

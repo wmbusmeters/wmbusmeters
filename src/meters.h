@@ -74,7 +74,7 @@ private:
 };
 
 // Return a list of matching drivers, like: multical21
-void detectMeterDrivers(int manufacturer, int media, int version, std::vector<std::string> *drivers);
+void detectMeterDrivers(int manufacturer, int version, int type, std::vector<std::string> *drivers);
 // For an unknown telegram, when analyzing check if the media type is reasonable in relation to the driver.
 // Ie. do not try to decode a door sensor telegram with a water meter driver.
 bool isMeterDriverReasonableForMedia(std::string driver_name, int media);
@@ -195,7 +195,7 @@ public:
     void addLinkMode(LinkMode lm) { linkmodes_.addLinkMode(lm); }
     void forceMfctIndex(int i) { force_mfct_index_ = i; }
     void setConstructor(std::function<std::shared_ptr<Meter>(MeterInfo&,DriverInfo&)> c) { constructor_ = c; }
-    void addMVT(uint16_t mfct, uchar type, uchar ver) { mvts_.push_back({ mfct, ver, type }); }
+    void addMVT(uint16_t mfct, uchar version, uchar type) { mvts_.push_back({ mfct, version, type }); }
     void addCompactFrameFormat(uint16_t sig, std::vector<uchar> difvif) { compact_frame_formats_.push_back({ sig, std::move(difvif) }); }
     const std::vector<std::pair<uint16_t,std::vector<uchar>>> &compactFrameFormats() { return compact_frame_formats_; }
     void addDefaultFlags();

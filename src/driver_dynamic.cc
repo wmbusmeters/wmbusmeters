@@ -358,7 +358,7 @@ XMQProceed DriverDynamic::add_detect(XMQDoc *doc, XMQNode *detect, DriverInfo *d
           version,
           type);
 
-    di->addMVT(mfct_code, type, version);
+    di->addMVT(mfct_code, version, type);
     return XMQ_CONTINUE;
 }
 
