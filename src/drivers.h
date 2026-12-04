@@ -21,6 +21,7 @@
 #include "always.h"
 
 #include <cstdint>
+#include <set>
 #include <string>
 
 struct BuiltinDriver
@@ -49,6 +50,8 @@ void prepareBuiltinDrivers();
 void loadDriversFromDir(std::string dir);
 bool loadBuiltinDriver(std::string driver_name);
 const char *findBuiltinDriver(uint16_t mfct, uchar ver, uchar type);
+// Add the names of all builtin drivers that detect this mvt, including the wildcard matches.
+void findBuiltinDrivers(uint16_t mfct, uchar ver, uchar type, std::set<std::string> *drivers);
 void removeBuiltinDriver(std::string driver_name);
 // Builtin drivers are normally loaded on demand when the first telegram arrives.
 // The function below wastes a lot of time, use it only for list_drivers and when

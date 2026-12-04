@@ -103,6 +103,27 @@ const char *findBuiltinDriver(uint16_t mfct, uchar ver, uchar type)
     return NULL;
 }
 
+void findBuiltinDrivers(uint16_t mfct, uchar ver, uchar type, set<string> *drivers)
+{
+    uint16_t normalized_mfct = mfct & 0x7fff;
+    uint16_t mfcts[] = { mfct, normalized_mfct };
+    uchar versions[] = { ver, 0xff };
+    uchar types[] = { type, 0xff };
+
+    for (uint16_t m : mfcts)
+    {
+        for (uchar v : versions)
+        {
+            for (uchar t : types)
+            {
+                uint32_t key = m << 16 | v << 8 | t;
+                auto i = builtins_mvt_lookup_.find(key);
+                if (i != builtins_mvt_lookup_.end()) drivers->insert(i->second);
+            }
+        }
+    }
+}
+
 void removeBuiltinDriver(string name)
 {
     builtins_name_lookup_.erase(name);

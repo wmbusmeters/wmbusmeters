@@ -7,7 +7,6 @@ driver {
     manufacturer   = Techem
     detect {
         mvt = HYD,fe,06
-        mvt = TCH,95,37
     }
     fields {
         field {

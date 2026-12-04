@@ -2984,21 +2984,27 @@ ELLSecurityMode MeterCommonImplementation::expectedELLSecurityMode()
     return expected_ell_sec_mode_;
 }
 
-void detectMeterDrivers(int manufacturer, int version, int type, vector<string> *drivers)
+// Find all loaded drivers and all not yet loaded builtin drivers that detect this mvt.
+// The set is sorted, so the first name is the first alphabetically.
+static void findDriverCandidates(int manufacturer, int version, int type, set<string> *drivers)
 {
-    bool found = false;
     for (DriverInfo *p : allDrivers())
     {
         if (p->detect(manufacturer, version, type))
         {
-            drivers->push_back(p->name().str());
-            found = true;
+            drivers->insert(p->name().str());
         }
     }
-    if (!found)
+    findBuiltinDrivers(manufacturer, version, type, drivers);
+}
+
+void detectMeterDrivers(int manufacturer, int version, int type, vector<string> *drivers)
+{
+    set<string> candidates;
+    findDriverCandidates(manufacturer, version, type, &candidates);
+    for (const string &name : candidates)
     {
-        const char *name = findBuiltinDriver(manufacturer, version, type);
-        if (name) drivers->push_back(name);
+        if (find(drivers->begin(), drivers->end(), name) == drivers->end()) drivers->push_back(name);
     }
 }
 
@@ -3021,37 +3027,25 @@ DriverInfo driver_unknown_;
 
 DriverInfo pickMeterDriver(Telegram *t)
 {
-    int manufacturer = t->dll_mfct;
-    int version = t->dll_version;
-    int type = t->dll_type;
-
-    if (t->tpl_id_found)
+    // A match on the dll mvt trumps a match on the tpl mvt.
+    // If several drivers match on the same level, pick the first one alphabetically.
+    set<string> candidates;
+    findDriverCandidates(t->dll_mfct, t->dll_version, t->dll_type, &candidates);
+    if (candidates.empty() && t->tpl_id_found)
     {
-        manufacturer = t->tpl_mfct;
-        version = t->tpl_version;
-        type = t->tpl_type;
+        findDriverCandidates(t->tpl_mfct, t->tpl_version, t->tpl_type, &candidates);
     }
+    if (candidates.empty()) return driver_unknown_;
 
-    for (DriverInfo *p : allDrivers())
+    const string &name = *candidates.begin();
+    DriverInfo *di = lookupDriver(name);
+    if (di == NULL && loadBuiltinDriver(name))
     {
-        if (p->detect(manufacturer, version, type))
-        {
-            return *p;
-        }
+        di = lookupDriver(name);
     }
+    if (di == NULL) return driver_unknown_;
 
-    // No loaded driver matched. Check if a builtin XMQ driver exists for this MVT.
-    const char *builtin_name = findBuiltinDriver(manufacturer, version, type);
-    if (builtin_name)
-    {
-        if (loadBuiltinDriver(builtin_name))
-        {
-            DriverInfo *di = lookupDriver(builtin_name);
-            if (di) return *di;
-        }
-    }
-
-    return driver_unknown_;
+    return *di;
 }
 
 shared_ptr<Meter> createMeter(MeterInfo *mi)

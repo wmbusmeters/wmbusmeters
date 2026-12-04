@@ -163,4 +163,69 @@ $PROG --driver=$TEST/iporlone.xmq --driver=$TEST/iporltwo.xmq --format=json 1844
 
 performCheck
 
+# Write a minimal water meter driver: name mvt
+writeDriver() {
+cat > $TEST/$1.xmq <<EOF
+driver {
+    name           = $1
+    meter_type     = WaterMeter
+    default_fields = name,id,total_m3,timestamp
+    detect {
+        mvt = $2
+    }
+    fields {
+        field {
+            name     = total
+            quantity = Volume
+            match {
+                measurement_type = Instantaneous
+                vif_range        = Volume
+            }
+        }
+    }
+}
+EOF
+}
+
+TESTNAME="Test auto detect prefers the dll mvt over the tpl mvt"
+TESTRESULT="ERROR"
+
+# The telegram has the dll mvt SEN,99,07 and the long tpl header mvt SEN,98,07.
+writeDriver zdll SEN,99,07
+writeDriver atpl SEN,98,07
+
+cat > $TEST/test_expected.txt <<EOF
+{"_":"telegram","media":"water","driver":"zdll","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+$PROG --driver=$TEST/atpl.xmq --driver=$TEST/zdll.xmq --format=json 2044AE4C4455223399077244552233AE4C980755000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+TESTNAME="Test auto detect uses the tpl mvt when no driver matches the dll mvt"
+TESTRESULT="ERROR"
+
+cat > $TEST/test_expected.txt <<EOF
+{"_":"telegram","media":"water","driver":"atpl","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+$PROG --driver=$TEST/atpl.xmq --format=json 2044AE4C4455223399077244552233AE4C980755000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+TESTNAME="Test auto detect picks the first driver alphabetically on the same level"
+TESTRESULT="ERROR"
+
+# Both drivers match the dll mvt SEN,99,07, one of them through a wildcard.
+writeDriver bexact SEN,99,07
+writeDriver awild SEN,*,07
+
+cat > $TEST/test_expected.txt <<EOF
+{"_":"telegram","media":"water","driver":"awild","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+$PROG --driver=$TEST/bexact.xmq --driver=$TEST/awild.xmq --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
 exit $RC
