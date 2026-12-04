@@ -336,10 +336,13 @@ string loadDriver(const string &file, const char *content)
     }
 
     // Check that no other driver also triggers on the same detection values.
-    // If there is another driver (or more drivers) which would trigger on the same mvt, then remove those drivers entirely!
+    // If there is another builtin or c++ driver which would trigger on the same mvt, then remove that driver entirely!
+    // If another dynamically loaded driver has already taken the mvt, then the new driver does not get that mvt.
+    vector<MVT> registered_mvts;
     for (auto &d : di.mvts())
     {
         // For each mvt triplet in the new driver.
+        bool taken = false;
         for (DriverInfo *old : allDrivers())
         {
             bool detect = old->detect(d.mfct, d.version, d.type);
@@ -373,20 +376,24 @@ string loadDriver(const string &file, const char *content)
                 }
                 else
                 {
-                    // It is not ok to override an previously dynamically loaded driver though!
-                    errorAndExit(EXIT_DRIVER_ERROR, "Newly loaded driver %s (%s) tries to register the same "
-                          "auto detect combo as driver %s (%s) alread has taken! mvt=%s,%02x,%02x\n",
-                          di.name().str().c_str(),
-                          di.getDynamicFileName().c_str(),
-                          old->name().str().c_str(),
-                          old->getDynamicFileName().c_str(),
-                          mfct.c_str(),
-                          d.version,
-                          d.type);
+                    // It is not ok to override a previously dynamically loaded driver though!
+                    warning("(driver) driver %s (%s) fails to register mvt=%s,%02x,%02x for auto detect "
+                            "since driver %s (%s) has already taken it.\n",
+                            di.name().str().c_str(),
+                            di.getDynamicFileName().c_str(),
+                            mfct.c_str(),
+                            d.version,
+                            d.type,
+                            old->name().str().c_str(),
+                            old->getDynamicFileName().c_str());
+                    taken = true;
+                    break;
                 }
             }
         }
+        if (!taken) registered_mvts.push_back(d);
     }
+    di.mvts() = registered_mvts;
 
     // Everything looks, good install this driver.
     addRegisteredDriver(di);

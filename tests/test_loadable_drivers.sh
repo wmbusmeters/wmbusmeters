@@ -5,6 +5,7 @@
 PROG="$1"
 TEST=testoutput
 mkdir -p $TEST
+RC=0
 
 performCheck() {
 if [ "$?" = "0" ]
@@ -16,6 +17,8 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
+        RC=1
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_response.txt
@@ -23,6 +26,7 @@ then
     fi
 else
     printERROR "$TESTNAME $0"
+    RC=1
     echo "wmbusmeters returned error code: $?"
     cat $TEST/test_output.txt
 fi
@@ -110,3 +114,53 @@ EOF
 $PROG --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej $TEST/driver.xmq 33225544 NOKEY > $TEST/test_output.txt 2>&1
 
 performCheck
+
+TESTNAME="Test loadable drivers with the same mvt"
+TESTRESULT="ERROR"
+for NAME in iporlone iporltwo
+do
+cat > $TEST/$NAME.xmq <<EOF
+driver {
+    name           = $NAME
+    meter_type     = WaterMeter
+    default_fields = name,id,total_m3,timestamp
+    detect {
+        mvt = SEN,99,07
+    }
+    fields {
+        field {
+            name     = total
+            quantity = Volume
+            match {
+                measurement_type = Instantaneous
+                vif_range        = Volume
+            }
+        }
+    }
+}
+EOF
+done
+
+# The second driver does not get the mvt, so auto detect picks the first driver.
+cat > $TEST/test_expected.txt <<EOF
+(driver) driver iporltwo ($TEST/iporltwo.xmq) fails to register mvt=SEN,99,07 for auto detect since driver iporlone ($TEST/iporlone.xmq) has already taken it.
+{"_":"telegram","media":"water","driver":"iporlone","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+$PROG --driver=$TEST/iporlone.xmq --driver=$TEST/iporltwo.xmq --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+TESTNAME="Test loadable driver without its taken mvt can still be selected by name"
+TESTRESULT="ERROR"
+
+cat > $TEST/test_expected.txt <<EOF
+(driver) driver iporltwo ($TEST/iporltwo.xmq) fails to register mvt=SEN,99,07 for auto detect since driver iporlone ($TEST/iporlone.xmq) has already taken it.
+{"_":"telegram","media":"water","driver":"iporltwo","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+$PROG --driver=$TEST/iporlone.xmq --driver=$TEST/iporltwo.xmq --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej iporltwo 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+exit $RC
