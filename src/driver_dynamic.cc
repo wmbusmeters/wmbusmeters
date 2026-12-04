@@ -282,8 +282,9 @@ XMQProceed DriverDynamic::add_detect(XMQDoc *doc, XMQNode *detect, DriverInfo *d
 
     string mfct = fields[0];
     int mfct_code = 0;
-    long version = strtol(fields[1].c_str(), NULL, 16);
-    long type = strtol(fields[2].c_str(), NULL, 16);
+    // A * is a wildcard, stored as 0xff.
+    long version = fields[1] == "*" ? 0xff : strtol(fields[1].c_str(), NULL, 16);
+    long type = fields[2] == "*" ? 0xff : strtol(fields[2].c_str(), NULL, 16);
 
     if (mfct.length() == 3)
     {
