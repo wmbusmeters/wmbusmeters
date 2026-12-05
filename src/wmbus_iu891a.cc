@@ -94,7 +94,7 @@ struct WMBusAddressInfo_IU891A
         int i = 0;
         mfct = bytes[i] << 8 | bytes[i+1];
         i += 2;
-        id = bytes[i]<<24|bytes[i+1]<<16|bytes[i+1]<<8|bytes[i+3];
+        id = bytes[i]<<24|bytes[i+1]<<16|bytes[i+2]<<8|bytes[i+3];
         i+=4;
         version = bytes[i++];
         type = bytes[i++];
