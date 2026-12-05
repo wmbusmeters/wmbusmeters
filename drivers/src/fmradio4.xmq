@@ -1,0 +1,82 @@
+// Copyright (C) 2026 Solarboaters (gpl-3.0-or-later)
+// Techem FM radio 4, version 0x52. Readings are updated daily, in 0.1 m3 steps.
+driver {
+    name           = fmradio4
+    meter_type     = WaterMeter
+    default_fields = name,id,total_m3,timestamp
+    manufacturer   = Techem
+    detect {
+        mvt = TCH,52,62
+        mvt = TCH,52,72
+    }
+    fields {
+        field {
+            name           = total
+            quantity       = Volume
+            info           = 'The total water consumption at the last daily update, in 0.1 m3 steps.'
+            vif_scaling    = Auto
+            dif_signedness = Unsigned
+            match {
+                difvifkey = 0215
+            }
+        }
+        field {
+            name                 = mfct_specific_data
+            quantity             = Text
+            attributes           = HIDE
+            match_entire_payload = true
+            ixml                 = "decode = frame.
+                                    frame = byte, byte, byte, byte, byte,
+                                            byte, byte, Total, byte*.
+                                    Total = word, @DV_total.
+                                    -hex  = ['A'-'F';'0'-'9'].
+                                    -byte = hex, hex.
+                                    -word = byte, byte.
+                                    DV_total>dvk = +'0215'."
+        }
+    }
+    tests {
+        test {
+            comment  = 'Issue 2184: cold water, 17 November 2026'
+            args     = 'Cold fmradio4 21070144 NOKEY'
+            telegram = 2F446850440107215272A2_066A3500001017030004000003030000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'Issue 2184: cold water, 18 November 2026'
+            args     = 'Cold fmradio4 21070144 NOKEY'
+            telegram = 2F446850440107215272A2_066A3500002017030004000003030000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'Issue 2184: cold water, 19 November 2026'
+            args     = 'Cold fmradio4 21070144 NOKEY'
+            telegram = 2F446850440107215272A2_066A3500003017040004000103030000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.4,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Cold;21070144;0.4;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'Issue 2184: warm water, 17 November 2026'
+            args     = 'Warm fmradio4 21194664 NOKEY'
+            telegram = 2F446850644619215262A2_066A3500001017000004000000000000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'Issue 2184: warm water, 18 November 2026'
+            args     = 'Warm fmradio4 21194664 NOKEY'
+            telegram = 2F446850644619215262A2_066A3500002017000004000000000000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'Issue 2184: warm water, 19 November 2026'
+            args     = 'Warm fmradio4 21194664 NOKEY'
+            telegram = 2F446850644619215262A2_066A3500003017000004000000000000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
+        }
+    }
+}
