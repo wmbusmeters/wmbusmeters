@@ -494,6 +494,11 @@ MeterCommonImplementation::MeterCommonImplementation(MeterInfo &mi,
     identity_mode_ = mi.identity_mode;
     link_modes_ = mi.link_modes;
     poll_interval_= mi.poll_interval;
+    if (!mi.poll_on_start)
+    {
+        // Do not poll directly after startup, wait a full poll interval for the first poll.
+        datetime_of_poll_ = time(NULL);
+    }
 
     if (mi.key.length() > 0)
     {
