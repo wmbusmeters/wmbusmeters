@@ -6157,6 +6157,16 @@ Detected detectBusDeviceOnTTY(string tty,
         }
     }
 
+    // Talk efr32 (wmbus-efr32 firmware) with it...
+    // assumes 115200 bps, unless a bps was specified.
+    if (has_auto || probe_for.count(BusDeviceType::DEVICE_EFR32))
+    {
+        if (detectEFR32(&detected, handler) == AccessCheck::AccessOK)
+        {
+            return detected;
+        }
+    }
+
     // We could not auto-detect either. default is DEVICE_UNKNOWN.
     return detected;
 }

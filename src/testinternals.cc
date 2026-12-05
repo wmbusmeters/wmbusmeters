@@ -59,6 +59,7 @@ bool verbose_ = false;
 #define LIST_OF_TESTS \
     X(serial_command) \
     X(serial_settings_restart) \
+    X(efr32_detect) \
     X(addresses) \
     X(dynamic_loading)                        \
     X(crc)            \
@@ -523,6 +524,54 @@ void test_serial_settings_restart()
     manager->stop();
     manager->waitForStop();
     unlink(logfile);
+}
+
+// Pretend to be a wmbus-efr32 dongle on a pty: answer ID? (after an RX line,
+// as a busy dongle would) if answer is true, otherwise stay silent.
+static AccessCheck efr32_detect_on_pty(bool answer, Detected *detected)
+{
+    int master = posix_openpt(O_RDWR | O_NOCTTY);
+    assert(master >= 0 && grantpt(master) == 0 && unlockpt(master) == 0);
+    detected->found_file = ptsname(master);
+    bool stop = false;
+    std::thread dongle([&]() {
+        string received;
+        while (!stop)
+        {
+            struct pollfd pfd = { master, POLLIN, 0 };
+            if (poll(&pfd, 1, 50) <= 0) continue;
+            char buf[64];
+            ssize_t n = read(master, buf, sizeof(buf));
+            if (n <= 0) continue;
+            received.append(buf, n);
+            if (answer && received.find("ID?\n") != string::npos)
+            {
+                const char *reply =
+                    "RX:1:-80:C:A:0947372C8049715442161E96\r\n"
+                    "ID:wmbus-efr32:2:v1.0:cube2v0:zgm130s:0011223344556677\r\n";
+                assert(write(master, reply, strlen(reply)) == (ssize_t)strlen(reply));
+                received.clear();
+            }
+        }
+    });
+    auto manager = createSerialCommunicationManager(0, false);
+    AccessCheck ac = detectEFR32(detected, manager);
+    stop = true;
+    dongle.join();
+    close(master);
+    return ac;
+}
+
+void test_efr32_detect()
+{
+    Detected detected;
+    assert(efr32_detect_on_pty(true, &detected) == AccessCheck::AccessOK);
+    assert(detected.found_type == DEVICE_EFR32);
+    assert(detected.found_bps == 115200);
+    assert(detected.found_device_id == "0011223344556677");
+
+    Detected silent;
+    assert(efr32_detect_on_pty(false, &silent) == AccessCheck::NoProperResponse);
 }
 
 bool tst_parse(const char *data, std::unordered_map<std::string,std::pair<int,DVEntry>> *dv_entries, int testnr)
