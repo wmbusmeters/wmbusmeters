@@ -49,6 +49,8 @@ struct Configuration;
 void prepareBuiltinDrivers();
 void loadDriversFromDir(std::string dir);
 bool loadBuiltinDriver(std::string driver_name);
+// True if there is a builtin driver (loaded or not) with this name.
+bool hasBuiltinDriver(std::string driver_name);
 const char *findBuiltinDriver(uint16_t mfct, uchar ver, uchar type);
 // Add the names of all builtin drivers that detect this mvt, including the wildcard matches.
 void findBuiltinDrivers(uint16_t mfct, uchar ver, uchar type, std::set<std::string> *drivers);

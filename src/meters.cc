@@ -312,6 +312,16 @@ string loadDriver(const string &file, const char *content)
                   existing->getDynamicFileName().c_str());
         }
     }
+    else if (!loading_builtin && hasBuiltinDriver(di.name().str()))
+    {
+        // We found a builtin xmq driver that is not yet loaded. Remove it, including its mvts,
+        // otherwise auto detection would still find its mvts and use the new driver for them.
+        string exp = tostrprintf("new driver %s (%s) triggered a removal of the (not yet loaded) builtin driver with the same name.",
+                                 di.name().str().c_str(),
+                                 di.getDynamicFileName().c_str());
+        debug("(driver) %s\n", exp.c_str());
+        removeDriver(di.name().str(), exp);
+    }
 
     // For new drivers in xmq format from /etc/wmbusmeters.drivers.d check that no builtin mvt has been registered with the same mvt.
     if (!loading_builtin)

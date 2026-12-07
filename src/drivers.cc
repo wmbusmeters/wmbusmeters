@@ -55,6 +55,11 @@ void loadDriversFromDir(std::string dir)
 map<uint32_t,const char*> builtins_mvt_lookup_;
 map<string,BuiltinDriver*> builtins_name_lookup_;
 
+bool hasBuiltinDriver(string driver_name)
+{
+    return builtins_name_lookup_.count(driver_name) > 0;
+}
+
 bool loadBuiltinDriver(string driver_name)
 {
     // Check that there is such a builtin driver.
