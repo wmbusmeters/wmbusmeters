@@ -259,4 +259,6 @@ compact frame crcs are verified, and BCD values with nondecimal digits are rejec
 Auto detection tries the dll mvt before the tpl mvt, so that the new xeeny driver for the XEEny
 optical reader matches its own dll mvt whatever meter is behind it (#2113); `*` is a wildcard in
 a loaded driver mvt. Fixed a crash when polled meters raced with meters created from templates
-(#2201), and fast poll and dongle responses being lost.
+(#2201), and fast poll and dongle responses being lost. `--analyze` finds a similar driver
+again, broken since 2026-04 when the builtin drivers started to load on demand, and prints
+how much of the telegram the used driver understood.

@@ -643,6 +643,11 @@ bool start(Configuration *config)
         forceLoadAllDrivers(config);
         list_drivers(config, false);
     }
+    else if (config->analyze)
+    {
+        // The search for a similar driver tries all drivers, the builtin drivers are otherwise loaded on demand.
+        forceLoadAllDrivers(config);
+    }
 
     bus_manager_->detectAndConfigureWmbusDevices(config, DetectionType::STDIN_FILE_SIMULATION);
 

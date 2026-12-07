@@ -40,6 +40,9 @@ Fixed the same race for commands sent to the wmbus dongles (im871a, im170a,
 amb8465, iu891a, iu880b and cul), where a fast response could be missed and
 reported as a timeout.
 
+Fixed --analyze, which always printed "Similar driver : unknown 00/00" and 00/00 for the
+used driver, since the builtin drivers are loaded on demand.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.

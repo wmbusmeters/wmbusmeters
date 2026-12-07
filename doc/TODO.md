@@ -28,34 +28,16 @@ as the answer to the new request, including its 0x1f "more records follow" flag.
 no request id; the fcb bit could be used to tell the responses apart, or the receive
 buffer could be drained before each poll. Rare, needs a meter that answers in 5-6 seconds.
 
-## --analyze never finds a similar driver and prints 00/00 for the used driver
-
-`findBestNewStyleDriver` in `src/metermanager.cc` loops over `allDrivers()`, which only
-holds the drivers that are already loaded. The builtin drivers are loaded on demand, so
-from the command line the "Similar driver" search tries nothing. When a driver is auto
-detected or forced with `--analyze=driver`, the function returns before it analyzes the
-telegram, so the counts of the used driver are always 00/00:
-
-```sh
-build/wmbusmeters --analyze 1844AE4C4455223368077A55000000_041389E20100023B0000
-# Auto driver    : iperl
-# Similar driver : unknown 00/00
-# Using driver   : iperl 00/00
-```
-
-Load all drivers (`forceLoadAllDrivers`) when analyzing, and analyze the telegram also for
-the forced driver.
-
 ## Several test scripts never fail
 
 These scripts print ERROR for a failed check but always exit 0, so `test.sh` and
 `make test` cannot notice the failure: test_address_dll.sh, test_addresses.sh,
-test_address_filtering.sh, test_analyze.sh, test_bad_aes_ccm.sh,
+test_address_filtering.sh, test_bad_aes_ccm.sh,
 test_dyndriver_key_with_date.sh, test_identity_mode.sh, test_kamwater_ccm_tag.sh,
 test_qwds_walkby_nokey.sh and test_short_telegrams.sh. Repro: run one with a binary
-that fails every check, eg `tests/test_analyze.sh /bin/false; echo $?` prints ERROR five
-times and then 0. Record failures in an `RC` variable and `exit $RC` at the end, as
-`tests/test_loadable_drivers.sh` does.
+that fails every check, eg `tests/test_identity_mode.sh /bin/false; echo $?` prints ERROR
+and then 0. Record failures in an `RC` variable and `exit $RC` at the end, as
+`tests/test_loadable_drivers.sh` and `tests/test_analyze.sh` do.
 
 ## The driver test runner does not fail on a wrong json or fields value
 
