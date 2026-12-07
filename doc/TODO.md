@@ -36,14 +36,6 @@ driver when it is only the second of the possible drivers in the log line, eg
 Check only the driver that auto detection actually picks, and mark the tests where another
 driver wins with `auto_detect = false`.
 
-## tests/test_des.sh is not run
-
-The DES tests pass, but `test.sh` does not run the script, and the mode 3 tests build their
-telegram with the Python module `Crypto` (pycryptodome), which is not a dependency of the
-build. Without it, `tests/test_des.sh build/wmbusmeters` fails with ModuleNotFoundError.
-Either install pycryptodome in CI, or compute the telegram with openssl or skip mode 3 when
-the module is missing, then add the script to `test.sh`.
-
 ## tests/test_cmd_autodetect.sh depends on the machine
 
 The script is not run by `test.sh` and is not executable. It puts a simulated `rtl_sdr` first

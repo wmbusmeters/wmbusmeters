@@ -266,4 +266,5 @@ exited 0, and the driver test runners, now fail, which revealed stale expected o
 disabled tests that were brought back. The warning when a meter's driver does not detect
 its telegrams, lost in 2022, is back, and a driver file that overrides a builtin driver not
 yet loaded now also takes away its mvts. A driver with more than one STATUS field gets a
-driver_error, as decided in D44; eurisii and unismart were fixed for it.
+driver_error, as decided in D44; eurisii and unismart were fixed for it. The DES tests run again,
+with a plain Python DES instead of the pycryptodome module.
