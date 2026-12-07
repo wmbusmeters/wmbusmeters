@@ -36,6 +36,11 @@ Fixed a race when polling wired M-Bus meters, where a fast response could be
 missed, which gave a false "did not send a response!" warning and stopped the
 fetching of further telegrams (0x1f) from the meter.
 
+Added pollonstart=false in a meter file (and --pollonstart=false on the command
+line) for polled M-Bus meters: the first poll waits a full pollinterval instead
+of being sent directly at startup, so a restart of wmbusmeters does not trigger
+an extra round of polling. The default (true) keeps the current behaviour.
+
 Fixed the same race for commands sent to the wmbus dongles (im871a, im170a,
 amb8465, iu891a, iu880b and cul), where a fast response could be missed and
 reported as a timeout.
