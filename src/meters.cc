@@ -487,8 +487,7 @@ MeterCommonImplementation::MeterCommonImplementation(MeterInfo &mi,
     name_(mi.name),
     mfct_tpl_status_bits_(di.mfctTPLStatusBits()),
     has_process_content_(di.hasProcessContent()),
-    waiting_for_poll_response_sem_("waiting_for_poll_response"),
-    more_records_follow_(false)
+    poll_response_("poll_response")
 {
     address_expressions_ = mi.address_expressions;
     identity_mode_ = mi.identity_mode;
@@ -1039,6 +1038,8 @@ void MeterCommonImplementation::poll(shared_ptr<BusManager> bus_manager)
     int num_repolls = 0;
     for (;;)
     {
+        // Expect the response before sending, so that a fast response is not lost.
+        poll_response_.expect();
         if (ae.mbus_primary)
         {
             bool ok = send_primary_poll(this, bus_device, &ae, next_telegram, fcb);
@@ -1050,13 +1051,14 @@ void MeterCommonImplementation::poll(shared_ptr<BusManager> bus_manager)
             if (!ok) return;
         }
 
-        bool ok = waiting_for_poll_response_sem_.wait();
+        int more_records_follow = 0;
+        bool ok = poll_response_.wait(5000, &more_records_follow);
         if (!ok)
         {
             warning("(meter) %s %s did not send a response!\n", name().c_str(), ae.id.c_str());
             break;
         }
-        if (!more_records_follow_) break;
+        if (!more_records_follow) break;
         next_telegram = true;
         // Toggle fcb
         if (fcb == 0) fcb = 1;
@@ -1300,8 +1302,9 @@ void MeterCommonImplementation::triggerUpdate(Telegram *t)
     // Check if processContent has discarded this telegram.
     if (t->discard) return;
 
-    datetime_of_poll_ = time(NULL);
-    datetime_of_update_ = t->about.timestamp ? t->about.timestamp : datetime_of_poll_;
+    time_t now = time(NULL);
+    datetime_of_poll_ = now;
+    datetime_of_update_ = t->about.timestamp ? t->about.timestamp : now;
     num_updates_++;
     for (auto &cb : on_update_) if (cb) cb(t, this);
     t->handled = true;
@@ -1756,8 +1759,7 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
     {
         // Did the parser find a 0x1b record? If so, then we should poll again for the next
         // telegram using REQ_UD2 0x7b instead of 0x5b.
-        more_records_follow_ = (t.mfct_1f_index != -1);
-        waiting_for_poll_response_sem_.notify();
+        poll_response_.respond(t.mfct_1f_index != -1 ? 1 : 0);
     }
 
     // Reset the detection boolean, so that we can easily detect if the telegram has more fields than before.

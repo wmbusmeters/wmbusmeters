@@ -25,6 +25,7 @@
 #include"printer.h"
 #include"serial.h"
 #include"shell.h"
+#include"threads.h"
 #include"translatebits.h"
 #include"util.h"
 #include"wmbus.h"
@@ -108,6 +109,7 @@ bool verbose_ = false;
     X(formulas_stringinterpolation)             \
     X(formulas_rounding)                        \
     X(formulas_extended_ops)                    \
+    X(response_waiter)                          \
 
 #define X(t) void test_##t();
 LIST_OF_TESTS
@@ -4210,5 +4212,39 @@ void test_dynamic_loading()
     {
         printf("ERROR in dynamic loading got %s but expected %s!\n",
                toString(vr), toString(VIFRange::DateTime));
+    }
+}
+
+void test_response_waiter()
+{
+    ResponseWaiter rw("test_response_waiter");
+    int value = -1;
+
+    // A response that arrives before the wait is entered must not be lost.
+    rw.expect();
+    if (!rw.respond(7)) printf("ERROR in response waiter, expected response was not delivered!\n");
+    if (!rw.wait(1000, &value) || value != 7)
+    {
+        printf("ERROR in response waiter, early response was lost, got value %d!\n", value);
+    }
+
+    // A response that nobody expects is ignored, and does not satisfy the next wait.
+    if (rw.respond(8)) printf("ERROR in response waiter, unexpected response was delivered!\n");
+    rw.expect();
+    if (rw.wait(50, &value)) printf("ERROR in response waiter, wait returned without a response!\n");
+
+    // A response delivered by another thread wakes the waiting thread.
+    value = -1;
+    rw.expect();
+    std::thread responder([&rw]()
+    {
+        usleep(20*1000);
+        rw.respond(1);
+    });
+    bool ok = rw.wait(5000, &value);
+    responder.join();
+    if (!ok || value != 1)
+    {
+        printf("ERROR in response waiter, response from other thread was lost, got value %d!\n", value);
     }
 }

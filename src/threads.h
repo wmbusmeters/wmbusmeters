@@ -115,4 +115,28 @@ private:
     pthread_cond_t condition_;
 };
 
+// Wait in one thread for a response that is delivered by another thread.
+// Call expect() before the request is sent, then a response that arrives
+// before wait() is entered is not lost. A response that arrives when no
+// response is expected is ignored.
+struct ResponseWaiter
+{
+    ResponseWaiter(const char *name);
+    ~ResponseWaiter();
+    void expect();
+    // Return true and store the response value in value, or false on timeout.
+    bool wait(int timeout_ms, int *value);
+    // Return true if the response was expected and delivered.
+    bool respond(int value);
+
+private:
+
+    const char *name_;
+    pthread_mutex_t mutex_;
+    pthread_cond_t condition_;
+    bool expecting_ {};
+    bool responded_ {};
+    int value_ {};
+};
+
 #endif

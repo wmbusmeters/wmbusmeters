@@ -29,6 +29,13 @@ make test                          # Test the release build
 make testd                         # Test the debug build
 make testa                         # Test the asan build
 
+Fixed a crash when wired M-Bus meters were polled at the same time as a
+wireless meter was created from a template, issue #2201. Thanks BeamerE32!
+
+Fixed a race when polling wired M-Bus meters, where a fast response could be
+missed, which gave a false "did not send a response!" warning and stopped the
+fetching of further telegrams (0x1f) from the meter.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.

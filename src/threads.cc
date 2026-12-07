@@ -206,6 +206,81 @@ void Semaphore::notify()
     }
 }
 
+ResponseWaiter::ResponseWaiter(const char *name)
+    : name_(name)
+{
+    pthread_cond_init(&condition_, NULL);
+    pthread_mutex_init(&mutex_, NULL);
+}
+
+ResponseWaiter::~ResponseWaiter()
+{
+    pthread_mutex_destroy(&mutex_);
+    pthread_cond_destroy(&condition_);
+}
+
+void ResponseWaiter::expect()
+{
+    pthread_mutex_lock(&mutex_);
+    // Forget any response to an earlier request that was not waited for.
+    expecting_ = true;
+    responded_ = false;
+    pthread_mutex_unlock(&mutex_);
+}
+
+bool ResponseWaiter::wait(int timeout_ms, int *value)
+{
+    trace("[WAITING] %s\n", name_);
+
+    struct timespec wait_until;
+    clock_gettime(CLOCK_REALTIME, &wait_until);
+    wait_until.tv_sec += timeout_ms / 1000;
+    wait_until.tv_nsec += (long)(timeout_ms % 1000) * 1000000L;
+    if (wait_until.tv_nsec >= 1000000000L)
+    {
+        wait_until.tv_sec++;
+        wait_until.tv_nsec -= 1000000000L;
+    }
+
+    pthread_mutex_lock(&mutex_);
+    // The loop handles spurious wakeups, the flag handles a response that arrived before the wait.
+    while (expecting_ && !responded_)
+    {
+        int rc = pthread_cond_timedwait(&condition_, &mutex_, &wait_until);
+        if (rc == ETIMEDOUT) break;
+        if (rc != 0 && rc != EINTR)
+        {
+            errorAndExit(EXIT_THREAD_ERROR, "(thread) pthread cond timedwait ERROR %d\n", rc);
+        }
+    }
+    bool ok = responded_;
+    if (ok && value != NULL) *value = value_;
+    expecting_ = false;
+    responded_ = false;
+    pthread_mutex_unlock(&mutex_);
+
+    trace("[WAITED] %s %s\n", name_, ok?"OK":"TIMEOUT");
+
+    return ok;
+}
+
+bool ResponseWaiter::respond(int value)
+{
+    pthread_mutex_lock(&mutex_);
+    bool ok = expecting_ && !responded_;
+    if (ok)
+    {
+        responded_ = true;
+        value_ = value;
+        pthread_cond_signal(&condition_);
+    }
+    pthread_mutex_unlock(&mutex_);
+
+    trace("[RESPOND] %s %s\n", name_, ok?"delivered":"ignored, not expected");
+
+    return ok;
+}
+
 size_t getPeakRSS()
 {
     struct rusage rusage;

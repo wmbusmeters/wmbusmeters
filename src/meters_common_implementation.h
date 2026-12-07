@@ -26,6 +26,7 @@
 #include"units.h"
 
 #include<assert.h>
+#include<atomic>
 #include<map>
 #include<set>
 
@@ -268,7 +269,8 @@ private:
     std::vector<std::function<void(Telegram*,Meter*)>> on_update_;
     int num_updates_ {};
     time_t datetime_of_update_ {};
-    time_t datetime_of_poll_ {};
+    // Written by the receiving thread, read by the timer thread that polls.
+    std::atomic<time_t> datetime_of_poll_ {};
     LinkModeSet link_modes_ {};
     std::vector<std::string> shell_cmdlines_added_;
     std::vector<std::string> shell_cmdlines_updated_;
@@ -305,11 +307,10 @@ protected:
     // Map field name to the raw bits a lookup-based text field was decoded from.
     std::map<std::string,uint64_t> bits_values_;
     bool getFieldBits(FieldInfo *fi, uint64_t *bits);
-    // Used to block next poll, until this poll has received a respones.
-    Semaphore waiting_for_poll_response_sem_;
-    // If the telegram ends with 0x1f then set this to true, and the poll
-    // code will poll again with 0x7b instead of 0x5b.
-    bool more_records_follow_;
+    // The timer thread polls the meter and waits here until the receiving thread
+    // has handled the response. The response value is 1 if the telegram has a 0x1f
+    // record, then the poll code will poll again with 0x7b instead of 0x5b.
+    ResponseWaiter poll_response_;
 };
 
 #endif
