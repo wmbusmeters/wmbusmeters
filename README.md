@@ -1142,7 +1142,6 @@ how the meters send their data.
 
 ## Documentation
 
-Architecture decisions are recorded in
-[docs/adr/](docs/adr/0001-architecture-decision-records.md) and
-mermaid views of the current architecture live in
-[docs/architecture/](docs/architecture/README.md).
+The completed work is summarized in [doc/HISTORY.md](doc/HISTORY.md),
+the design decisions are recorded in [doc/DECISIONS.md](doc/DECISIONS.md)
+and known bugs, limitations and deferred work are listed in [doc/TODO.md](doc/TODO.md).
