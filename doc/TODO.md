@@ -36,16 +36,6 @@ driver when it is only the second of the possible drivers in the log line, eg
 Check only the driver that auto detection actually picks, and mark the tests where another
 driver wins with `auto_detect = false`.
 
-## tests/test_cmd_autodetect.sh depends on the machine
-
-The script is not run by `test.sh` and is not executable. It puts a simulated `rtl_sdr` first
-in PATH, but wmbusmeters starts `/usr/bin/rtl_sdr` by its absolute path when that exists, and
-it also probes the real `/dev/ttyS*` ports first. So on a machine with rtl-sdr installed,
-`python3 tests/cmd_autodetect.py build/wmbusmeters` fails with
-`assert started.count("dongle") == 1` (only "command" was started). Make the test
-independent of the installed rtl_sdr and the real serial ports before running it from
-`test.sh`.
-
 ## The duplicate mvt check of loaded drivers depends on the load order with wildcards
 
 When a driver file is loaded, its mvts are checked with `detect()` of the drivers already

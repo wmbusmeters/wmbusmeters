@@ -267,4 +267,5 @@ disabled tests that were brought back. The warning when a meter's driver does no
 its telegrams, lost in 2022, is back, and a driver file that overrides a builtin driver not
 yet loaded now also takes away its mvts. A driver with more than one STATUS field gets a
 driver_error, as decided in D44; eurisii and unismart were fixed for it. The DES tests run again,
-with a plain Python DES instead of the pycryptodome module.
+with a plain Python DES instead of the pycryptodome module. The CMD autodetection test
+runs again, from a copy of the binary next to its simulated rtl_sdr and without probing ttys.
