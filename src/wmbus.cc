@@ -4594,7 +4594,7 @@ BusDeviceCommonImplementation::BusDeviceCommonImplementation(string bus_alias,
       cached_device_id_(""),
       cached_device_unique_id_(""),
       command_mutex_("wmbus_command_mutex"),
-      waiting_for_response_sem_("waiting_for_response_sem"),
+      response_waiter_("wmbus_response"),
       receiving_buffer_mutex_("receiving_buffer_mutex")
 {
     // Initialize timeout from now.
@@ -4998,35 +4998,39 @@ void BusDeviceCommonImplementation::setTimeout(int seconds, string expected_acti
     }
 }
 
+void BusDeviceCommonImplementation::expectResponse(int id)
+{
+    assert(id != 0);
+
+    // The commands are serialized with the command_mutex_, an earlier expectation
+    // can only remain if its request could not be sent. It is replaced.
+    expected_response_id_ = id;
+    response_waiter_.expect(id);
+}
+
 bool BusDeviceCommonImplementation::waitForResponse(int id)
 {
     assert(id != 0);
 
-    if (waiting_for_response_id_ != 0)
+    if (expected_response_id_ != id)
     {
-        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(wmbus) bad internal state tried waitForResponse(%d) but already waiting for %d! Exiting!\n", id, waiting_for_response_id_);
+        // The response was not expected before the request was sent,
+        // a response that has already arrived has then been dropped.
+        response_waiter_.expect(id);
     }
+    expected_response_id_ = 0;
 
-    waiting_for_response_id_ = id;
-
-    bool ok = waiting_for_response_sem_.wait();
+    bool ok = response_waiter_.wait(5000, NULL);
     if (ok) return true;
 
-    // Ouch, we had a timeout. Reset the waiting for value here.
-    warning("(wmbus device) timeout request id %d\n", waiting_for_response_id_);
-    waiting_for_response_id_ = 0;
+    warning("(wmbus device) timeout request id %d\n", id);
 
     return false;
 }
 
 bool BusDeviceCommonImplementation::notifyResponseIsHere(int id)
 {
-    if (id != waiting_for_response_id_) return false;
-
-    waiting_for_response_id_ = 0;
-    waiting_for_response_sem_.notify();
-
-    return true;
+    return response_waiter_.respond(0, id);
 }
 
 int toInt(TPLSecurityMode tsm)

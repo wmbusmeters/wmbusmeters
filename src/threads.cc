@@ -155,57 +155,6 @@ Lock::~Lock()
 }
 
 
-Semaphore::Semaphore(const char *name)
-    : name_(name)
-{
-    pthread_cond_init(&condition_, NULL);
-    pthread_mutex_init(&mutex_, NULL);
-}
-
-Semaphore::~Semaphore()
-{
-    pthread_mutex_destroy(&mutex_);
-    pthread_cond_destroy(&condition_);
-}
-
-bool Semaphore::wait()
-{
-    trace("[WAITING] %s\n", name_);
-
-    pthread_mutex_lock(&mutex_);
-    struct timespec wait_until;
-    clock_gettime(CLOCK_REALTIME, &wait_until);
-    wait_until.tv_sec += 5;
-
-    int rc = 0;
-    for (;;)
-    {
-        rc = pthread_cond_timedwait(&condition_, &mutex_, &wait_until);
-        if (!rc) break;
-        if (rc == EINTR) continue;
-        if (rc == ETIMEDOUT) break;
-        errorAndExit(EXIT_THREAD_ERROR, "(thread) pthread cond timedwait ERROR %d\n", rc);
-    }
-
-    pthread_mutex_unlock(&mutex_);
-
-    trace("[WAITED] %s %s\n", name_, (rc==ETIMEDOUT)?"TIMEOUT":"OK");
-
-    // Return true if proper wait.
-    // Return false if timeout!!!!
-    return rc != ETIMEDOUT;
-}
-
-void Semaphore::notify()
-{
-    trace("[NOTIFY] %s\n", name_);
-    int rc = pthread_cond_signal(&condition_);
-    if (rc)
-    {
-        errorAndExit(EXIT_THREAD_ERROR, "(thread) pthread cond signal ERROR\n");
-    }
-}
-
 ResponseWaiter::ResponseWaiter(const char *name)
     : name_(name)
 {
@@ -219,11 +168,12 @@ ResponseWaiter::~ResponseWaiter()
     pthread_cond_destroy(&condition_);
 }
 
-void ResponseWaiter::expect()
+void ResponseWaiter::expect(int id)
 {
     pthread_mutex_lock(&mutex_);
     // Forget any response to an earlier request that was not waited for.
     expecting_ = true;
+    expected_id_ = id;
     responded_ = false;
     pthread_mutex_unlock(&mutex_);
 }
@@ -264,10 +214,10 @@ bool ResponseWaiter::wait(int timeout_ms, int *value)
     return ok;
 }
 
-bool ResponseWaiter::respond(int value)
+bool ResponseWaiter::respond(int value, int id)
 {
     pthread_mutex_lock(&mutex_);
-    bool ok = expecting_ && !responded_;
+    bool ok = expecting_ && !responded_ && id == expected_id_;
     if (ok)
     {
         responded_ = true;
@@ -276,7 +226,7 @@ bool ResponseWaiter::respond(int value)
     }
     pthread_mutex_unlock(&mutex_);
 
-    trace("[RESPOND] %s %s\n", name_, ok?"delivered":"ignored, not expected");
+    trace("[RESPOND] %s id %d %s\n", name_, id, ok?"delivered":"ignored, not expected");
 
     return ok;
 }

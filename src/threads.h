@@ -101,33 +101,19 @@ private:
     const char *func_name_;
 };
 
-struct Semaphore
-{
-    Semaphore(const char *name);
-    ~Semaphore();
-    bool wait();
-    void notify();
-
-private:
-
-    const char *name_;
-    pthread_mutex_t mutex_;
-    pthread_cond_t condition_;
-};
-
 // Wait in one thread for a response that is delivered by another thread.
 // Call expect() before the request is sent, then a response that arrives
 // before wait() is entered is not lost. A response that arrives when no
-// response is expected is ignored.
+// response is expected, or that has another id than expected, is ignored.
 struct ResponseWaiter
 {
     ResponseWaiter(const char *name);
     ~ResponseWaiter();
-    void expect();
+    void expect(int id = 0);
     // Return true and store the response value in value, or false on timeout.
     bool wait(int timeout_ms, int *value);
     // Return true if the response was expected and delivered.
-    bool respond(int value);
+    bool respond(int value, int id = 0);
 
 private:
 
@@ -135,6 +121,7 @@ private:
     pthread_mutex_t mutex_;
     pthread_cond_t condition_;
     bool expecting_ {};
+    int expected_id_ {};
     bool responded_ {};
     int value_ {};
 };

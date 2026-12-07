@@ -505,6 +505,7 @@ bool WMBusIU891A::deviceSetLinkModes(LinkModeSet lms)
     buildRequest(SAP_WMBUSGW_ID, WMBUSGW_SET_ACTIVE_CONFIGURATION_REQ, body, request);
 
     verbose("(iu891a) set config\n");
+    expectResponse(WMBUSGW_SET_ACTIVE_CONFIGURATION_RSP);
     bool sent = serial()->send(request);
     if (!sent) return false;
 
@@ -703,6 +704,7 @@ bool WMBusIU891A::getDeviceInfo()
     buildRequest(SAP_DEVMGMT_ID, DEVMGMT_MSG_GET_DEVICE_INFO_REQ, body, request);
 
     verbose("(iu891a) get device info\n");
+    expectResponse(DEVMGMT_MSG_GET_DEVICE_INFO_RSP);
     bool sent = serial()->send(request);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -719,6 +721,7 @@ bool WMBusIU891A::getDeviceInfo()
     buildRequest(SAP_WMBUSGW_ID, WMBUSGW_GET_WMBUS_ADDRESS_REQ, body, request);
 
     verbose("(iu891a) get wmbus address\n");
+    expectResponse(WMBUSGW_GET_WMBUS_ADDRESS_RSP);
     sent = serial()->send(request);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -746,6 +749,7 @@ bool WMBusIU891A::getConfig()
     buildRequest(SAP_WMBUSGW_ID, WMBUSGW_GET_ACTIVE_CONFIGURATION_REQ, body, request);
 
     verbose("(iu891a) get config\n");
+    expectResponse(WMBUSGW_GET_ACTIVE_CONFIGURATION_RSP);
     bool sent = serial()->send(request);
     if (!sent) return false; // tty overridden with stdin/file
 

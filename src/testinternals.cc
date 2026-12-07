@@ -4233,6 +4233,12 @@ void test_response_waiter()
     rw.expect();
     if (rw.wait(50, &value)) printf("ERROR in response waiter, wait returned without a response!\n");
 
+    // A response with another id than the expected one is ignored.
+    rw.expect(5);
+    if (rw.respond(0, 6)) printf("ERROR in response waiter, response with wrong id was delivered!\n");
+    if (!rw.respond(0, 5)) printf("ERROR in response waiter, response with expected id was not delivered!\n");
+    if (!rw.wait(1000, NULL)) printf("ERROR in response waiter, response with expected id was lost!\n");
+
     // A response delivered by another thread wakes the waiting thread.
     value = -1;
     rw.expect();

@@ -527,6 +527,7 @@ string WMBusAmber::getDeviceUniqueId()
     request_[3] = xorChecksum(request_, 0, 3);
 
     verbose("(amb8465) get device unique id\n");
+    expectResponse(CMD_SERIALNO_REQ | 0x80);
     bool sent = serial()->send(request_);
     if (!sent) return "?";
 
@@ -574,6 +575,7 @@ bool WMBusAmber::getConfiguration()
     assert(request_[5] == 0x77);
 
     verbose("(amb8465) get config\n");
+    expectResponse(CMD_GET_REQ | 0x80);
     bool sent = serial()->send(request_);
     if (!sent) return false;
 
@@ -613,6 +615,7 @@ bool WMBusAmber::deviceSetLinkModes(LinkModeSet lms)
         request_[4] = xorChecksum(request_, 0, 4);
 
         verbose("(amb8465) set link mode %02x\n", request_[3]);
+        expectResponse(CMD_SET_MODE_REQ | 0x80);
         bool sent = serial()->send(request_);
 
         if (sent)
@@ -913,6 +916,7 @@ bool WMBusAmber::sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> 
         request_[4] = xorChecksum(request_, 0, 4);
 
         verbose("(amb8465) set link mode %02x for sending\n", request_[3]);
+        expectResponse(CMD_SET_MODE_REQ | 0x80);
         bool sent = serial()->send(request_);
 
         if (sent)
@@ -941,6 +945,7 @@ bool WMBusAmber::sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> 
     request_[content.size()+3] = xorChecksum(request_, 0, request_.size());
 
     verbose("(amb8465) send %zu bytes of data\n", request_.size());
+    expectResponse(CMD_DATA_REQ | 0x80);
     bool sent = serial()->send(request_);
 
     if (sent)
@@ -968,6 +973,7 @@ bool WMBusAmber::sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> 
         request_[4] = xorChecksum(request_, 0, 4);
 
         verbose("(amb8465) set link mode %02x for restore after sending\n", request_[3]);
+        expectResponse(CMD_SET_MODE_REQ | 0x80);
         bool sent = serial()->send(request_);
 
         if (sent)

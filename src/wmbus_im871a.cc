@@ -325,6 +325,7 @@ bool WMBusIM871aIM170A::ping()
     request_[3] = 0;
 
     verbose("(im871a) ping\n");
+    expectResponse(DEVMGMT_MSG_PING_RSP);
     bool sent = serial()->send(request_);
 
     if (sent) return waitForResponse(DEVMGMT_MSG_PING_RSP);
@@ -385,6 +386,7 @@ LinkModeSet WMBusIM871aIM170A::getLinkModes()
     request_[3] = 0;
 
     verbose("(im871a) get config\n");
+    expectResponse(DEVMGMT_MSG_GET_CONFIG_RSP);
     bool sent = serial()->send(request_);
 
     if (!sent)
@@ -718,6 +720,7 @@ bool WMBusIM871aIM170A::deviceSetLinkModes(LinkModeSet lms)
 
     verbose("(im871a) set config to set link mode %02x\n", request_[6]);
 
+    expectResponse(DEVMGMT_MSG_SET_CONFIG_RSP);
     bool sent = serial()->send(request_);
 
     if (sent)
@@ -1031,6 +1034,7 @@ bool WMBusIM871aIM170A::getDeviceInfo()
 
     verbose("(im871a) get device info\n");
 
+    expectResponse(DEVMGMT_MSG_GET_DEVICEINFO_RSP);
     bool sent = serial()->send(request_);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -1060,6 +1064,7 @@ bool WMBusIM871aIM170A::getConfig()
 
     verbose("(im871a) get config\n");
 
+    expectResponse(DEVMGMT_MSG_GET_CONFIG_RSP);
     bool sent = serial()->send(request_);
     if (!sent) return false;
 
@@ -1099,6 +1104,7 @@ bool WMBusIM871aIM170A::sendTelegram(LinkMode lm, TelegramFormat format, vector<
 
             verbose("(im871a/im170a) set SEND link mode %02x\n", request_[6]);
 
+            expectResponse(DEVMGMT_MSG_SET_CONFIG_RSP);
             bool sent = serial()->send(request_);
 
             if (sent)
@@ -1145,6 +1151,7 @@ bool WMBusIM871aIM170A::sendTelegram(LinkMode lm, TelegramFormat format, vector<
 
         verbose("(im871a/im170a) send telegram waiting for %d\n", resp);
 
+        expectResponse(resp);
         bool sent = serial()->send(request_);
         if (!sent) rc = false;
 
@@ -1169,6 +1176,7 @@ bool WMBusIM871aIM170A::sendTelegram(LinkMode lm, TelegramFormat format, vector<
 
             verbose("(im871a/im170a) set restore link mode %02x after send\n", request_[6]);
 
+            expectResponse(DEVMGMT_MSG_SET_CONFIG_RSP);
             bool sent = serial()->send(request_);
 
             if (sent)

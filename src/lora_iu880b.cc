@@ -292,6 +292,7 @@ bool LoRaIU880B::deviceSetLinkModes(LinkModeSet lms)
 
     verbose("(iu880b) set link mode lora listen to all\n");
 
+    expectResponse(DEVMGMT_MSG_SET_RADIO_MODE_RSP);
     bool sent = serial()->send(request_);
     if (!sent) return; // tty overridden with stdin/file
 
@@ -456,6 +457,7 @@ bool LoRaIU880B::getDeviceInfoAndFirmware()
     // Wake-up the dongle.
     serial()->send(init);
 
+    expectResponse(DEVMGMT_MSG_GET_DEVICE_INFO_RSP);
     bool sent = serial()->send(request_);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -488,6 +490,7 @@ bool LoRaIU880B::getDeviceInfoAndFirmware()
     buildRequest(DEVMGMT_ID, DEVMGMT_MSG_GET_FW_INFO_REQ, empty_body, request_);
 
     serial()->send(init);
+    expectResponse(DEVMGMT_MSG_GET_FW_INFO_RSP);
     sent = serial()->send(request_);
     if (!sent) return false; // tty overridden with stdin/file
 
