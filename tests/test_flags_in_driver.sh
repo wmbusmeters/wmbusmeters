@@ -63,6 +63,7 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
         if [ "$USE_MELD" = "true" ]
         then
             echo "Expected LEAGE_OR_NO_USAGEE to generate a warning or error. But got nothing."

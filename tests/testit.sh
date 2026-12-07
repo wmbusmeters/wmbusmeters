@@ -32,6 +32,7 @@ then
     cat $TEST/simulation_tmp.txt
     $PROG $TEST/simulation_tmp.txt
     echo "Error: telegram should have reported auto driver $DRIVER_NAME but reported $AUTO_DRIVER_1 $AUTO_DRIVER_2"
+    if [ -n "$TESTIT_FAILURES" ]; then echo "$ARGS auto detect" >> "$TESTIT_FAILURES"; fi
     exit 1
 fi
 
@@ -75,5 +76,7 @@ then
     printOK "db test $(echo "$ARGS" | cut -f 2 -d ' ') $(echo "$ARGS" | cut -f 1 -d ' ')"
 else
     printERROR "$ARGS $TELEGRAM"
+    # xmq for-each --shell ignores the exit code, so the failure is also recorded in a file.
+    if [ -n "$TESTIT_FAILURES" ]; then echo "$ARGS" >> "$TESTIT_FAILURES"; fi
     exit 1
 fi

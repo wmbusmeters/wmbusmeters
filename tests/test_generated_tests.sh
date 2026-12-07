@@ -40,10 +40,22 @@ export XMQ_BG=mono
 
 JOBS=$(nproc 2> /dev/null || sysctl -n hw.ncpu 2> /dev/null || echo 2)
 
+# xmq for-each --shell ignores the exit code of the shell command,
+# so testit.sh appends each failed test to this file instead.
+export TESTIT_FAILURES="$DIR/failures.txt"
+: > "$TESTIT_FAILURES"
+
 for i in "$DIR"/*.xmq ; do echo "$i" ; done | \
     xargs -P "$JOBS" -n 1 -I{} \
     $XMQ {} for-each /test --shell='./tests/testit.sh '$PROG' "${args}" "${telegram}" "${json}" "${fields}" "${auto_detect}"'
 RC=$?
+
+if [ -s "$TESTIT_FAILURES" ]
+then
+    echo "Failed driver tests:"
+    cat "$TESTIT_FAILURES"
+    RC=1
+fi
 
 # On failure, which driver group failed is printed by testit.sh above.
 exit $([ "$RC" = "0" ] && echo 0 || echo 1)

@@ -25,12 +25,14 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+            printERROR "$TESTNAME"
             if [ "$USE_MELD" = "true" ]
             then
                 meld $TEST/test_expected.txt $TEST/test_responses.txt
             fi
     fi
 else
+    printERROR "$TESTNAME"
     echo "wmbusmeters returned error code: $?"
     cat $TEST/test_output.txt
     cat $TEST/test_stderr.txt
@@ -60,12 +62,14 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+            printERROR "$TESTNAME"
             if [ "$USE_MELD" = "true" ]
             then
                 meld $TEST/test_expected.txt $TEST/test_responses.txt
             fi
     fi
 else
+    printERROR "$TESTNAME"
     echo "wmbusmeters returned error code: $?"
     cat $TEST/test_output.txt
     cat $TEST/test_stderr.txt

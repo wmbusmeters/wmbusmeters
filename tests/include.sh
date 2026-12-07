@@ -13,10 +13,16 @@ GREEN='\033[37;1;42m'
 RED='\033[1;37;41m'
 NC='\033[0m'
 
+# A test script that has printed an error exits with 1, even if it ends with exit 0
+# or simply runs to the end, so that test.sh notices the failure.
+TEST_SCRIPT_FAILED=""
+trap 'rc=$?; if [ "$rc" = "0" ] && [ -n "$TEST_SCRIPT_FAILED" ]; then exit 1; fi; exit $rc' EXIT
+
 printERROR() {
    local script_name
    script_name="$(basename "$0")"
    printf "${RED} ERROR ${NC} [%s] $@\n" "$script_name"
+   TEST_SCRIPT_FAILED="true"
 }
 
 printOK() {

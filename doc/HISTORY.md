@@ -261,4 +261,6 @@ optical reader matches its own dll mvt whatever meter is behind it (#2113); `*` 
 a loaded driver mvt. Fixed a crash when polled meters raced with meters created from templates
 (#2201), and fast poll and dongle responses being lost. `--analyze` finds a similar driver
 again, broken since 2026-04 when the builtin drivers started to load on demand, and prints
-how much of the telegram the used driver understood.
+how much of the telegram the used driver understood. Test scripts that printed ERROR but
+exited 0, and the driver test runners, now fail, which revealed stale expected outputs and
+disabled tests that were brought back.

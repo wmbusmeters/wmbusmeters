@@ -255,3 +255,9 @@ alphabetically.
 
 A dynamically loaded driver that registers an mvt already taken by another dynamically
 loaded driver gets a warning instead of an exit, and the first driver keeps the mvt.
+
+## D51 2026-12-07 Drivers do not know link modes
+
+Link modes are irrelevant in drivers: a driver does not declare the link modes of its meter
+and decodes a telegram whatever link mode it arrived on. The old link mode compatibility
+tests in tests/test_linkmodes.sh were removed.

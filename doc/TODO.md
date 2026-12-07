@@ -28,25 +28,53 @@ as the answer to the new request, including its 0x1f "more records follow" flag.
 no request id; the fcb bit could be used to tell the responses apart, or the receive
 buffer could be drained before each poll. Rare, needs a meter that answers in 5-6 seconds.
 
-## Several test scripts never fail
+## The driver tests accept the second possible driver as auto detected
 
-These scripts print ERROR for a failed check but always exit 0, so `test.sh` and
-`make test` cannot notice the failure: test_address_dll.sh, test_addresses.sh,
-test_address_filtering.sh, test_bad_aes_ccm.sh,
-test_dyndriver_key_with_date.sh, test_identity_mode.sh, test_kamwater_ccm_tag.sh,
-test_qwds_walkby_nokey.sh and test_short_telegrams.sh. Repro: run one with a binary
-that fails every check, eg `tests/test_identity_mode.sh /bin/false; echo $?` prints ERROR
-and then 0. Record failures in an `RC` variable and `exit $RC` at the end, as
-`tests/test_loadable_drivers.sh` and `tests/test_analyze.sh` do.
-
-## The driver test runner does not fail on a wrong json or fields value
-
-`drivers/test_case.sh` prints the diff when the json or fields output differs from the
-expected values in the driver file, but still exits 0, so `cd drivers && make testonly
-DRIVER=x` only fails when auto detection fails. The auto detection check also accepts the
+The auto detection check in `drivers/test_case.sh` and `tests/testit.sh` also accepts the
 driver when it is only the second of the possible drivers in the log line, eg
 `driver: xeeny esyswm` passes for esyswm, although the meter would be decoded by xeeny.
-Exit 1 on a diff, and check the driver that auto detection actually picks.
+Check only the driver that auto detection actually picks, and mark the tests where another
+driver wins with `auto_detect = false`.
+
+## tests/test_unknown.sh is not run and fails
+
+The script is commented out in `test.sh` since 2022. Run now, only one of the four
+telegrams in `simulations/simulation_unknown.txt` is printed, and the "did not match the
+selected driver" warnings are gone:
+
+```sh
+build/wmbusmeters --format=json --ignoreduplicates=false --usestdoutforlogging \
+    simulations/simulation_unknown.txt \
+    Dorren lansendw 00010205 NOKEY Forren lansensm 00010206 NOKEY
+```
+
+Find out whether the dropped telegrams are a bug, update the expected output and run the
+script from `test.sh`.
+
+## tests/test_more_bad_driver.sh is unfinished
+
+The script is commented out in `test.sh`. Its first test, "Test driver error detect more than
+one STATUS", has the placeholder `...` as expected output, and the driver with several
+STATUS fields loads without an error today. Decide what the error should be, then fill in
+the expected output and run the script from `test.sh`.
+
+## tests/test_des.sh is not run
+
+The DES tests pass, but `test.sh` does not run the script, and the mode 3 tests build their
+telegram with the Python module `Crypto` (pycryptodome), which is not a dependency of the
+build. Without it, `tests/test_des.sh build/wmbusmeters` fails with ModuleNotFoundError.
+Either install pycryptodome in CI, or compute the telegram with openssl or skip mode 3 when
+the module is missing, then add the script to `test.sh`.
+
+## tests/test_cmd_autodetect.sh depends on the machine
+
+The script is not run by `test.sh` and is not executable. It puts a simulated `rtl_sdr` first
+in PATH, but wmbusmeters starts `/usr/bin/rtl_sdr` by its absolute path when that exists, and
+it also probes the real `/dev/ttyS*` ports first. So on a machine with rtl-sdr installed,
+`python3 tests/cmd_autodetect.py build/wmbusmeters` fails with
+`assert started.count("dongle") == 1` (only "command" was started). Make the test
+independent of the installed rtl_sdr and the real serial ports before running it from
+`test.sh`.
 
 ## The duplicate mvt check of loaded drivers depends on the load order with wildcards
 

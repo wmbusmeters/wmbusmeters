@@ -29,6 +29,7 @@ then
     cat $TEST/simulation_tmp.txt
     $PROG $TEST/simulation_tmp.txt
     echo "Error: telegram should have reported auto driver $DRIVER_NAME but reported $AUTO_DRIVER_1 $AUTO_DRIVER_2"
+    if [ -n "$TEST_CASE_FAILURES" ]; then echo "$ARGS auto detect" >> "$TEST_CASE_FAILURES"; fi
     exit 1
 fi
 
@@ -40,12 +41,14 @@ $PROG --driver=$DRIVER --format=json $TEST/simulation_tmp.txt $ARGS 2> $TEST/tes
 
 echo "$JSON" | jq . --sort-keys > $TEST/test_expected.txt
 
+OK=true
 if ! diff $TEST/test_expected.txt $TEST/test_output.txt
 then
     if [ "$USE_MELD" = "true" ]
     then
         meld $TEST/test_expected.txt $TEST/test_output.txt
     fi
+    OK=false
 fi
 
 rm -f $TEST/test_output.txt $TEST/test_expected.txt
@@ -63,4 +66,12 @@ then
     then
         meld $TEST/test_expected.txt $TEST/test_output.txt
     fi
+    OK=false
+fi
+
+if [ "$OK" != "true" ]
+then
+    echo "Error: json or fields differ for $ARGS"
+    if [ -n "$TEST_CASE_FAILURES" ]; then echo "$ARGS" >> "$TEST_CASE_FAILURES"; fi
+    exit 1
 fi
