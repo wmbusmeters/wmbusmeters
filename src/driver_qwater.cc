@@ -149,12 +149,12 @@ void Driver::processContent(Telegram *t) {
 }
 
 // Test: MyQWater qwater 12353648 NOKEY
-// telegram=|374493444836351218067ac70000200c13911900004c1391170000426cbf2ccc081391170000c2086cbf2c02bb560000326cffff046d1e02de21fed0|
+// telegram=|3b4493444836351218067ac70000200c13911900004c1391170000426cbf2ccc081391170000c2086cbf2c02bb560000326cffff046d1e02de21fed0|
 // {"_":"telegram","media":"warm water","driver":"qwater","driver_deprecated_by":"qwaterv2, upgrade before 2026-12-01","name":"MyQWater","id":"12353648","status":"OK","total_m3":1.991,"due_date_m3":1.791,"due_date":"2021-12-31","due_17_date_m3":1.791,"due_17_date":"2021-12-31","error_date":null,"volume_flow_m3h":0,"meter_datetime":"2022-01-30 02:30","timestamp":"1111-11-11T11:11:11Z"}
 // |MyQWater;12353648;1.991;1.791;2021-12-31;OK;1111-11-11 11:11.11
 
 // And a second telegram that only updates the device date time.
-// telegram=|47449344483635121806780dff5f350082da0000600107c113ffff48200000bf2c91170000df2120200000008001000000060019001000160018000d001300350017002f046d370cc422c759|
+// telegram=|4b449344483635121806780dff5f350082da0000600107c113ffff48200000bf2c91170000df2120200000008001000000060019001000160018000d001300350017002f046d370cc422c759|
 // {"_":"telegram","media":"warm water","driver":"qwater","driver_deprecated_by":"qwaterv2, upgrade before 2026-12-01","name":"MyQWater","id":"12353648","status":"OK","total_m3":2.048,"due_date_m3":1.791,"due_date":"2021-12-31","due_17_date_m3":2.02,"due_17_date":"2022-01-31","error_date":null,"volume_flow_m3h":0,"meter_datetime":"2022-02-04 12:55","timestamp":"1111-11-11T11:11:11Z"}
 // |MyQWater;12353648;2.048;1.791;2021-12-31;OK;1111-11-11 11:11.11
 

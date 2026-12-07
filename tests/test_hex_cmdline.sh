@@ -133,3 +133,28 @@ else
     cat $TEST/test_stderr.txt
     exit 1
 fi
+
+TESTNAME="Test warning for a wrong telegram length byte on stderr"
+TESTRESULT="ERROR"
+
+# The length byte 0x17 is one too small for this telegram, which was a common
+# result of old buggy ways of collecting telegrams. The telegram is still decoded.
+cat > $TEST/test_expected.txt <<EOF
+{"_":"telegram","media":"water","driver":"iperl","name":"MyWater","id":"33225544","max_flow_m3h":0,"total_m3":123.529,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+cat > $TEST/test_expected_stderr.txt <<EOF
+(wmbus) telegram length byte (the first) 0x17 (23) is probably wrong. Expected 0x18 (24) based on the length of the telegram.
+EOF
+
+$PROG --format=json 1744AE4C4455223368077A55000000_041389E20100023B0000 MyWater iperl 33225544 NOKEY \
+      2> $TEST/test_stderr.txt | sed 's/"timestamp":"....-..-..T..:..:..Z"/"timestamp":"1111-11-11T11:11:11Z"/' > $TEST/test_output.txt
+
+if diff $TEST/test_expected.txt $TEST/test_output.txt && diff $TEST/test_expected_stderr.txt $TEST/test_stderr.txt
+then
+    printOK "$TESTNAME"
+    TESTRESULT="OK"
+else
+    printERROR "$TESTNAME"
+    exit 1
+fi

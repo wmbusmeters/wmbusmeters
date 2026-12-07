@@ -1732,14 +1732,14 @@ test {
 test {
     comment  = 'syntetic: error propagation from TPL with different error in status'
     args     = 'synth-tpl-dry kamwater 52525252 NOKEY'
-    telegram = 1944372C525252523A168D203894DF7920_4bf4_7a44020000_04FF2301000000
+    telegram = 1E44372C525252523A168D203894DF7920_4bf4_7a44020000_04FF2301000000
     json     = '{"_":"telegram","media":"cold water","driver":"kamwater","id":"52525252","name":"synth-tpl-dry","status": "DRY ERROR","time_bursting":"","time_dry":"","time_flow_above_q4":"","time_leaking":"","time_low_ambient_temperature":"","time_reversed":"","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'synth-tpl-dry;52525252;DRY ERROR;null;null;1111-11-11 11:11.11'
 }
 test {
     comment  = 'syntetic: error propagation from TPL with no status'
     args     = 'synth-tpl-no-status kamwater 52525252 NOKEY'
-    telegram = 1944372C525252523A168D203894DF7920_5053_7a44020000_441301000000
+    telegram = 1D44372C525252523A168D203894DF7920_5053_7a44020000_441301000000
     json     = '{"_":"telegram","media":"cold water","driver":"kamwater","id":"52525252","name":"synth-tpl-no-status","status":"ERROR","target_m3":0.001,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'synth-tpl-no-status;52525252;ERROR;null;0.001;1111-11-11 11:11.11'
 }
