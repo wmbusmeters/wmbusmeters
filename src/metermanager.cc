@@ -48,7 +48,12 @@ private:
     string analyze_key_;
     bool analyze_verbose_;
     vector<MeterInfo> meter_templates_;
+    // The meters are added by the receiving thread (when a template creates a meter)
+    // while the timer thread polls them. Always take this lock when touching meters_,
+    // and iterate over a snapshot so that the lock is not held during slow bus I/O.
     vector<shared_ptr<Meter>> meters_;
+    RecursiveMutex meters_mutex_;
+#define LOCK_METERS(where) WITH(meters_mutex_, meters_mutex, where)
     vector<function<bool(AboutTelegram&,vector<uchar>)>> telegram_listeners_;
     function<void(Telegram*t,Meter*)> on_meter_updated_;
 
@@ -58,8 +63,16 @@ public:
         meter_templates_.push_back(mi);
     }
 
+    // Return a copy of the meters, which can be iterated without holding the lock.
+    vector<shared_ptr<Meter>> snapshot()
+    {
+        LOCK_METERS(snapshot);
+        return meters_;
+    }
+
     void addMeter(shared_ptr<Meter> meter)
     {
+        LOCK_METERS(addMeter);
         meters_.push_back(meter);
         meter->setIndex(meters_.size());
         meter->onUpdate(on_meter_updated_);
@@ -68,17 +81,19 @@ public:
 
     Meter *lastAddedMeter()
     {
+        LOCK_METERS(lastAddedMeter);
         return meters_.back().get();
     }
 
     void removeAllMeters()
     {
+        LOCK_METERS(removeAllMeters);
         meters_.clear();
     }
 
     void forEachMeter(std::function<void(Meter*)> cb)
     {
-        for (auto &meter : meters_)
+        for (auto &meter : snapshot())
         {
             cb(meter.get());
         }
@@ -86,9 +101,10 @@ public:
 
     bool hasAllMetersReceivedATelegram()
     {
-        if (meters_.size() < meter_templates_.size()) return false;
+        vector<shared_ptr<Meter>> meters = snapshot();
+        if (meters.size() < meter_templates_.size()) return false;
 
-        for (auto &meter : meters_)
+        for (auto &meter : meters)
         {
             if (meter->numUpdates() == 0) return false;
         }
@@ -98,6 +114,7 @@ public:
 
     bool hasMeters()
     {
+        LOCK_METERS(hasMeters);
         return meters_.size() != 0 || meter_templates_.size() != 0;
     }
 
@@ -144,7 +161,7 @@ public:
         string verbose_info;
 
         vector<Address> addresses;
-        for (auto &m : meters_)
+        for (auto &m : snapshot())
         {
             bool h = m->handleTelegram(about, input_frame, simulated, &addresses, &exact_id_match);
             if (h) handled = true;
@@ -292,7 +309,7 @@ public:
 
     void pollMeters(shared_ptr<BusManager> bus)
     {
-        for (auto &m : meters_)
+        for (auto &m : snapshot())
         {
             m->poll(bus);
         }
@@ -550,7 +567,7 @@ public:
         }
     }
 
-    MeterManagerImplementation(bool daemon) : is_daemon_(daemon) {}
+    MeterManagerImplementation(bool daemon) : is_daemon_(daemon), meters_mutex_("meters_mutex") {}
     ~MeterManagerImplementation() {}
 };
 
