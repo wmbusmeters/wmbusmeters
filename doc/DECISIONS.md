@@ -261,3 +261,9 @@ loaded driver gets a warning instead of an exit, and the first driver keeps the 
 Link modes are irrelevant in drivers: a driver does not declare the link modes of its meter
 and decodes a telegram whatever link mode it arrived on. The old link mode compatibility
 tests in tests/test_linkmodes.sh were removed.
+
+## D52 2026-12-07 Warn when the selected driver does not detect the telegram
+
+A meter with an exact id and a selected driver that detects neither the dll nor the tpl mvt
+of its telegram gets a warning once per id, naming the drivers that do; the telegram is still
+decoded. A meter with a wildcard id gets no warning, since it listens to many meters.

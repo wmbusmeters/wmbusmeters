@@ -1287,6 +1287,48 @@ bool MeterCommonImplementation::isTelegramForMeter(Telegram *t, Meter *meter, Me
     return true;
 }
 
+// Warn once per id when the driver of this meter does not detect the dll or the tpl mvt of
+// the telegram, ie auto detection would not pick this driver. The telegram is still decoded,
+// since a user can force a driver, eg the old driver for a new version of a meter.
+// A meter with a wildcard id listens to many meters, so it is not warned for.
+void MeterCommonImplementation::warnIfDriverDoesNotDetect(Telegram *t)
+{
+    string driver = driverName().str();
+    if (driver == "" || driver == "auto" || driver == "unknown") return;
+
+    for (AddressExpression &ae : address_expressions_)
+    {
+        if (ae.has_wildcard) return;
+    }
+
+    DriverInfo *di = lookupDriver(driver);
+    if (di == NULL) return;
+
+    if (di->detect(t->dll_mfct, t->dll_version, t->dll_type)) return;
+    if (t->tpl_id_found && di->detect(t->tpl_mfct, t->tpl_version, t->tpl_type)) return;
+
+    if (!isVerboseEnabled() && !isDebugEnabled() && warned_for_telegram_before(t, t->dll_a)) return;
+
+    string possible_drivers = t->autoDetectPossibleDrivers();
+    warning("(meter) %s: meter detection did not match the selected driver %s! correct driver is: %s\n"
+            "(meter) Not printing this warning again for id: %02x%02x%02x%02x mfct: (%s) %s (0x%02x) type: %s (0x%02x) ver: 0x%02x\n",
+            name().c_str(),
+            driver.c_str(),
+            possible_drivers.c_str(),
+            t->dll_id_b[3], t->dll_id_b[2], t->dll_id_b[1], t->dll_id_b[0],
+            manufacturerFlag(t->dll_mfct).c_str(),
+            manufacturer(t->dll_mfct).c_str(),
+            t->dll_mfct,
+            mediaType(t->dll_type, t->dll_mfct).c_str(), t->dll_type,
+            t->dll_version);
+
+    if (possible_drivers == "unknown!")
+    {
+        warning("(meter) please consider opening an issue at https://github.com/wmbusmeters/wmbusmeters/\n");
+        warning("(meter) to add support for this unknown mfct,media,version combination\n");
+    }
+}
+
 MeterKeys *MeterCommonImplementation::meterKeys()
 {
     return &meter_keys_;
@@ -1741,6 +1783,11 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
             t.addresses.back().str().c_str());
 
     debug("(meter) %s %s \"%s\"\n", name().c_str(), t.addresses.back().str().c_str(), bin2hex(input_frame).c_str());
+
+    if (!t.beingAnalyzed())
+    {
+        warnIfDriverDoesNotDetect(&t);
+    }
 
     // For older meters with manufacturer specific data without a nice 0f dif marker.
     if (force_mfct_index_ != -1)

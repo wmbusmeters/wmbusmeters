@@ -156,6 +156,8 @@ TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 (driver) driver iporltwo ($TEST/iporltwo.xmq) fails to register mvt=SEN,99,07 for auto detect since driver iporlone ($TEST/iporlone.xmq) has already taken it.
+(meter) Hej: meter detection did not match the selected driver iporltwo! correct driver is: iporlone
+(meter) Not printing this warning again for id: 33225544 mfct: (SEN) Sensus Metering Systems, Germany (0x4cae) type: Water meter (0x07) ver: 0x99
 {"_":"telegram","media":"water","driver":"iporltwo","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
 EOF
 

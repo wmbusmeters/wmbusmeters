@@ -36,21 +36,6 @@ driver when it is only the second of the possible drivers in the log line, eg
 Check only the driver that auto detection actually picks, and mark the tests where another
 driver wins with `auto_detect = false`.
 
-## tests/test_unknown.sh is not run and fails
-
-The script is commented out in `test.sh` since 2022. Run now, only one of the four
-telegrams in `simulations/simulation_unknown.txt` is printed, and the "did not match the
-selected driver" warnings are gone:
-
-```sh
-build/wmbusmeters --format=json --ignoreduplicates=false --usestdoutforlogging \
-    simulations/simulation_unknown.txt \
-    Dorren lansendw 00010205 NOKEY Forren lansensm 00010206 NOKEY
-```
-
-Find out whether the dropped telegrams are a bug, update the expected output and run the
-script from `test.sh`.
-
 ## tests/test_more_bad_driver.sh is unfinished
 
 The script is commented out in `test.sh`. Its first test, "Test driver error detect more than

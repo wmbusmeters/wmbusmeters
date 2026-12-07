@@ -95,6 +95,7 @@ struct MeterCommonImplementation : public Meter
     int numUpdates();
 
     static bool isTelegramForMeter(Telegram *t, Meter *meter, MeterInfo *mi);
+    void warnIfDriverDoesNotDetect(Telegram *t);
     MeterKeys *meterKeys();
     void setMeterManager(MeterManager *mm);
     MeterManager *meterManager();
