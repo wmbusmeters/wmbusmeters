@@ -250,6 +250,12 @@ shared_ptr<BusDevice> BusManager::createWmbusObject(Detected *detected, Configur
         wmbus = openCUL(*detected, serial_manager_, serial_override);
         break;
     }
+    case DEVICE_EFR32:
+    {
+        verbose("(efr32) on %s\n", detected->found_file.c_str());
+        wmbus = openEFR32(*detected, serial_manager_, serial_override);
+        break;
+    }
     case DEVICE_RC1180:
     {
         verbose("(rc1180) on %s\n", detected->found_file.c_str());

@@ -45,6 +45,7 @@ bool trimCRCsFrameFormatB(std::vector<uchar> &payload);
     X(AMB8465,amb8465,true,false,detectAMB8465AMB3665)\
     X(AMB3665,amb3665,true,false,detectSKIP)         \
     X(CUL,cul,true,false,detectCUL)                  \
+    X(EFR32,efr32,true,false,detectEFR32)            \
     X(IM871A,im871a,true,false,detectIM871AIM170A)   \
     X(IM170A,im170a,true,false,detectSKIP)           \
     X(IU891A,iu891a,true,false,detectIU891A)         \
@@ -710,6 +711,9 @@ std::shared_ptr<BusDevice> openRTL433(Detected detected,
 std::shared_ptr<BusDevice> openCUL(Detected detected,
                           std::shared_ptr<SerialCommunicationManager> manager,
                           std::shared_ptr<SerialDevice> serial_override);
+std::shared_ptr<BusDevice> openEFR32(Detected detected,
+                          std::shared_ptr<SerialCommunicationManager> manager,
+                          std::shared_ptr<SerialDevice> serial_override);
 std::shared_ptr<BusDevice> openSocket(Detected detected,
                              std::shared_ptr<SerialCommunicationManager> manager,
                              std::shared_ptr<SerialDevice> serial_override);
@@ -776,6 +780,7 @@ AccessCheck detectAUTO(Detected *detected, std::shared_ptr<SerialCommunicationMa
 AccessCheck detectAMB8465AMB3665(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 //AccessCheck detectAMB3665(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectCUL(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
+AccessCheck detectEFR32(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectD1TC(Detected *detected, std::shared_ptr<SerialCommunicationManager> manager);
 AccessCheck detectIM871AIM170A(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectIU891A(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);

@@ -95,7 +95,7 @@ Read the wiki for more info on how to use the snap: https://wmbusmeters.github.i
 
 Building and installing from source is easy and recommended since the
 development progresses quickly.  First remove the wmbus dongle
-(im871a,iu891a,amb8465(metis),amb3665,cul,rc1180) or the generic rtlsdr dongle (RTL2832U)
+(im871a,iu891a,amb8465(metis),amb3665,cul,rc1180,efr32) or the generic rtlsdr dongle (RTL2832U)
 from your computer. Then do:
 
 `./configure; make; sudo make install` will install wmbusmeters as a daemon.
@@ -103,7 +103,7 @@ from your computer. Then do:
 # Usage
 
 Check the contents of your `/etc/wmbusmeters.conf` file, assuming it
-has `device=auto:t1` and you are using a im871a,iu891a,amb8465(metis),amb3665,rc1180,cul or rtlsdr device,
+has `device=auto:t1` and you are using a im871a,iu891a,amb8465(metis),amb3665,rc1180,cul,efr32 or rtlsdr device,
 then you can now start the daemon with `sudo systemctl start wmbusmeters`
 or you can try it from the command line `wmbusmeters auto:t1`
 
@@ -533,7 +533,7 @@ As {options} you can use:
 
 As device you can use:
 
-`auto:c1`, to have wmbusmeters probe for devices: im871a, iu891a, amb8465(metis), amb3665, cul, rc1180 or rtlsdr (spawns rtlwmbus).
+`auto:c1`, to have wmbusmeters probe for devices: im871a, iu891a, amb8465(metis), amb3665, cul, rc1180, efr32 or rtlsdr (spawns rtlwmbus).
 
 `iu891a:c1` to start all connected *iu891a* devices in *c1* mode, ignore all other devices.
 
@@ -546,7 +546,7 @@ You can also specify rtlwmbus and if you set the serial in the rtlsdr
 dongle using `rtl_eeprom -s 1234` you can also refer to a specific
 rtlsdr dongle like this `rtlwmbus[1234]`.
 
-`/dev/ttyUSB0:amb8465`, if you have an amb8465(metis) dongle assigned to ttyUSB0. Other suffixes are iu891a,cul.
+`/dev/ttyUSB0:amb8465`, if you have an amb8465(metis) dongle assigned to ttyUSB0. Other suffixes are iu891a,cul,efr32.
 
 (Note that a plain `/dev/ttyUSB0` no longer works, you have to specify the device expected on the device.)
 
@@ -641,6 +641,7 @@ Amber 8465-M/8665-M/8626-M/Metis-II (amb8465) 868MHz
 Amber 3665-M (amb3665) 169MHz
 CUL family (cul)
 Radiocraft (rc1180)
+Z-Wave dongles with [wmbus-efr32 firmware](https://github.com/stevew817/efr32-wmbusmeters-firmware) (efr32)
 rtl_wmbus (rtlwmbus)
 rtl_433 (rtl433)
 
@@ -674,6 +675,12 @@ if you want to receive long telegrams from advanced meters.
 Read the wiki to find this firmware.
 
 The rc1180 dongle can listen only to t1.
+
+EFR32 Sub-GHz dongles (e.g. a Z-Wave stick) reflashed with the [wmbus-efr32 firmware](https://github.com/stevew817/efr32-wmbusmeters-firmware))
+can listen to c1 and t1 at the same time, or to s1. If you specify s1
+together with c1 and/or t1, it hops between the frequencies and will miss
+some telegrams. It can send `wmbus_c_field` telegrams using c2, t2 and s2 (to a meter)
+or c1, t1 and s1m (as a meter), within the EU duty cycle limits.
 
 # Usage examples
 
