@@ -51,6 +51,11 @@ The telegram is still decoded with the selected driver.
 Fixed a driver file overriding a builtin driver with the same name, that had not
 yet been loaded, still being auto detected for the mvts of the builtin driver.
 
+A driver with more than one field with the STATUS attribute now reports
+"only one field can be marked as STATUS" on stderr and in a driver_error json field.
+The eurisii and unismart drivers had a second STATUS field, which is now an ordinary
+flags field; their output is unchanged.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.

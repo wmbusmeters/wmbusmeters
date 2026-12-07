@@ -85,7 +85,7 @@ driver {
             name          = error_flags
             quantity      = Flags
             info          = 'DEPRECATED! Use status instead.'
-            attributes    = STATUS,INCLUDE_TPL_STATUS
+            attributes    = INCLUDE_TPL_STATUS
             deprecated_by = 'status, update before 2026-12-01'
             match {
                 measurement_type = Instantaneous

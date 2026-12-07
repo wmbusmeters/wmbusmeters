@@ -52,6 +52,8 @@ struct DriverDynamic : public MeterCommonImplementation
 private:
 
     std::string file_name_;
+    // Set when the field with the STATUS attribute has been added, only one is allowed.
+    bool status_field_found_ {};
     FieldMatcher *tmp_matcher_;
     Translate::Lookup *tmp_lookup_;
     Translate::Rule *tmp_rule_;

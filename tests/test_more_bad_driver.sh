@@ -9,10 +9,6 @@ mkdir -p $TEST
 TESTNAME="Test driver error detect more than one STATUS"
 TESTRESULT="ERROR"
 
-cat > $TEST/test_expected.txt <<EOF
-...
-EOF
-
 cat > $TEST/driver.xmq <<EOF
 // Copyright (C) 2017-2026 Fredrik Öhrström (gpl-3.0-or-later)
 driver {
@@ -22,8 +18,7 @@ driver {
     default_fields = name,id,status,total_m3,target_m3,timestamp
     manufacturer   = Kamstrup
     detect {
-        // multical21
-        mvt = KAM,1b,06
+        mvt = KAM,1b,16
     }
     flags {
         flag {
@@ -207,18 +202,6 @@ driver {
             attributes = STATUS,INCLUDE_TPL_STATUS
         }
         field {
-            // A fake field which never matches, but propagates the TPL error bits.
-            // This is required, because the *driver* cannot really define multiple
-            // fields with INCLUDE_TPL_STATUS. If there was more than one such field,
-            // the matchers would accidentally overwrite their own values. So, create
-            // this virtual one, and let the "real" fields (of which there are multiple
-            // alternatives in the driver, and only one of them will match in a real
-            // packet) propagate thir stuff.
-            name       = statuss
-            quantity   = Flags
-            attributes = STATUS,INCLUDE_TPL_STATUS
-        }
-        field {
             name       = status16
             quantity   = Flags
             info       = 'Status and error flags.'
@@ -302,27 +285,22 @@ driver {
 }
 EOF
 
-$PROG --format=json 2A442D2C998734761B168D2091D37CAC21576C78_02FF207100041308190000441308190000615B7F616713 Vatten $TEST/driver.xmq 76348799 NOKEY | jq .
+cat > $TEST/test_expected.txt <<EOF
+(driver) error in testoutput/driver.xmq, only one field can be marked as STATUS, but also field statuss is.
+{"_":"telegram","driver_error":"(driver) error in testoutput/driver.xmq, only one field can be marked as STATUS, but also field statuss is.","media":"cold water","driver":"kamwater","name":"Vatten","id":"76348799","current_status":"DRY","status":"DRY","status16":"DRY","statuss":"DRY","time_dry":"22-31 days","timestamp":"1111-11-11T11:11:11Z"}
+EOF
 
-exit 0
+$PROG --format=json 2A442D2C998734761B168D2091D37CAC21576C78_02FF207100041308190000441308190000615B7F616713 Vatten $TEST/driver.xmq 76348799 NOKEY 2>&1 \
+    | sed 's/"timestamp":"....-..-..T..:..:..Z"/"timestamp":"1111-11-11T11:11:11Z"/' > $TEST/test_output.txt
 
-if [ "$?" = "0" ]
+if diff $TEST/test_expected.txt $TEST/test_output.txt
 then
-    diff $TEST/test_expected.txt $TEST/test_output.txt
-    if [ "$?" = "0" ]
-    then
-        printOK "$TESTNAME"
-        TESTRESULT="OK"
-    else
-        printERROR "$TESTNAME"
-        if [ "$USE_MELD" = "true" ]
-        then
-            meld $TEST/test_expected.txt $TEST/test_output.txt
-        fi
-    fi
+    printOK "$TESTNAME"
 else
     printERROR "$TESTNAME"
-    echo "wmbusmeters returned error code: $?"
-    cat $TEST/test_output.txt
+    if [ "$USE_MELD" = "true" ]
+    then
+        meld $TEST/test_expected.txt $TEST/test_output.txt
+    fi
     exit 1
 fi

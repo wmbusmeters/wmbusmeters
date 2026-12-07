@@ -36,13 +36,6 @@ driver when it is only the second of the possible drivers in the log line, eg
 Check only the driver that auto detection actually picks, and mark the tests where another
 driver wins with `auto_detect = false`.
 
-## tests/test_more_bad_driver.sh is unfinished
-
-The script is commented out in `test.sh`. Its first test, "Test driver error detect more than
-one STATUS", has the placeholder `...` as expected output, and the driver with several
-STATUS fields loads without an error today. Decide what the error should be, then fill in
-the expected output and run the script from `test.sh`.
-
 ## tests/test_des.sh is not run
 
 The DES tests pass, but `test.sh` does not run the script, and the mode 3 tests build their

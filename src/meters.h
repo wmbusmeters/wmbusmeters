@@ -178,7 +178,6 @@ private:
     bool has_flags_in_driver_ = false;
     bool error_in_driver_ = false;
     std::string error_in_driver_msg_;
-    bool status_field_found_ {};
 
 public:
     ~DriverInfo();
@@ -244,6 +243,8 @@ public:
 
     void errorInDriver(const std::string& msg)
     {
+        // Every meter using this driver parses the fields again, report each error once.
+        if (error_in_driver_msg_.find(msg) != std::string::npos) return;
         error_in_driver_ = true;
         if (error_in_driver_msg_.length() > 0) error_in_driver_msg_ += "\n";
         error_in_driver_msg_ += msg;
@@ -259,7 +260,6 @@ public:
         return error_in_driver_msg_;
     }
 
-    bool markStatusFieldAsFound() { if (status_field_found_) { return true; } else { status_field_found_ = true; return false; } }
 
 };
 

@@ -27,17 +27,17 @@ driver {
             }
         }
         field {
-            name       = other
-            quantity   = Flags
-            info       = 'Other status of meter?'
-            attributes = STATUS
+            name     = other
+            quantity = Flags
+            info     = 'Other status of meter?'
             match {
                 difvifkey = 017F
             }
             lookup {
-                name      = OTHER_FLAGS
-                map_type  = BitToString
-                mask_bits = 0xff
+                name            = OTHER_FLAGS
+                map_type        = BitToString
+                mask_bits       = 0xff
+                default_message = OK
             }
         }
         field {
