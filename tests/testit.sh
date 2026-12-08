@@ -23,15 +23,14 @@ DRIVER_NAME=$(echo "$ARGS" | cut -f 2 -d ' ')
 
 AUTO_DRIVER_1=$($PROG $TEST/simulation_tmp.txt 2>&1 | grep driver: | head -n 1 | cut -f 2 -d : | tr -s ' ' | cut -f 2 -d ' ' | tr -d ' ' )
 
-AUTO_DRIVER_2=$($PROG $TEST/simulation_tmp.txt 2>&1 | grep driver: | head -n 1 | cut -f 2 -d : | tr -s ' ' | cut -f 3 -d ' ' | tr -d ' ' )
 
 # A test with auto_detect = false is for a telegram that is auto detected as another driver,
 # but the driver under test can still be configured explicitly for it.
-if [ "$AUTO_DETECT" != "false" ] && [ "$AUTO_DRIVER_1" != "$DRIVER_NAME" ] && [ "$AUTO_DRIVER_2" != "$DRIVER_NAME" ]
+if [ "$AUTO_DETECT" != "false" ] && [ "$AUTO_DRIVER_1" != "$DRIVER_NAME" ]
 then
     cat $TEST/simulation_tmp.txt
     $PROG $TEST/simulation_tmp.txt
-    echo "Error: telegram should have reported auto driver $DRIVER_NAME but reported $AUTO_DRIVER_1 $AUTO_DRIVER_2"
+    echo "Error: telegram should have reported auto driver $DRIVER_NAME but reported $AUTO_DRIVER_1"
     if [ -n "$TESTIT_FAILURES" ]; then echo "$ARGS auto detect" >> "$TESTIT_FAILURES"; fi
     exit 1
 fi

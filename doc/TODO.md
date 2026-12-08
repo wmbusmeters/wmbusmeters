@@ -28,14 +28,6 @@ as the answer to the new request, including its 0x1f "more records follow" flag.
 no request id; the fcb bit could be used to tell the responses apart, or the receive
 buffer could be drained before each poll. Rare, needs a meter that answers in 5-6 seconds.
 
-## The driver tests accept the second possible driver as auto detected
-
-The auto detection check in `drivers/test_case.sh` and `tests/testit.sh` also accepts the
-driver when it is only the second of the possible drivers in the log line, eg
-`driver: xeeny esyswm` passes for esyswm, although the meter would be decoded by xeeny.
-Check only the driver that auto detection actually picks, and mark the tests where another
-driver wins with `auto_detect = false`.
-
 ## The duplicate mvt check of loaded drivers depends on the load order with wildcards
 
 When a driver file is loaded, its mvts are checked with `detect()` of the drivers already
