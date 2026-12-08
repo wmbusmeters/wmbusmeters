@@ -28,15 +28,6 @@ as the answer to the new request, including its 0x1f "more records follow" flag.
 no request id; the fcb bit could be used to tell the responses apart, or the receive
 buffer could be drained before each poll. Rare, needs a meter that answers in 5-6 seconds.
 
-## The duplicate mvt check of loaded drivers depends on the load order with wildcards
-
-When a driver file is loaded, its mvts are checked with `detect()` of the drivers already
-loaded. A wildcard driver (`mvt = SEN,*,07`) loaded after an exact one (`SEN,99,07`) gets
-both registered, while the opposite order gives the warning "fails to register mvt" and
-the exact driver loses its mvt. Auto detection then picks the first alphabetically among
-the drivers that match. Decide whether a wildcard and an exact mvt conflict, and make the
-check symmetric.
-
 ## mkradio4a detects a Diehl (HYD) mvt although its manufacturer is Techem
 
 `drivers/src/mkradio4a.xmq` has `manufacturer = Techem` but detects `mvt = HYD,fe,06`,

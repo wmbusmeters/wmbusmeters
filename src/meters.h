@@ -236,6 +236,11 @@ public:
     Translate::Lookup &mfctTPLStatusBits() { return mfct_tpl_status_bits_; }
     std::shared_ptr<Meter> construct(MeterInfo& mi) { return constructor_(mi, *this); }
     bool detect(uint16_t mfct, uchar version, uchar type);
+    // The number of wildcards (0-2) in the most specific mvt of this driver that matches,
+    // or -1 if none matches. An exact mvt (0) beats a wildcard mvt in auto detection.
+    int detectRank(uint16_t mfct, uchar version, uchar type);
+    // True if the driver has exactly this mvt, a wildcard only equals a wildcard.
+    bool hasMVT(uint16_t mfct, uchar version, uchar type);
     bool isValidMedia(uchar type);
     bool isCloseEnoughMedia(uchar type);
     int forceMfctIndex() { return force_mfct_index_; }

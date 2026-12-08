@@ -267,3 +267,9 @@ tests in tests/test_linkmodes.sh were removed.
 A meter with an exact id and a selected driver that detects neither the dll nor the tpl mvt
 of its telegram gets a warning once per id, naming the drivers that do; the telegram is still
 decoded. A meter with a wildcard id gets no warning, since it listens to many meters.
+
+## D53 2026-12-08 An exact mvt beats a wildcard mvt
+
+Only identical mvts conflict when drivers are loaded, so an exact mvt (SEN,99,07) and an
+overlapping wildcard mvt (SEN,*,07) are both registered whatever the load order. On the same
+level (dll, then tpl) auto detection prefers the mvt with fewest wildcards, then alphabetically.

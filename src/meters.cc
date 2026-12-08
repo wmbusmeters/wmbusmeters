@@ -131,15 +131,40 @@ void addRegisteredDriver(DriverInfo di)
 
 bool DriverInfo::detect(uint16_t mfct, uchar version, uchar type)
 {
+    return detectRank(mfct, version, type) >= 0;
+}
+
+int DriverInfo::detectRank(uint16_t mfct, uchar version, uchar type)
+{
+    int best = -1;
     for (auto &dd : mvts_)
     {
         if (dd.mfct == 0 && dd.type == 0 && dd.version == 0) continue; // Ignore drivers with no detection.
-        bool version_match = dd.version == 0xff || dd.version == version;
-        bool type_match = dd.type == 0xff || dd.type == type;
         // Some weird meters (aptor08 and itronheat) send a mfct where the first character is lower case,
         // which results in mfct which are bigger than 32767, therefore restrict mfct to correct range
         // and the normal check will work.
-        if ((dd.mfct & 0x7fff) == (mfct & 0x7fff) && version_match && type_match ) return true;
+        if ((dd.mfct & 0x7fff) != (mfct & 0x7fff)) continue;
+        int rank = 0;
+        if (dd.version != version)
+        {
+            if (dd.version != 0xff) continue;
+            rank++;
+        }
+        if (dd.type != type)
+        {
+            if (dd.type != 0xff) continue;
+            rank++;
+        }
+        if (best == -1 || rank < best) best = rank;
+    }
+    return best;
+}
+
+bool DriverInfo::hasMVT(uint16_t mfct, uchar version, uchar type)
+{
+    for (auto &dd : mvts_)
+    {
+        if ((dd.mfct & 0x7fff) == (mfct & 0x7fff) && dd.version == version && dd.type == type) return true;
     }
     return false;
 }
@@ -329,7 +354,7 @@ string loadDriver(const string &file, const char *content)
         for (auto &d : di.mvts())
         {
             string mfct = manufacturerFlag(d.mfct);
-            const char *old_name = findBuiltinDriver(d.mfct, d.version, d.type);
+            const char *old_name = findBuiltinDriverWithMVT(d.mfct, d.version, d.type);
             if (old_name != NULL)
             {
                 string exp = tostrprintf("new driver %s (%s) triggered a removal of the (not yet loaded) builtin driver %s because of the same mvt=%s,%02x,%02x",
@@ -355,7 +380,9 @@ string loadDriver(const string &file, const char *content)
         bool taken = false;
         for (DriverInfo *old : allDrivers())
         {
-            bool detect = old->detect(d.mfct, d.version, d.type);
+            // Only an identical mvt conflicts, an exact mvt and an overlapping wildcard mvt
+            // can both be registered, auto detection prefers the exact one.
+            bool detect = old->hasMVT(d.mfct, d.version, d.type);
             if (detect)
             {
                 // Oups, the old driver as the same mvt as the new.
@@ -3044,24 +3071,30 @@ ELLSecurityMode MeterCommonImplementation::expectedELLSecurityMode()
 }
 
 // Find all loaded drivers and all not yet loaded builtin drivers that detect this mvt.
-// The set is sorted, so the first name is the first alphabetically.
-static void findDriverCandidates(int manufacturer, int version, int type, set<string> *drivers)
+// The candidates are sorted with the best first: an exact mvt before a wildcard mvt,
+// then alphabetically.
+static vector<string> findDriverCandidates(int manufacturer, int version, int type)
 {
+    map<string,int> ranks;
     for (DriverInfo *p : allDrivers())
     {
-        if (p->detect(manufacturer, version, type))
-        {
-            drivers->insert(p->name().str());
-        }
+        int rank = p->detectRank(manufacturer, version, type);
+        if (rank >= 0) ranks[p->name().str()] = rank;
     }
-    findBuiltinDrivers(manufacturer, version, type, drivers);
+    findBuiltinDrivers(manufacturer, version, type, &ranks);
+
+    vector<pair<int,string>> sorted;
+    for (auto &p : ranks) sorted.push_back({ p.second, p.first });
+    sort(sorted.begin(), sorted.end());
+
+    vector<string> candidates;
+    for (auto &p : sorted) candidates.push_back(p.second);
+    return candidates;
 }
 
 void detectMeterDrivers(int manufacturer, int version, int type, vector<string> *drivers)
 {
-    set<string> candidates;
-    findDriverCandidates(manufacturer, version, type, &candidates);
-    for (const string &name : candidates)
+    for (const string &name : findDriverCandidates(manufacturer, version, type))
     {
         if (find(drivers->begin(), drivers->end(), name) == drivers->end()) drivers->push_back(name);
     }
@@ -3087,16 +3120,16 @@ DriverInfo driver_unknown_;
 DriverInfo pickMeterDriver(Telegram *t)
 {
     // A match on the dll mvt trumps a match on the tpl mvt.
-    // If several drivers match on the same level, pick the first one alphabetically.
-    set<string> candidates;
-    findDriverCandidates(t->dll_mfct, t->dll_version, t->dll_type, &candidates);
+    // If several drivers match on the same level, an exact mvt beats a wildcard mvt,
+    // then pick the first one alphabetically.
+    vector<string> candidates = findDriverCandidates(t->dll_mfct, t->dll_version, t->dll_type);
     if (candidates.empty() && t->tpl_id_found)
     {
-        findDriverCandidates(t->tpl_mfct, t->tpl_version, t->tpl_type, &candidates);
+        candidates = findDriverCandidates(t->tpl_mfct, t->tpl_version, t->tpl_type);
     }
     if (candidates.empty()) return driver_unknown_;
 
-    const string &name = *candidates.begin();
+    const string &name = candidates.front();
     DriverInfo *di = lookupDriver(name);
     if (di == NULL && loadBuiltinDriver(name))
     {

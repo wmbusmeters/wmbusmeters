@@ -269,4 +269,5 @@ yet loaded now also takes away its mvts. A driver with more than one STATUS fiel
 driver_error, as decided in D44; eurisii and unismart were fixed for it. The DES tests run again,
 with a plain Python DES instead of the pycryptodome module. The CMD autodetection test
 runs again, from a copy of the binary next to its simulated rtl_sdr and without probing ttys. The
-driver tests check the driver that auto detection picks, not any of the possible drivers.
+driver tests check the driver that auto detection picks, not any of the possible drivers. An
+exact mvt now beats an overlapping wildcard mvt, independent of the load order (D53).
