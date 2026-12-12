@@ -63,7 +63,7 @@ struct WMBusEFR32 : public BusDeviceCommonImplementation
     LinkModeSet supportedLinkModes() {
         return
             C1_bit |
-            S1_bit |
+            S1_bit | S1m_bit |
             T1_bit;
     }
     // C1 and T1 truly at the same time, S1 by hopping (best effort).
@@ -71,7 +71,7 @@ struct WMBusEFR32 : public BusDeviceCommonImplementation
     bool canSetLinkModes(LinkModeSet lms)
     {
         if (lms.empty()) return false;
-        return supportedLinkModes().supports(lms);
+        return lms.asBits() == Any_bit || supportedLinkModes().hasAll(lms);
     }
     void processSerialData();
     bool sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> &content);
@@ -185,10 +185,11 @@ bool WMBusEFR32::deviceSetLinkModes(LinkModeSet lms)
         errorAndExit(EXIT_BUS_DEVICE_ERROR, "(efr32) setting link mode(s) %s is not supported\n", modes.c_str());
     }
 
+    const bool listen_s = lms.has(LinkMode::S1) || lms.has(LinkMode::S1m);
     string modes;
     if (lms.has(LinkMode::C1)) modes += "C1,";
     if (lms.has(LinkMode::T1)) modes += "T1,";
-    if (lms.has(LinkMode::S1)) modes += "S1,";
+    if (listen_s) modes += "S1,";
     modes.pop_back();
 
     string r = command("MODES=" + modes, "OK");
@@ -198,7 +199,7 @@ bool WMBusEFR32::deviceSetLinkModes(LinkModeSet lms)
         return false;
     }
 
-    if (lms.has(LinkMode::S1) && (lms.has(LinkMode::C1) || lms.has(LinkMode::T1)))
+    if (listen_s && (lms.has(LinkMode::C1) || lms.has(LinkMode::T1)))
     {
         warning("(efr32) listening to s1 together with c1/t1 hops between two frequencies,\n"
                 "(efr32) some telegrams will be missed. Listen to s1 alone if possible.\n");
