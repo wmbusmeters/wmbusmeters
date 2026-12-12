@@ -9,18 +9,20 @@
 #
 # With the argument tx it sends no frames. Instead it logs TX: commands on
 # stderr and answers them: T2 has used up its duty cycle, the rest is sent.
+# With the argument modes it sends no frames and logs other MODES= commands.
 printf '#wmbus-efr32 build=test board=test\n'
 while IFS= read -r line
 do
     case "$line" in
         'ID?') printf 'ID:wmbus-efr32:2:test:test:test:0011223344556677\n' ;;
         'MODES=C1,T1') printf 'OK\n'; [ "$1" = tx ] || break ;;
+        MODES=*) printf 'efr32_dongle.sh %s\n' "$line" >&2; printf 'OK\n' ;;
         TX:T2:*) printf 'efr32_dongle.sh %s\n' "$line" >&2; printf 'TX:ERR:DUTY\n' ;;
         TX:*) printf 'efr32_dongle.sh %s\n' "$line" >&2; printf 'TX:OK:1234\n' ;;
         *) printf 'ERR:UNKNOWN\n' ;;
     esac
 done
-[ "$1" = tx ] && exit 0
+[ "$1" = tx ] || [ "$1" = modes ] && exit 0
 printf 'efr32_dongle.sh link modes set\n' >&2
 # Give wmbusmeters time to finish its setup, as a real meter would.
 sleep 1

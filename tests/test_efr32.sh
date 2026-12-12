@@ -82,3 +82,36 @@ else
 fi
 
 if [ "$TESTRESULT" = "ERROR" ]; then printERROR "$TESTNAME"; exit 1; fi
+
+TESTNAME="Test efr32 dongle: set link modes"
+TESTRESULT="ERROR"
+
+# s1m is received with the dongle's S1 setting. t2 cannot be listened to.
+cat > $TEST/test_expected.txt <<EOT
+c1,s1m efr32_dongle.sh MODES=C1,S1
+s1m efr32_dongle.sh MODES=S1
+any efr32_dongle.sh MODES=C1,T1,S1
+EOT
+
+: > $TEST/test_response.txt
+: > $TEST/test_stderr.txt
+for LMS in c1,s1m s1m c1,t2 any
+do
+    $PROG --exitafter=1s "efr32:$LMS:CMD(sh tests/efr32_dongle.sh modes)" \
+          > $TEST/test_output.txt 2> $TEST/test_stderr_$LMS.txt
+    grep '^efr32_dongle.sh MODES=' $TEST/test_stderr_$LMS.txt | sed "s/^/$LMS /" >> $TEST/test_response.txt
+    cat $TEST/test_stderr_$LMS.txt >> $TEST/test_stderr.txt
+done
+
+if diff $TEST/test_expected.txt $TEST/test_response.txt \
+   && grep -q '(efr32) listening to s1 together with c1/t1' $TEST/test_stderr_c1,s1m.txt \
+   && ! grep -q '(efr32) listening to s1 together with c1/t1' $TEST/test_stderr_s1m.txt \
+   && grep -q 'Desired link modes t2,c1 cannot be set' $TEST/test_stderr_c1,t2.txt
+then
+    printOK "$TESTNAME"
+    TESTRESULT="OK"
+else
+    cat $TEST/test_stderr.txt
+fi
+
+if [ "$TESTRESULT" = "ERROR" ]; then printERROR "$TESTNAME"; exit 1; fi
