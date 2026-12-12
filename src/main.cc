@@ -792,8 +792,8 @@ void start_daemon(string pid_file, string root, ConfigOverrides overrides)
         return;
     }
 
-    // Change the file mode mask
-    umask(0);
+    // Files created by the daemon must not be group or world writable.
+    umask(S_IWGRP | S_IWOTH);
 
     // Create a new SID for the daemon
     pid_t sid = setsid();
