@@ -56,6 +56,9 @@ A driver with more than one field with the STATUS attribute now reports
 The eurisii and unismart drivers had a second STATUS field, which is now an ordinary
 flags field; their output is unchanged.
 
+The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
+are created as rw-r--r-- instead of world writable rw-rw-rw-.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
