@@ -5,6 +5,7 @@
 PROG="$1"
 TEST=testoutput
 mkdir -p $TEST
+RC=0
 
 performCheck() {
 if [ "$?" = "0" ]
@@ -16,6 +17,8 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
+        RC=1
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_response.txt
@@ -23,6 +26,7 @@ then
     fi
 else
     printERROR "$TESTNAME $0"
+    RC=1
     echo "wmbusmeters returned error code: $?"
     cat $TEST/test_output.txt
 fi
@@ -151,8 +155,8 @@ TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 Auto driver    : kamwater
-Similar driver : unknown 00/00
-Using driver   : kamwater 00/00
+Similar driver : kamwater 12/12
+Using driver   : kamwater 12/12
 000   : 2a length (42 bytes)(OK)
 001   : 44 dll-c (from meter SND_NR)
 002   : 2d2c dll-mfct (KAM)
@@ -216,8 +220,8 @@ TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 Auto driver    : kamwater
-Similar driver : unknown 00/00
-Using driver   : kamwater 00/00
+Similar driver : kamwater 12/12
+Using driver   : kamwater 12/12
 000   : 23 length (35 bytes)(OK)
 001   : 44 dll-c (from meter SND_NR)
 002   : 2d2c dll-mfct (KAM)
@@ -262,3 +266,5 @@ EOF
 $PROG --analyze=28F64A24988064A079AA2C807D6102AE 23442D2C998734761B168D20983081B2227A6FA1F10E1B79B5EB4B17E81F930E937EE06C > $TEST/test_output.txt 2>&1
 
 performCheck
+
+exit $RC

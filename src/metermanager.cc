@@ -54,7 +54,12 @@ private:
         vector<bool> addresses;
     };
     vector<TemplateUpdates> template_updates_;
+    // The meters are added by the receiving thread (when a template creates a meter)
+    // while the timer thread polls them. Always take this lock when touching meters_,
+    // and iterate over a snapshot so that the lock is not held during slow bus I/O.
     vector<shared_ptr<Meter>> meters_;
+    RecursiveMutex meters_mutex_;
+#define LOCK_METERS(where) WITH(meters_mutex_, meters_mutex, where)
     vector<function<bool(AboutTelegram&,vector<uchar>)>> telegram_listeners_;
     function<void(Telegram*t,Meter*)> on_meter_updated_;
 
@@ -65,8 +70,16 @@ public:
         template_updates_.push_back({false, vector<bool>(mi.address_expressions.size(), false)});
     }
 
+    // Return a copy of the meters, which can be iterated without holding the lock.
+    vector<shared_ptr<Meter>> snapshot()
+    {
+        LOCK_METERS(snapshot);
+        return meters_;
+    }
+
     void addMeter(shared_ptr<Meter> meter)
     {
+        LOCK_METERS(addMeter);
         meters_.push_back(meter);
         meter->setIndex(meters_.size());
         meter->onUpdate(on_meter_updated_);
@@ -75,11 +88,13 @@ public:
 
     Meter *lastAddedMeter()
     {
+        LOCK_METERS(lastAddedMeter);
         return meters_.back().get();
     }
 
     void removeAllMeters()
     {
+        LOCK_METERS(removeAllMeters);
         meters_.clear();
         for (auto &updates : template_updates_)
         {
@@ -90,14 +105,15 @@ public:
 
     void forEachMeter(std::function<void(Meter*)> cb)
     {
-        for (auto &meter : meters_)
+        for (auto &meter : snapshot())
         {
             cb(meter.get());
         }
     }
 
-    bool hasAllMetersReceivedATelegram()
+    bool allTemplatesUpdated()
     {
+        LOCK_METERS(allTemplatesUpdated);
         for (size_t i = 0; i < meter_templates_.size(); ++i)
         {
             auto &updates = template_updates_[i];
@@ -112,8 +128,15 @@ public:
                     !updates.addresses[j]) return false;
             }
         }
+        return true;
+    }
 
-        for (auto &meter : meters_)
+    bool hasAllMetersReceivedATelegram()
+    {
+        if (!allTemplatesUpdated()) return false;
+        vector<shared_ptr<Meter>> meters = snapshot();
+
+        for (auto &meter : meters)
         {
             if (meter->numUpdates() == 0) return false;
         }
@@ -123,6 +146,7 @@ public:
 
     bool hasMeters()
     {
+        LOCK_METERS(hasMeters);
         return meters_.size() != 0 || meter_templates_.size() != 0;
     }
 
@@ -169,7 +193,7 @@ public:
         string verbose_info;
 
         vector<Address> addresses;
-        for (auto &m : meters_)
+        for (auto &m : snapshot())
         {
             bool h = m->handleTelegram(about, input_frame, simulated, &addresses, &exact_id_match);
             if (h) handled = true;
@@ -240,6 +264,7 @@ public:
                         auto meter = createMeter(&meter_info);
                         // Record successful updates before the application's oneshot check.
                         meter->onUpdate([this, template_index](Telegram *telegram, Meter *) {
+                            LOCK_METERS(recordUpdate);
                             auto &updates = template_updates_[template_index];
                             updates.received = true;
                             auto &expressions = meter_templates_[template_index].address_expressions;
@@ -335,7 +360,7 @@ public:
 
     void pollMeters(shared_ptr<BusManager> bus)
     {
-        for (auto &m : meters_)
+        for (auto &m : snapshot())
         {
             m->poll(bus);
         }
@@ -378,11 +403,8 @@ public:
         for (DriverInfo *ndr : allDrivers())
         {
             string driver_name = toString(*ndr);
-            if (only != "")
-            {
-                if (driver_name != only) continue;
-                return driver_name;
-            }
+            // When only one driver is requested, analyze the telegram with that driver alone.
+            if (only != "" && driver_name != only) continue;
 
             if (only == "" &&
                 !isMeterDriverReasonableForMedia(driver_name, t.dll_type) &&
@@ -420,16 +442,24 @@ public:
                 int l = 0;
                 int u = 0;
                 t.analyzeParse(OutputFormat::NONE, &l, &u);
-                if (analyze_verbose_ && only == "") printf("(verbose) new %02d/%02d %s\n", u, l, driver_name.c_str());
+                if (only != "")
+                {
+                    *best_understood = u;
+                    *best_length = l;
+                    return driver_name;
+                }
+                if (analyze_verbose_) printf("(verbose) new %02d/%02d %s\n", u, l, driver_name.c_str());
                 if (u > *best_understood)
                 {
                     *best_understood = u;
                     *best_length = l;
                     best_driver = ndr->name().str();
-                    if (analyze_verbose_ && only == "") printf("(verbose) new best so far: %s %02d/%02d\n", best_driver.c_str(), u, l);
+                    if (analyze_verbose_) printf("(verbose) new best so far: %s %02d/%02d\n", best_driver.c_str(), u, l);
                 }
             }
         }
+        // The requested driver is used even if it did not handle the telegram, eg with a wrong key.
+        if (only != "") return only;
         return best_driver;
     }
 
@@ -593,7 +623,7 @@ public:
         }
     }
 
-    MeterManagerImplementation(bool daemon) : is_daemon_(daemon) {}
+    MeterManagerImplementation(bool daemon) : is_daemon_(daemon), meters_mutex_("meters_mutex") {}
     ~MeterManagerImplementation() {}
 };
 

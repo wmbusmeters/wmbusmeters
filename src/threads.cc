@@ -155,55 +155,80 @@ Lock::~Lock()
 }
 
 
-Semaphore::Semaphore(const char *name)
+ResponseWaiter::ResponseWaiter(const char *name)
     : name_(name)
 {
     pthread_cond_init(&condition_, NULL);
     pthread_mutex_init(&mutex_, NULL);
 }
 
-Semaphore::~Semaphore()
+ResponseWaiter::~ResponseWaiter()
 {
     pthread_mutex_destroy(&mutex_);
     pthread_cond_destroy(&condition_);
 }
 
-bool Semaphore::wait()
+void ResponseWaiter::expect(int id)
+{
+    pthread_mutex_lock(&mutex_);
+    // Forget any response to an earlier request that was not waited for.
+    expecting_ = true;
+    expected_id_ = id;
+    responded_ = false;
+    pthread_mutex_unlock(&mutex_);
+}
+
+bool ResponseWaiter::wait(int timeout_ms, int *value)
 {
     trace("[WAITING] %s\n", name_);
 
-    pthread_mutex_lock(&mutex_);
     struct timespec wait_until;
     clock_gettime(CLOCK_REALTIME, &wait_until);
-    wait_until.tv_sec += 5;
-
-    int rc = 0;
-    for (;;)
+    wait_until.tv_sec += timeout_ms / 1000;
+    wait_until.tv_nsec += (long)(timeout_ms % 1000) * 1000000L;
+    if (wait_until.tv_nsec >= 1000000000L)
     {
-        rc = pthread_cond_timedwait(&condition_, &mutex_, &wait_until);
-        if (!rc) break;
-        if (rc == EINTR) continue;
-        if (rc == ETIMEDOUT) break;
-        errorAndExit(EXIT_THREAD_ERROR, "(thread) pthread cond timedwait ERROR %d\n", rc);
+        wait_until.tv_sec++;
+        wait_until.tv_nsec -= 1000000000L;
     }
 
+    pthread_mutex_lock(&mutex_);
+    // The loop handles spurious wakeups, the flag handles a response that arrived before the wait.
+    while (expecting_ && !responded_)
+    {
+        int rc = pthread_cond_timedwait(&condition_, &mutex_, &wait_until);
+        if (rc == ETIMEDOUT) break;
+        if (rc != 0 && rc != EINTR)
+        {
+            errorAndExit(EXIT_THREAD_ERROR, "(thread) pthread cond timedwait ERROR %d\n", rc);
+        }
+    }
+    bool ok = responded_;
+    if (ok && value != NULL) *value = value_;
+    expecting_ = false;
+    responded_ = false;
     pthread_mutex_unlock(&mutex_);
 
-    trace("[WAITED] %s %s\n", name_, (rc==ETIMEDOUT)?"TIMEOUT":"OK");
+    trace("[WAITED] %s %s\n", name_, ok?"OK":"TIMEOUT");
 
-    // Return true if proper wait.
-    // Return false if timeout!!!!
-    return rc != ETIMEDOUT;
+    return ok;
 }
 
-void Semaphore::notify()
+bool ResponseWaiter::respond(int value, int id)
 {
-    trace("[NOTIFY] %s\n", name_);
-    int rc = pthread_cond_signal(&condition_);
-    if (rc)
+    pthread_mutex_lock(&mutex_);
+    bool ok = expecting_ && !responded_ && id == expected_id_;
+    if (ok)
     {
-        errorAndExit(EXIT_THREAD_ERROR, "(thread) pthread cond signal ERROR\n");
+        responded_ = true;
+        value_ = value;
+        pthread_cond_signal(&condition_);
     }
+    pthread_mutex_unlock(&mutex_);
+
+    trace("[RESPOND] %s id %d %s\n", name_, id, ok?"delivered":"ignored, not expected");
+
+    return ok;
 }
 
 size_t getPeakRSS()

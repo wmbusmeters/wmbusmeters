@@ -131,15 +131,40 @@ void addRegisteredDriver(DriverInfo di)
 
 bool DriverInfo::detect(uint16_t mfct, uchar version, uchar type)
 {
+    return detectRank(mfct, version, type) >= 0;
+}
+
+int DriverInfo::detectRank(uint16_t mfct, uchar version, uchar type)
+{
+    int best = -1;
     for (auto &dd : mvts_)
     {
         if (dd.mfct == 0 && dd.type == 0 && dd.version == 0) continue; // Ignore drivers with no detection.
-        bool version_match = dd.version == 0xff || dd.version == version;
-        bool type_match = dd.type == 0xff || dd.type == type;
         // Some weird meters (aptor08 and itronheat) send a mfct where the first character is lower case,
         // which results in mfct which are bigger than 32767, therefore restrict mfct to correct range
         // and the normal check will work.
-        if ((dd.mfct & 0x7fff) == (mfct & 0x7fff) && version_match && type_match ) return true;
+        if ((dd.mfct & 0x7fff) != (mfct & 0x7fff)) continue;
+        int rank = 0;
+        if (dd.version != version)
+        {
+            if (dd.version != 0xff) continue;
+            rank++;
+        }
+        if (dd.type != type)
+        {
+            if (dd.type != 0xff) continue;
+            rank++;
+        }
+        if (best == -1 || rank < best) best = rank;
+    }
+    return best;
+}
+
+bool DriverInfo::hasMVT(uint16_t mfct, uchar version, uchar type)
+{
+    for (auto &dd : mvts_)
+    {
+        if ((dd.mfct & 0x7fff) == (mfct & 0x7fff) && dd.version == version && dd.type == type) return true;
     }
     return false;
 }
@@ -312,6 +337,16 @@ string loadDriver(const string &file, const char *content)
                   existing->getDynamicFileName().c_str());
         }
     }
+    else if (!loading_builtin && hasBuiltinDriver(di.name().str()))
+    {
+        // We found a builtin xmq driver that is not yet loaded. Remove it, including its mvts,
+        // otherwise auto detection would still find its mvts and use the new driver for them.
+        string exp = tostrprintf("new driver %s (%s) triggered a removal of the (not yet loaded) builtin driver with the same name.",
+                                 di.name().str().c_str(),
+                                 di.getDynamicFileName().c_str());
+        debug("(driver) %s\n", exp.c_str());
+        removeDriver(di.name().str(), exp);
+    }
 
     // For new drivers in xmq format from /etc/wmbusmeters.drivers.d check that no builtin mvt has been registered with the same mvt.
     if (!loading_builtin)
@@ -319,7 +354,7 @@ string loadDriver(const string &file, const char *content)
         for (auto &d : di.mvts())
         {
             string mfct = manufacturerFlag(d.mfct);
-            const char *old_name = findBuiltinDriver(d.mfct, d.version, d.type);
+            const char *old_name = findBuiltinDriverWithMVT(d.mfct, d.version, d.type);
             if (old_name != NULL)
             {
                 string exp = tostrprintf("new driver %s (%s) triggered a removal of the (not yet loaded) builtin driver %s because of the same mvt=%s,%02x,%02x",
@@ -336,13 +371,18 @@ string loadDriver(const string &file, const char *content)
     }
 
     // Check that no other driver also triggers on the same detection values.
-    // If there is another driver (or more drivers) which would trigger on the same mvt, then remove those drivers entirely!
+    // If there is another builtin or c++ driver which would trigger on the same mvt, then remove that driver entirely!
+    // If another dynamically loaded driver has already taken the mvt, then the new driver does not get that mvt.
+    vector<MVT> registered_mvts;
     for (auto &d : di.mvts())
     {
         // For each mvt triplet in the new driver.
+        bool taken = false;
         for (DriverInfo *old : allDrivers())
         {
-            bool detect = old->detect(d.mfct, d.type, d.version);
+            // Only an identical mvt conflicts, an exact mvt and an overlapping wildcard mvt
+            // can both be registered, auto detection prefers the exact one.
+            bool detect = old->hasMVT(d.mfct, d.version, d.type);
             if (detect)
             {
                 // Oups, the old driver as the same mvt as the new.
@@ -373,20 +413,24 @@ string loadDriver(const string &file, const char *content)
                 }
                 else
                 {
-                    // It is not ok to override an previously dynamically loaded driver though!
-                    errorAndExit(EXIT_DRIVER_ERROR, "Newly loaded driver %s (%s) tries to register the same "
-                          "auto detect combo as driver %s (%s) alread has taken! mvt=%s,%02x,%02x\n",
-                          di.name().str().c_str(),
-                          di.getDynamicFileName().c_str(),
-                          old->name().str().c_str(),
-                          old->getDynamicFileName().c_str(),
-                          mfct.c_str(),
-                          d.version,
-                          d.type);
+                    // It is not ok to override a previously dynamically loaded driver though!
+                    warning("(driver) driver %s (%s) fails to register mvt=%s,%02x,%02x for auto detect "
+                            "since driver %s (%s) has already taken it.\n",
+                            di.name().str().c_str(),
+                            di.getDynamicFileName().c_str(),
+                            mfct.c_str(),
+                            d.version,
+                            d.type,
+                            old->name().str().c_str(),
+                            old->getDynamicFileName().c_str());
+                    taken = true;
+                    break;
                 }
             }
         }
+        if (!taken) registered_mvts.push_back(d);
     }
+    di.mvts() = registered_mvts;
 
     // Everything looks, good install this driver.
     addRegisteredDriver(di);
@@ -480,8 +524,7 @@ MeterCommonImplementation::MeterCommonImplementation(MeterInfo &mi,
     name_(mi.name),
     mfct_tpl_status_bits_(di.mfctTPLStatusBits()),
     has_process_content_(di.hasProcessContent()),
-    waiting_for_poll_response_sem_("waiting_for_poll_response"),
-    more_records_follow_(false)
+    poll_response_("poll_response")
 {
     address_expressions_ = mi.address_expressions;
     identity_mode_ = mi.identity_mode;
@@ -1032,6 +1075,8 @@ void MeterCommonImplementation::poll(shared_ptr<BusManager> bus_manager)
     int num_repolls = 0;
     for (;;)
     {
+        // Expect the response before sending, so that a fast response is not lost.
+        poll_response_.expect();
         if (ae.mbus_primary)
         {
             bool ok = send_primary_poll(this, bus_device, &ae, next_telegram, fcb);
@@ -1043,13 +1088,14 @@ void MeterCommonImplementation::poll(shared_ptr<BusManager> bus_manager)
             if (!ok) return;
         }
 
-        bool ok = waiting_for_poll_response_sem_.wait();
+        int more_records_follow = 0;
+        bool ok = poll_response_.wait(5000, &more_records_follow);
         if (!ok)
         {
             warning("(meter) %s %s did not send a response!\n", name().c_str(), ae.id.c_str());
             break;
         }
-        if (!more_records_follow_) break;
+        if (!more_records_follow) break;
         next_telegram = true;
         // Toggle fcb
         if (fcb == 0) fcb = 1;
@@ -1268,6 +1314,48 @@ bool MeterCommonImplementation::isTelegramForMeter(Telegram *t, Meter *meter, Me
     return true;
 }
 
+// Warn once per id when the driver of this meter does not detect the dll or the tpl mvt of
+// the telegram, ie auto detection would not pick this driver. The telegram is still decoded,
+// since a user can force a driver, eg the old driver for a new version of a meter.
+// A meter with a wildcard id listens to many meters, so it is not warned for.
+void MeterCommonImplementation::warnIfDriverDoesNotDetect(Telegram *t)
+{
+    string driver = driverName().str();
+    if (driver == "" || driver == "auto" || driver == "unknown") return;
+
+    for (AddressExpression &ae : address_expressions_)
+    {
+        if (ae.has_wildcard) return;
+    }
+
+    DriverInfo *di = lookupDriver(driver);
+    if (di == NULL) return;
+
+    if (di->detect(t->dll_mfct, t->dll_version, t->dll_type)) return;
+    if (t->tpl_id_found && di->detect(t->tpl_mfct, t->tpl_version, t->tpl_type)) return;
+
+    if (!isVerboseEnabled() && !isDebugEnabled() && warned_for_telegram_before(t, t->dll_a)) return;
+
+    string possible_drivers = t->autoDetectPossibleDrivers();
+    warning("(meter) %s: meter detection did not match the selected driver %s! correct driver is: %s\n"
+            "(meter) Not printing this warning again for id: %02x%02x%02x%02x mfct: (%s) %s (0x%02x) type: %s (0x%02x) ver: 0x%02x\n",
+            name().c_str(),
+            driver.c_str(),
+            possible_drivers.c_str(),
+            t->dll_id_b[3], t->dll_id_b[2], t->dll_id_b[1], t->dll_id_b[0],
+            manufacturerFlag(t->dll_mfct).c_str(),
+            manufacturer(t->dll_mfct).c_str(),
+            t->dll_mfct,
+            mediaType(t->dll_type, t->dll_mfct).c_str(), t->dll_type,
+            t->dll_version);
+
+    if (possible_drivers == "unknown!")
+    {
+        warning("(meter) please consider opening an issue at https://github.com/wmbusmeters/wmbusmeters/\n");
+        warning("(meter) to add support for this unknown mfct,media,version combination\n");
+    }
+}
+
 MeterKeys *MeterCommonImplementation::meterKeys()
 {
     return &meter_keys_;
@@ -1293,8 +1381,9 @@ void MeterCommonImplementation::triggerUpdate(Telegram *t)
     // Check if processContent has discarded this telegram.
     if (t->discard) return;
 
-    datetime_of_poll_ = time(NULL);
-    datetime_of_update_ = t->about.timestamp ? t->about.timestamp : datetime_of_poll_;
+    time_t now = time(NULL);
+    datetime_of_poll_ = now;
+    datetime_of_update_ = t->about.timestamp ? t->about.timestamp : now;
     num_updates_++;
     for (auto &cb : on_update_) if (cb) cb(t, this);
     t->handled = true;
@@ -1722,6 +1811,11 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
 
     debug("(meter) %s %s \"%s\"\n", name().c_str(), t.addresses.back().str().c_str(), bin2hex(input_frame).c_str());
 
+    if (!t.beingAnalyzed())
+    {
+        warnIfDriverDoesNotDetect(&t);
+    }
+
     // For older meters with manufacturer specific data without a nice 0f dif marker.
     if (force_mfct_index_ != -1)
     {
@@ -1749,8 +1843,7 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
     {
         // Did the parser find a 0x1b record? If so, then we should poll again for the next
         // telegram using REQ_UD2 0x7b instead of 0x5b.
-        more_records_follow_ = (t.mfct_1f_index != -1);
-        waiting_for_poll_response_sem_.notify();
+        poll_response_.respond(t.mfct_1f_index != -1 ? 1 : 0);
     }
 
     // Reset the detection boolean, so that we can easily detect if the telegram has more fields than before.
@@ -2977,21 +3070,33 @@ ELLSecurityMode MeterCommonImplementation::expectedELLSecurityMode()
     return expected_ell_sec_mode_;
 }
 
-void detectMeterDrivers(int manufacturer, int version, int type, vector<string> *drivers)
+// Find all loaded drivers and all not yet loaded builtin drivers that detect this mvt.
+// The candidates are sorted with the best first: an exact mvt before a wildcard mvt,
+// then alphabetically.
+static vector<string> findDriverCandidates(int manufacturer, int version, int type)
 {
-    bool found = false;
+    map<string,int> ranks;
     for (DriverInfo *p : allDrivers())
     {
-        if (p->detect(manufacturer, version, type))
-        {
-            drivers->push_back(p->name().str());
-            found = true;
-        }
+        int rank = p->detectRank(manufacturer, version, type);
+        if (rank >= 0) ranks[p->name().str()] = rank;
     }
-    if (!found)
+    findBuiltinDrivers(manufacturer, version, type, &ranks);
+
+    vector<pair<int,string>> sorted;
+    for (auto &p : ranks) sorted.push_back({ p.second, p.first });
+    sort(sorted.begin(), sorted.end());
+
+    vector<string> candidates;
+    for (auto &p : sorted) candidates.push_back(p.second);
+    return candidates;
+}
+
+void detectMeterDrivers(int manufacturer, int version, int type, vector<string> *drivers)
+{
+    for (const string &name : findDriverCandidates(manufacturer, version, type))
     {
-        const char *name = findBuiltinDriver(manufacturer, version, type);
-        if (name) drivers->push_back(name);
+        if (find(drivers->begin(), drivers->end(), name) == drivers->end()) drivers->push_back(name);
     }
 }
 
@@ -3014,37 +3119,25 @@ DriverInfo driver_unknown_;
 
 DriverInfo pickMeterDriver(Telegram *t)
 {
-    int manufacturer = t->dll_mfct;
-    int version = t->dll_version;
-    int type = t->dll_type;
-
-    if (t->tpl_id_found)
+    // A match on the dll mvt trumps a match on the tpl mvt.
+    // If several drivers match on the same level, an exact mvt beats a wildcard mvt,
+    // then pick the first one alphabetically.
+    vector<string> candidates = findDriverCandidates(t->dll_mfct, t->dll_version, t->dll_type);
+    if (candidates.empty() && t->tpl_id_found)
     {
-        manufacturer = t->tpl_mfct;
-        version = t->tpl_version;
-        type = t->tpl_type;
+        candidates = findDriverCandidates(t->tpl_mfct, t->tpl_version, t->tpl_type);
     }
+    if (candidates.empty()) return driver_unknown_;
 
-    for (DriverInfo *p : allDrivers())
+    const string &name = candidates.front();
+    DriverInfo *di = lookupDriver(name);
+    if (di == NULL && loadBuiltinDriver(name))
     {
-        if (p->detect(manufacturer, version, type))
-        {
-            return *p;
-        }
+        di = lookupDriver(name);
     }
+    if (di == NULL) return driver_unknown_;
 
-    // No loaded driver matched. Check if a builtin XMQ driver exists for this MVT.
-    const char *builtin_name = findBuiltinDriver(manufacturer, version, type);
-    if (builtin_name)
-    {
-        if (loadBuiltinDriver(builtin_name))
-        {
-            DriverInfo *di = lookupDriver(builtin_name);
-            if (di) return *di;
-        }
-    }
-
-    return driver_unknown_;
+    return *di;
 }
 
 shared_ptr<Meter> createMeter(MeterInfo *mi)

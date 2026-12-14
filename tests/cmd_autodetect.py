@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -44,14 +45,25 @@ exec sleep 20
         path = root / name
         path.write_text(script)
         path.chmod(0o755)
+    # wmbusmeters looks for rtl_sdr and rtl_wmbus next to its own binary before /usr/bin and
+    # the PATH, so run a copy of the binary from here, to use the simulated ones even when
+    # rtl-sdr is installed. (A symlink does not work, /proc/self/exe resolves it.)
+    program = root / "wmbusmeters"
+    shutil.copy2(sys.argv[1], program)
+    # An asan build refuses to start when another library is preloaded before the asan runtime,
+    # verify_asan_link_order=0 permits the preloaded simulated dongle.
+    asan_options = os.environ.get("ASAN_OPTIONS", "")
+    asan_options = (asan_options + ":" if asan_options else "") + "verify_asan_link_order=0"
     env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
-               LD_PRELOAD=str(library), AUTODETECT_LOG=str(root / "started"))
+               LD_PRELOAD=str(library), AUTODETECT_LOG=str(root / "started"),
+               ASAN_OPTIONS=asan_options)
     # A wildcard command, and an explicitly identical id, must both remain
     # independent of the dongle. The last case is the reporter's workaround.
     for device in ("rtlwmbus", "rtlwmbus[00000001]", "rtlwmbus[gateway]"):
         (root / "started").write_text("")
         result = subprocess.run(
-            [sys.argv[1], "--debug", "--exitafter=3s", "auto:t1",
+            # --donotprobe=all keeps the scan away from the real serial ports of the machine.
+            [str(program), "--debug", "--donotprobe=all", "--exitafter=3s", "auto:t1",
              device + ":CMD(" + str(root / "receiver") + ")"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, timeout=30)

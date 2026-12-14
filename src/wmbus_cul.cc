@@ -171,22 +171,32 @@ bool WMBusCUL::deviceSetLinkModes(LinkModeSet lms)
     msg[4] = 0xa;
 
     verbose("(cul) set link mode %c\n", msg[2]);
-    sent_command_ = string(&msg[0], &msg[3]);
-    received_response_ = "";
+    {
+        // The receiving thread reads sent_command_ and writes received_response_ with this lock taken.
+        LOCK_WMBUS_RECEIVING_BUFFER(deviceSetLinkMode_SetCommand);
+        sent_command_ = string(&msg[0], &msg[3]);
+        received_response_ = "";
+    }
+    expectResponse(1);
     bool sent = serial()->send(msg);
 
     if (sent) waitForResponse(1);
 
-    sent_command_ = "";
-    debug("(cul) received \"%s\"", received_response_.c_str());
+    string response;
+    {
+        LOCK_WMBUS_RECEIVING_BUFFER(deviceSetLinkMode_GetResponse);
+        sent_command_ = "";
+        response = received_response_;
+    }
+    debug("(cul) received \"%s\"", response.c_str());
 
     bool ok = true;
     if (lms.has(LinkMode::C1)) {
-        if (received_response_ != "CMODE") ok = false;
+        if (response != "CMODE") ok = false;
     } else if (lms.has(LinkMode::S1)) {
-        if (received_response_ != "SMODE") ok = false;
+        if (response != "SMODE") ok = false;
     } else if (lms.has(LinkMode::T1)) {
-        if (received_response_ != "TMODE") ok = false;
+        if (response != "TMODE") ok = false;
     }
 
     if (!ok)

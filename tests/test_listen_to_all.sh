@@ -95,7 +95,7 @@ Received telegram from: 88018801
           manufacturer: (INE) INNOTAS Elektronik, Germany (0x25c5)
                   type: Heat Cost Allocator (0x08)
                    ver: 0x55
-                driver: eurisii eurisii
+                driver: eurisii
 Received telegram from: 00010204
           manufacturer: (LAS) Lansen Systems, Sweden (0x3033)
                   type: Smoke detector (0x1a) encrypted
@@ -196,7 +196,7 @@ Received telegram from: 77997799
           manufacturer: (ESY) EasyMeter (0x1679)
                   type: Electricity meter (0x02) encrypted
                    ver: 0x11
-                driver: esyswm esyswm
+                driver: esyswm
 Received telegram from: 55995599
           manufacturer: (EMH) EMH metering formerly EMH Elektrizitatszahler (0x15a8)
                   type: Electricity meter (0x02) encrypted
@@ -314,7 +314,7 @@ Received telegram from: 61070071
           manufacturer: (AAA) Aventies, Germany (0x421)
                   type: Water meter (0x07) encrypted
                    ver: 0x25
-                driver: aventieswm aventieswm
+                driver: aventieswm
 Received telegram from: 00043094
           manufacturer: (AMX) APATOR METRIX, Poland (0x5b8)
                   type: Gas meter (0x03) encrypted
@@ -338,7 +338,7 @@ Received telegram from: 37027095
           manufacturer: (QDS) Qundis, Germany (0x4493)
                   type: Heat meter (0x04)
                    ver: 0x23
-                driver: qheatv2 qheatv2
+                driver: qheatv2
 Received telegram from: 45797086
           manufacturer: (QDS) Qundis, Germany (0x4493)
                   type: Smoke detector (0x1a)

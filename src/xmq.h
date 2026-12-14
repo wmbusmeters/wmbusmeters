@@ -421,6 +421,8 @@ typedef enum
     XMQ_ERROR_XSD_INVALID = 63,
     /** The feature was excluded when libxmq was built (eg XMQ_NO_JSON). */
     XMQ_ERROR_EXCLUDED_FROM_BUILD = 64,
+    /** The xpath expression cannot be compiled or evaluated. */
+    XMQ_ERROR_XPATH = 65,
     /** Warning, when parse succeeds, but it seems there is a mistake. */
     XMQ_WARNING_QUOTES_NEEDED = 1000
 } XMQStatus;
@@ -1702,25 +1704,135 @@ const char *xmqGetStringRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
 /**
    Call a function for each node that matches the xpath.
 
+   The callback runs inside libxmq, so it must return normally: a C++ exception (or a
+   longjmp) out of the callback skips the cleanup of libxmq and leaks the xpath result.
+   Use xmqSelect instead when the code that handles the nodes can throw.
+
    @param doq The document.
    @param xpath The xpath.
    @param cb The function to call for each node, or NULL to only count.
    @param user_data The user data passed to the function.
-   @return The number of matching nodes.
+   @return The number of matching nodes, also when the callback stopped early.
 */
 int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data);
 
 /**
    Call a function for each node that matches the xpath, evaluated relative to a node.
+   The callback must not throw, see xmqForeach.
 
    @param doq The document.
    @param xpath The xpath.
    @param cb The function to call for each node, or NULL to only count.
    @param user_data The user data passed to the function.
    @param relative The node the xpath is evaluated from.
-   @return The number of matching nodes.
+   @return The number of matching nodes, also when the callback stopped early.
 */
 int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative);
+
+/**
+   The nodes selected by an xpath, created by xmqSelect and freed with xmqFreeSelection.
+
+   The xpath is evaluated once, when the selection is created, and the nodes are then
+   taken one at a time with xmqSelectionNext. Unlike xmqForeach no code of the caller runs
+   inside libxmq, so a C++ wrapper can free the selection in a destructor (RAII) and an
+   exception thrown while handling a node cannot leak it:
+
+   @code
+   XMQSelection *sel = xmqSelect(doc, "//book");
+   XMQNode *node;
+   while (xmqSelectionNext(sel, &node))
+   {
+       // use node
+   }
+   if (xmqSelectionStatus(sel) != XMQ_OK) printf("%s\n", xmqSelectionError(sel));
+   xmqFreeSelection(sel);
+   @endcode
+
+   The nodes belong to the document. The selection must be freed before the document, and
+   the document must not be changed while the selection is used.
+*/
+typedef struct XMQSelection XMQSelection;
+
+/**
+   Select the nodes that match the xpath. The xpath is evaluated without a context node,
+   like xmqForeach, so a relative path selects nothing.
+
+   @param doc The document.
+   @param xpath The xpath.
+   @return The selection, free it with xmqFreeSelection. NULL if doc or xpath is NULL or
+           memory is exhausted. When the xpath is wrong a selection without nodes is
+           returned, and xmqSelectionStatus gives XMQ_ERROR_XPATH. An xpath that is not a
+           node set, eg count(//a), selects no nodes.
+*/
+XMQSelection *xmqSelect(XMQDoc *doc, const char *xpath);
+
+/**
+   Select the nodes that match the xpath, evaluated relative to a node.
+
+   @param doc The document.
+   @param xpath The xpath.
+   @param relative The node the xpath is evaluated from, NULL for no context node (like xmqSelect).
+   @return The selection, see xmqSelect.
+*/
+XMQSelection *xmqSelectRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+
+/**
+   Take the next node of the selection, the nodes come in document order.
+
+   @param selection The selection, may be NULL (then there are no nodes).
+   @param node Set to the next node, or to NULL when there are no more nodes.
+   @return True if a node was taken, false when the selection is exhausted (or failed).
+*/
+bool xmqSelectionNext(XMQSelection *selection, XMQNode **node);
+
+/**
+   The number of nodes in the selection, independent of how many have been taken.
+
+   @param selection The selection, may be NULL.
+   @return The number of nodes, 0 for NULL or a failed xpath.
+*/
+size_t xmqSelectionCount(XMQSelection *selection);
+
+/**
+   Get a node of the selection by its position, without changing what xmqSelectionNext returns.
+
+   @param selection The selection, may be NULL.
+   @param index The position, 0 is the first node.
+   @return The node, or NULL if the index is not less than xmqSelectionCount.
+*/
+XMQNode *xmqSelectionAt(XMQSelection *selection, size_t index);
+
+/**
+   Start over, the next call to xmqSelectionNext returns the first node again.
+
+   @param selection The selection, may be NULL.
+*/
+void xmqSelectionReset(XMQSelection *selection);
+
+/**
+   The status of the selection.
+
+   @param selection The selection, may be NULL.
+   @return XMQ_OK, or XMQ_ERROR_XPATH if the xpath could not be compiled or evaluated.
+           XMQ_ERROR_OOM for NULL, ie when xmqSelect could not create the selection.
+*/
+XMQStatus xmqSelectionStatus(XMQSelection *selection);
+
+/**
+   The error message of a failed selection, like the xpath errors of libxml2, eg
+   "XPath error : Invalid expression" followed by the xpath and a ^ below the error.
+
+   @param selection The selection, may be NULL.
+   @return The message, owned by the selection, or NULL if there is no error.
+*/
+const char *xmqSelectionError(XMQSelection *selection);
+
+/**
+   Free the selection. The nodes are not freed, they belong to the document.
+
+   @param selection The selection, may be NULL.
+*/
+void xmqFreeSelection(XMQSelection *selection);
 
 /**
    Replace each reference to an entity with a text. Not implemented yet, the function is declared but has no implementation.
@@ -1859,6 +1971,16 @@ bool xmqParseBufferWithType(XMQDoc *doc,
                             const char *implicit_root,
                             XMQContentType ct,
                             int flags);
+
+/**
+   Create a document from an xmq buffer, a xmqNewDoc and a
+   xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call.
+
+   @param s The xmq to parse, or NULL.
+   @return The status and the document. The doc is only valid when the status is XMQ_OK,
+           otherwise the error can also be read with xmqDocErrno(doc) and xmqDocError(doc).
+*/
+XMQReturnDoc xmqFrom(const char *s);
 
 /**
    Parse a file with a given content type and create the document, or read from stdin

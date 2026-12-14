@@ -74,7 +74,7 @@ private:
 };
 
 // Return a list of matching drivers, like: multical21
-void detectMeterDrivers(int manufacturer, int media, int version, std::vector<std::string> *drivers);
+void detectMeterDrivers(int manufacturer, int version, int type, std::vector<std::string> *drivers);
 // For an unknown telegram, when analyzing check if the media type is reasonable in relation to the driver.
 // Ie. do not try to decode a door sensor telegram with a water meter driver.
 bool isMeterDriverReasonableForMedia(std::string driver_name, int media);
@@ -178,7 +178,6 @@ private:
     bool has_flags_in_driver_ = false;
     bool error_in_driver_ = false;
     std::string error_in_driver_msg_;
-    bool status_field_found_ {};
 
 public:
     ~DriverInfo();
@@ -195,7 +194,7 @@ public:
     void addLinkMode(LinkMode lm) { linkmodes_.addLinkMode(lm); }
     void forceMfctIndex(int i) { force_mfct_index_ = i; }
     void setConstructor(std::function<std::shared_ptr<Meter>(MeterInfo&,DriverInfo&)> c) { constructor_ = c; }
-    void addMVT(uint16_t mfct, uchar type, uchar ver) { mvts_.push_back({ mfct, ver, type }); }
+    void addMVT(uint16_t mfct, uchar version, uchar type) { mvts_.push_back({ mfct, version, type }); }
     void addCompactFrameFormat(uint16_t sig, std::vector<uchar> difvif) { compact_frame_formats_.push_back({ sig, std::move(difvif) }); }
     const std::vector<std::pair<uint16_t,std::vector<uchar>>> &compactFrameFormats() { return compact_frame_formats_; }
     void addDefaultFlags();
@@ -237,6 +236,11 @@ public:
     Translate::Lookup &mfctTPLStatusBits() { return mfct_tpl_status_bits_; }
     std::shared_ptr<Meter> construct(MeterInfo& mi) { return constructor_(mi, *this); }
     bool detect(uint16_t mfct, uchar version, uchar type);
+    // The number of wildcards (0-2) in the most specific mvt of this driver that matches,
+    // or -1 if none matches. An exact mvt (0) beats a wildcard mvt in auto detection.
+    int detectRank(uint16_t mfct, uchar version, uchar type);
+    // True if the driver has exactly this mvt, a wildcard only equals a wildcard.
+    bool hasMVT(uint16_t mfct, uchar version, uchar type);
     bool isValidMedia(uchar type);
     bool isCloseEnoughMedia(uchar type);
     int forceMfctIndex() { return force_mfct_index_; }
@@ -244,6 +248,8 @@ public:
 
     void errorInDriver(const std::string& msg)
     {
+        // Every meter using this driver parses the fields again, report each error once.
+        if (error_in_driver_msg_.find(msg) != std::string::npos) return;
         error_in_driver_ = true;
         if (error_in_driver_msg_.length() > 0) error_in_driver_msg_ += "\n";
         error_in_driver_msg_ += msg;
@@ -259,7 +265,6 @@ public:
         return error_in_driver_msg_;
     }
 
-    bool markStatusFieldAsFound() { if (status_field_found_) { return true; } else { status_field_found_ = true; return false; } }
 
 };
 

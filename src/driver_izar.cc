@@ -72,13 +72,13 @@ namespace
                             "manufacture_year,timestamp");
         di.setMeterType(MeterType::WaterMeter);
         di.addLinkMode(LinkMode::T1);
-        // di.addMVT(MANUFACTURER_HYD,  0x07,  0x85);
-        // di.addMVT(MANUFACTURER_SAP,  0x15,    -1);
-        // di.addMVT(MANUFACTURER_SAP,  0x04,    -1);
-        // di.addMVT(MANUFACTURER_SAP,  0x07,  0x00);
-        // di.addMVT(MANUFACTURER_DME,  0x07,  0x78);
-        // di.addMVT(MANUFACTURER_DME,  0x06,  0x78);
-        // di.addMVT(MANUFACTURER_HYD,  0x07,  0x86);
+        // di.addMVT(MANUFACTURER_HYD,  0x85, 0x07);
+        // di.addMVT(MANUFACTURER_SAP,  -1, 0x15);
+        // di.addMVT(MANUFACTURER_SAP,  -1, 0x04);
+        // di.addMVT(MANUFACTURER_SAP,  0x00, 0x07);
+        // di.addMVT(MANUFACTURER_DME,  0x78, 0x07);
+        // di.addMVT(MANUFACTURER_DME,  0x78, 0x06);
+        // di.addMVT(MANUFACTURER_HYD,  0x86, 0x07);
         di.usesProcessContent();
 
         di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return shared_ptr<Meter>(new Driver(mi, di)); });

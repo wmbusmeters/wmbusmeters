@@ -20,6 +20,7 @@
 #include"util.h"
 #include"dvparser.h"
 #include"wmbus.h"
+#include"xmq_foreach.h"
 
 #include "crypto/crc16.h"
 #include "utils/fs.h"
@@ -1681,9 +1682,8 @@ struct OffsetEntries {
 };
 typedef OffsetEntries OffsetEntries;
 
-XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data)
+XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
 {
-    OffsetEntries *oe = (OffsetEntries*)user_data;
     Telegram *t = oe->telegram;
     int offset = oe->offset;
     unordered_map<string,pair<int,DVEntry>> *dv_entries = oe->dv_entries;
@@ -1758,7 +1758,7 @@ bool parseWithIXML(Telegram *t,
 
     OffsetEntries oe { t, offset, dv_entries };
 
-    xmqForeach(decode, "//*[@dvk]", add_value, &oe);
+    xmq_foreach(decode, "//*[@dvk]", add_value, &oe);
 
     xmqFreeDoc(decode);
 
