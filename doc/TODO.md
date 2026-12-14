@@ -30,10 +30,26 @@ buffer could be drained before each poll. Rare, needs a meter that answers in 5-
 
 ## mkradio4a detects a Diehl (HYD) mvt although its manufacturer is Techem
 
-`drivers/src/mkradio4a.xmq` has `manufacturer = Techem` but detects `mvt = HYD,fe,06`,
-which breaks the rule that a driver belongs to one manufacturer. Find out whether the
-meter really sends HYD (a Diehl radio module in a Techem meter) and move the mvt to its
-own driver if not.
+`drivers/src/mkradio4a.xmq` has `manufacturer = Techem` but detects `mvt = HYD,fe,06`, which
+breaks the rule that a driver belongs to one manufacturer. The mvt is real: the "Warm water"
+test telegram (from the original 2022 driver, 7238c26b) is sent by a Techem radio module, dll
+`TCH,95,37` (type 0x37, radio converter meter side), with the meter behind it in the tpl
+header, `HYD,fe,06` (a Diehl/Hydrometer warm water meter). The payload is encrypted and laid
+out by the Techem module. The converter's dll mvt cannot be used for detection, since the same
+module also carries Wehrle meters (the weh_07 test with dll `TCH,95,37` and tpl `WEH,fe,07`).
+The header comment "Diehl MK Radio 4a water meter" contradicts `manufacturer = Techem`.
+
+```sh
+build/wmbusmeters --analyze 4B44685036494600953772253895662423FE064E0030052F2F_4315A10000426CBF2C0F542CF2DD8BEC869511B2DB8301C3ABA390FB4FDB6F1144DA1F3897DD55F2AD0D194F68510FF8FADFB9
+# dll mfct TCH type 0x37 ver 0x95, tpl mfct HYD type 0x06 ver 0xfe, auto driver mkradio4a
+```
+
+Decide one of: an exception to the rule, so that a meter behind a radio converter belongs to
+the driver of the converter's manufacturer, which produces the payload (keep the mvt, fix the
+comment, record a decision); move `HYD,fe,06` and its test to a new Diehl driver with the same
+fields; or only fix and extend the comment. Related: the mkradio4a "BAR" test telegram (dll
+`TCH,95,37`, tpl `WEH,fe,07`) is auto detected as weh_07, which decodes it the same as
+mkradio4a (`target_m3`, `target_date`), so weh_07 also handles Techem module telegrams.
 
 ## The esyswm test telegram has a broken tpl manufacturer
 
