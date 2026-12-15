@@ -6161,6 +6161,16 @@ Detected detectBusDeviceOnTTY(string tty,
         }
     }
 
+    // Talk efr32 (wmbus-efr32 firmware) with it...
+    // assumes 115200 bps, unless a bps was specified.
+    if (has_auto || probe_for.count(BusDeviceType::DEVICE_EFR32))
+    {
+        if (detectEFR32(&detected, handler) == AccessCheck::AccessOK)
+        {
+            return detected;
+        }
+    }
+  
     // Talk metise with it...
     // assumes this device is configured for 115200 bps, which is the default.
     if (has_auto || probe_for.count(BusDeviceType::DEVICE_METISE))
