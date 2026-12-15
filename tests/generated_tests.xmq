@@ -1438,6 +1438,13 @@ test {
     fields   = 'Janz;99999999;OK;0.053;1111-11-11 11:11.11'
 }
 test {
+    args     = 'MyHCA joyh100 91842509 00112233445566778899AABBCCDDEEFF'
+    comment  = 'JOYH100 short frame, device firmware version 0D'
+    telegram = 3e44f9a9092584910d087afd00302546ee195724f92551319714718bbf8439798def4753d35d48897c719af85df48ad6267b15565ae1298d8b300a11d2a727
+    json     = '{"_": "telegram","consumption_hca": 0,"flow_temperature_c": 20.12,"id": "91842509","media": "heat cost allocation","driver": "joyh100","meter_datetime": "2026-12-13 17:49:54","name": "MyHCA","open_cover_alarm_date": "1999-11-30","return_temperature_c": 17.25,"status": "OK","target_date": "2025-01-01","target_hca": 0,"temp_sensor_alarm_date": "1999-11-30","timestamp": "1111-11-11T11:11:11Z"}'
+    fields   = 'MyHCA;91842509;OK;0;1111-11-11 11:11.11'
+}
+test {
     args     = 'MyHCA joyh100 91796365 00112233445566778899AABBCCDDEEFF'
     comment  = 'JOYH100 short frame (no history section), device firmware version 0C instead of 0B'
     telegram = 3e44f9a9656379910c087a71003025e52e9375d18368e6f3fa74b2b5f3ecfe9f7994ea68ed09abfdc77e99ca82ceee7d8a7a69db3a26773ddf6c1196f3f743
