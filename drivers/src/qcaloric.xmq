@@ -146,7 +146,7 @@ driver {
 
                     hca = '6E', error_date, current_hca, cutoff_date, cutoff_hca, last_date, last_hca, byte*.
 
-                    error_date  = word, @DV_426C.
+                    error_date  = word, @DV_326C.
                     current_hca = quad, @DV_0C6E.
                     cutoff_date = word, @DV_426C.
                     cutoff_hca  = quad, @DV_4C6E.
@@ -158,6 +158,7 @@ driver {
                     -word = byte, byte.
                     -quad = byte, byte, byte, byte.
 
+                    DV_326C>dvk   = +'326C'.
                     DV_426C>dvk   = +'426C'.
                     DV_0C6E>dvk   = +'0C6E'.
                     DV_4C6E>dvk   = +'4C6E'.
@@ -197,7 +198,7 @@ driver {
             args     = 'MyElement2 qcaloric 90919293 NOKEY'
             comment  = 'Walkby telegram with WalkByDataSet manufacturer block (Type2, Bcd6, VIF=HCA).'
             telegram = 49449344939291903408780DFF5F350082180000800007B06EFFFF970000009F2C70020000BE26970000000000010018002E001F002E0023FF210008000500020000002F046D220FA227
-            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement2","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-07-02 15:34","timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement2","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-07-02 15:34","timestamp":"1111-11-11T11:11:11Z","error_date":""}'
             fields   = 'MyElement2;90919293;97;2020-12-31;270;1111-11-11 11:11.11'
         }
         test {
@@ -217,7 +218,7 @@ driver {
             args     = 'MyElement4 qcaloric 90919293 NOKEY'
             comment  = 'Another mostly empty telegram, but values are now valid.'
             telegram = 49449344939291903408780DFF5F350082180000800007B06EFFFF970000009F2C70020000BE26970000000000010018002E001F002E0023FF210008000500020000002F046D220FA228
-            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement4","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-08-02 15:34","timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement4","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-08-02 15:34","timestamp":"1111-11-11T11:11:11Z","error_date":""}'
             fields   = 'MyElement4;90919293;97;2020-12-31;270;1111-11-11 11:11.11'
         }
         test {
@@ -251,14 +252,14 @@ driver {
             args     = 'HCA5_3a qcaloric 41195571 NOKEY'
             comment  = 'Another version 3a.'
             telegram = 38449344715519413A087A7A0020252F2F_0B6E2201004B6E000000426CFFFFCB086E070100C2086C5E392F2F2F2F2F326CFFFF046D160B533A
-            json     = '{"_": "telegram","consumption_at_set_date_17_hca": 107,"consumption_at_set_date_1_hca": 0,"consumption_at_set_date_hca": 0,"current_consumption_hca": 122,"device_datetime": "2026-10-19 11:22","driver": "qcaloric","error_date": "","id": "41195571","media": "heat cost allocation","name": "HCA5_3a","set_date": null,"set_date_1": "","set_date_17": "2026-09-30","status": "OK","timestamp": "1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","consumption_at_set_date_17_hca":107,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_hca":0,"current_consumption_hca":122,"device_datetime":"2026-10-19 11:22","driver":"qcaloric","error_date":"","id":"41195571","media":"heat cost allocation","name":"HCA5_3a","set_date":null,"set_date_1":"","set_date_17":"2026-09-30","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'HCA5_3a;41195571;122;null;0;1111-11-11 11:11.11'
         }
         test {
             args     = 'Caloric55 qcaloric 90500467 NOKEY'
             comment  = 'Qundis Caloric 5.5 QDS,33,08'
             telegram = 49449344670450903308780dff5f350082041800f00007b06eb82b02000000fe29000000001f35000000000000000000000000000000000000000000000000000000002f046d04111836
-            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Caloric55","id":"90500467","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"current_consumption_hca":2,"device_datetime":"2024-06-24 17:04","set_date":"2023-09-30","set_date_1":"2023-09-30","set_date_17":"2024-05-31","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Caloric55","id":"90500467","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"current_consumption_hca":2,"device_datetime":"2024-06-24 17:04","set_date":"2023-09-30","set_date_1":"2023-09-30","set_date_17":"2024-05-31","status":"OK","timestamp":"1111-11-11T11:11:11Z","error_date":"2021-11-24"}'
             fields   = 'Caloric55;90500467;2;2023-09-30;0;1111-11-11 11:11.11'
         }
         test {
@@ -267,6 +268,13 @@ driver {
             telegram = 48446532700742792c08780b6e0000000dff5f2f00019888012708b06e3326fe29000000001f3100000000000000000000000000000000000000000000000000000000046d2e121032
             json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Honeywell205W","id":"79420770","current_consumption_hca":0,"device_datetime":"2024-02-16 18:46","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Honeywell205W;79420770;0;null;null;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HCAErrorDate qcaloric 28220771 NOKEY'
+            comment  = 'Walk-by of a meter with the error date 2021-07-12 (AC27), the same as in its standard telegrams.'
+            telegram = 49449344710722283508780DFF5F350082E918007F0007B06EAC27000000003F3C000000005E3B000000000000000000000000000000000000000000000000000000002F046D060B4E3C
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"HCAErrorDate","id":"28220771","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"current_consumption_hca":0,"device_datetime":"2026-12-14 11:06","set_date":"2025-12-31","error_date":"2021-07-12","set_date_1":"2025-12-31","set_date_17":"2026-11-30","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'HCAErrorDate;28220771;0;2025-12-31;0;1111-11-11 11:11.11'
         }
     }
 }
