@@ -419,9 +419,8 @@ struct FieldInfo
     void setReadableString(ReadableString rs) { readable_string_ = rs; }
     ReadableString readableString() { return readable_string_; }
 
-    void setNullValue(double nv) { has_null_value_ = true; null_value_ = nv; }
-    bool hasNullValue() { return has_null_value_; }
-    double nullValue() { return null_value_; }
+    void setNullRaw(uint64_t nr) { has_null_raw_ = true; null_raw_ = nr; }
+    bool isNullRaw(DVEntry *dve);
     void setChange(Change c) { change_ = c; }
     Change getChange() { return change_; }
     void setTPLAESCBCIVPayloadTransform(int payload_offset, int payload_length, int tpl_acc_offset)
@@ -482,9 +481,10 @@ private:
     // If true, then force readable string extraction.
     ReadableString readable_string_ {};
 
-    // If set, this extracted value is treated as null (no data).
-    bool has_null_value_ {};
-    double null_value_ {};
+    // If set, the record is null (no data) when its raw data bytes, read as a little
+    // endian unsigned integer before any decoding or scaling, equal this value.
+    bool has_null_raw_ {};
+    uint64_t null_raw_ {};
 
     bool has_tpl_aes_cbc_iv_payload_transform_ {};
     int payload_offset_ {};

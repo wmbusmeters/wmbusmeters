@@ -73,7 +73,7 @@ driver {
             name       = esb_date_raw
             quantity   = Dimensionless
             attributes = HIDE
-            null_value = 0
+            null_raw   = 0
             match {
                 difvifkey = 8200FD3A
             }

@@ -28,6 +28,8 @@
 #include"utils/fs.h"
 
 #include<assert.h>
+#include<errno.h>
+#include<stdlib.h>
 #include<string.h>
 
 using namespace std;
@@ -506,14 +508,33 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
         vif_scaling = VifScaling::None;
     }
 
-    // A field can declare a null value. When the extracted value equals this, it becomes null in output.
-    const char *null_value_s = xmqGetStringRel(doc, "null_value", field);
-    double null_value = 0;
-    bool has_null_value = false;
-    if (null_value_s)
+    // A field can declare a null value: the raw data bytes of the record, read as a little endian
+    // unsigned integer, before any decoding, scaling or unit conversion. Eg 0x8000 for an int16 or
+    // 0xAAAAAAAA for a BCD that means no data. When the raw data equals this, the field becomes null.
+    if (xmqGetStringRel(doc, "null_value", field))
     {
-        null_value = atof(null_value_s);
-        has_null_value = true;
+        warning("(driver) error in %s, null_value is no longer supported, use null_raw instead,\n"
+                "eg null_raw = 0x8000 for an int16 that means no data.\n",
+                dd->fileName().c_str());
+        throw 1;
+    }
+    const char *null_raw_s = xmqGetStringRel(doc, "null_raw", field);
+    uint64_t null_raw = 0;
+    bool has_null_raw = false;
+    if (null_raw_s)
+    {
+        char *end = NULL;
+        errno = 0;
+        null_raw = strtoull(null_raw_s, &end, 0);
+        if (errno != 0 || end == null_raw_s || *end != 0 || null_raw_s[0] == '-')
+        {
+            warning("(driver) error in %s, bad null_raw: %s\n"
+                    "Expected an unsigned integer, eg 0x8000 or 32768.\n",
+                    dd->fileName().c_str(),
+                    null_raw_s);
+            throw 1;
+        }
+        has_null_raw = true;
     }
 
     const char *transform_payload_s = xmqGetStringRel(doc, "transform_payload", field);
@@ -658,9 +679,9 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
                 force_scale,
                 override_vif_unit
                 );
-            if (has_null_value)
+            if (has_null_raw)
             {
-                dd->lastAddedField()->setNullValue(null_value);
+                dd->lastAddedField()->setNullRaw(null_raw);
             }
         }
         else
