@@ -212,7 +212,8 @@ driver {
             readable_string   = Normal    // Normal|Reversed — byte order for text fields
             force_scale       = 0.001     // override the VIF-derived scale factor
             force_unit        = gcal      // override the VIF-derived unit
-            null_value        = 0xffff    // treat this raw value as null in output
+            null_value        = -327.68   // the final value (after scaling/unit conversion) that means no data, printed as null
+            null_raw_value    = 0x8000    // the raw data bytes (little endian, before decoding/scaling) that mean no data, printed as null
             decimals          = 15        // print at most this many decimals, 0-15 (default 6), but never
                                           // more than the 15 significant digits a double keeps exactly
             calculate         = 'expr'    // formula expression (see Formula System below)
@@ -298,7 +299,8 @@ the end of the previous month. So `total` `Volume` defaults to `total_m3` and me
   15 significant digits exactly, so the decimals are cut further when the integer part is large: with
   `decimals = 15` the value 63.8618038717 prints all its digits, 123456789.123456789 prints 123456789.123457.
   Trailing zeros are never printed. Use it for meters that really measure with a high resolution.
-- `null_value` specifies a raw numeric value that should be treated as missing/null in output (e.g. `null_value = -327.68` for a sensor that uses that sentinel when disconnected).
+- `null_value` specifies a value that should be treated as missing/null in output (e.g. `null_value = -327.68` for a sensor that uses that sentinel when disconnected). It is compared with the final value, after the VIF scaling and the unit conversion.
+- `null_raw_value` specifies the raw data that means no data, printed as null. Unlike `null_value`, this checks raw frame data read as little endian unsigned integer, before any BCD decoding, VIF scaling or unit conversion. Examples are `null_raw_value = 0x8000` for an int16 or `null_raw_value = 0xAAAAAAAA` for a BCD.
 - `mfct_tpl_status_bits` decodes manufacturer-specific error flags in the transport-layer header byte. The result is automatically merged into any `STATUS`/`INCLUDE_TPL_STATUS` field.
 - `lookup { pre_shift_right = N }` right-shifts the raw value by `N` bits before `mask_bits`/`map` matching. Use it to reuse the same `map{}` table (eg. a duration-bucket encoding) at several different bit offsets within the same status word instead of duplicating the table once per offset.
 - `driver { templates { template_field { name = foo  lookup { ... } } } }` declares a reusable field template; a `field { template = foo ... }` starts from that template's `lookup{}` and can override individual properties (eg. `pre_shift_right`, `mask_bits`). The template's `map{}` entries are inherited and merged with any the field declares itself: a field's own `map{}` entry for a given `bit`/`value` wins over the template's, entries for bits/values the field doesn't mention are still taken from the template. Only `lookup{}` is templated — `name`, `quantity`, `info`, `match`, `attributes` etc. must always be declared on the field itself.

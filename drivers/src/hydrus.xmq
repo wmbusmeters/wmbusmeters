@@ -69,7 +69,7 @@ driver {
             quantity = Volume
             info     = 'The total water consumption recorded at date.'
             // Hydrus 2.0 sends BCD AAAAAAAA when there is no billing date value yet.
-            null_value = 188888.887
+            null_raw_value = 0xAAAAAAAA
             match {
                 measurement_type = Instantaneous
                 vif_range        = Volume

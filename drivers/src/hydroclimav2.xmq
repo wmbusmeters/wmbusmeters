@@ -232,9 +232,9 @@ driver {
             }
         }
         field {
-            name       = ambient_temperature_at_set_date_1
-            quantity   = Temperature
-            null_value = -327.68
+            name           = ambient_temperature_at_set_date_1
+            quantity       = Temperature
+            null_raw_value = 0x8000
             match {
                 measurement_type = Instantaneous
                 vif_range        = ExternalTemperature
@@ -243,9 +243,9 @@ driver {
             }
         }
         field {
-            name       = ambient_temperature_at_set_date_2
-            quantity   = Temperature
-            null_value = -327.68
+            name           = ambient_temperature_at_set_date_2
+            quantity       = Temperature
+            null_raw_value = 0x8000
             match {
                 measurement_type = Instantaneous
                 vif_range        = ExternalTemperature
@@ -254,9 +254,9 @@ driver {
             }
         }
         field {
-            name       = ambient_temperature_at_set_date_3
-            quantity   = Temperature
-            null_value = -327.68
+            name           = ambient_temperature_at_set_date_3
+            quantity       = Temperature
+            null_raw_value = 0x8000
             match {
                 measurement_type = Instantaneous
                 vif_range        = ExternalTemperature

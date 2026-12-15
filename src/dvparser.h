@@ -438,6 +438,8 @@ struct DVEntry
     bool extractDouble(double *out, bool auto_scale, bool force_unsigned);
     // The product of the multiplicative correction factors of the combinable vifs, normally 1.0.
     double combinableScale();
+    // The data bytes as a little endian unsigned integer, without any decoding (binary or BCD).
+    bool extractRawUnsigned(uint64_t *out);
     bool extractLong(uint64_t *out);
     bool extractDate(struct tm *out);
     // A variable length date/time with LVAR E2h-EAh is Type M.

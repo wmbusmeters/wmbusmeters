@@ -424,6 +424,8 @@ struct FieldInfo
     double nullValue() { return null_value_; }
     void setDecimals(int d) { decimals_ = d; }
     int decimals() { return decimals_; }
+    void setNullRawValue(uint64_t nrv) { has_null_raw_value_ = true; null_raw_value_ = nrv; }
+    bool isNullRawValue(DVEntry *dve);
     void setChange(Change c) { change_ = c; }
     Change getChange() { return change_; }
     void setTPLAESCBCIVPayloadTransform(int payload_offset, int payload_length, int tpl_acc_offset)
@@ -490,6 +492,10 @@ private:
 
     // The maximum number of decimals printed, see valueToString.
     int decimals_ { DEFAULT_DECIMALS };
+
+    // If set, provides a sentinel for raw data to be interpreted as null (no data).
+    bool has_null_raw_value_ {};
+    uint64_t null_raw_value_ {};
 
     bool has_tpl_aes_cbc_iv_payload_transform_ {};
     int payload_offset_ {};

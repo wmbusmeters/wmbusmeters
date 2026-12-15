@@ -3451,6 +3451,12 @@ DriverName MeterInfo::driverName()
     return driver_name;
 }
 
+bool FieldInfo::isNullRawValue(DVEntry *dve)
+{
+    uint64_t raw_value = 0;
+    return has_null_raw_value_ && dve->extractRawUnsigned(&raw_value) && raw_value == null_raw_value_;
+}
+
 bool FieldInfo::extractNumeric(Meter *m, Telegram *t, DVEntry *dve)
 {
     bool found = false;
@@ -3477,6 +3483,13 @@ bool FieldInfo::extractNumeric(Meter *m, Telegram *t, DVEntry *dve)
     }
     assert(dve != NULL);
     assert(key == "" || dve->dif_vif_key.str() == key);
+
+    if (isNullRawValue(dve))
+    {
+        m->setNumericValue(this, dve, display_unit_, NAN);
+        t->addMoreExplanation(dve->offset, renderJson(m, dve));
+        return true;
+    }
 
     string field_name;
     if (isDebugEnabled())

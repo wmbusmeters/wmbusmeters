@@ -2071,6 +2071,20 @@ double DVEntry::combinableScale()
     return scale;
 }
 
+bool DVEntry::extractRawUnsigned(uint64_t *out)
+{
+    vector<uchar> v;
+    if (!hex2bin(value, &v)) return false;
+    if (v.size() == 0 || v.size() > 8) return false;
+    uint64_t raw = 0;
+    for (size_t i = v.size(); i > 0; --i)
+    {
+        raw = (raw << 8) | v[i-1];
+    }
+    *out = raw;
+    return true;
+}
+
 bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
 {
     int t = dif_vif_key.dif() & 0xf;

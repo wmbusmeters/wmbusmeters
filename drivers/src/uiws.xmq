@@ -37,10 +37,10 @@ driver {
             }
         }
         field {
-            name       = unknown
-            quantity   = Volume
-            info       = 'What is this value?'
-            null_value = -2147483.648
+            name           = unknown
+            quantity       = Volume
+            info           = 'What is this value?'
+            null_raw_value = 0x80000000
             match {
                 measurement_type = Instantaneous
                 vif_range        = AnyVolumeVIF
@@ -69,10 +69,10 @@ driver {
             }
         }
         field {
-            name       = 'target_{storage_counter-30counter}'
-            quantity   = Volume
-            info       = 'Compact-profile history values (most recent first after base month).'
-            null_value = -2147483.648
+            name           = 'target_{storage_counter-30counter}'
+            quantity       = Volume
+            info           = 'Compact-profile history values (most recent first after base month).'
+            null_raw_value = 0x80000000
             match {
                 measurement_type = Instantaneous
                 vif_range        = AnyVolumeVIF

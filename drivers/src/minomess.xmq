@@ -131,10 +131,10 @@ driver {
                     DV_840413>dvk = +'840413'."
         }
         field {
-            name       = target
-            quantity   = Volume
-            info       = 'The total water consumption recorded at the beginning of this month.'
-            null_value = -2147483.648
+            name           = target
+            quantity       = Volume
+            info           = 'The total water consumption recorded at the beginning of this month.'
+            null_raw_value = 0x80000000
             match {
                 difvifkey = 840413
             }
@@ -151,10 +151,10 @@ driver {
             }
         }
         field {
-            name       = target
-            quantity   = Volume
-            info       = 'The total water consumption recorded at the beginning of this month.'
-            null_value = -2147483.648
+            name           = target
+            quantity       = Volume
+            info           = 'The total water consumption recorded at the beginning of this month.'
+            null_raw_value = 0x80000000
             match {
                 measurement_type = Instantaneous
                 vif_range        = Volume

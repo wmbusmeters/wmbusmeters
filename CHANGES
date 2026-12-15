@@ -84,6 +84,10 @@ The monthly history of qwaterv2 and qheatv2 and the consumption and ambient temp
 history of hydroclimav2 are marked with the combinable Synthetic, like the points of a
 compact profile. Their output is unchanged.
 
+A driver field can mark a sentinel for "no data" via the null_raw_value. Unlike the
+existing null_value, the new feature matches against raw packet payload, so it is more
+robust against value scaling, interpretation, etc.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
