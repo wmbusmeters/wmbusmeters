@@ -87,6 +87,9 @@ as null instead of eg -32.768 m3, -32768 kWh or -910.222222 kWh.
 qcaloric, qwaterv2 and qheatv2 no longer lose the error date of the walk-by block,
 it is printed as error_date in qcaloric and as device_error_date in qwaterv2 and qheatv2.
 
+qwaterv2: the monthly volume_delta of the walk-by history was ten times too small,
+the meter counts it in steps of 10 l.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
