@@ -81,6 +81,9 @@ any decoding, scaling or unit conversion, eg null_raw = 0x8000. It replaces null
 which was compared after scaling and unit conversion and therefore could not work when
 the scale or unit of a field varies. A driver file with null_value now gets an error.
 
+qwaterv2 and qheatv2 print the months without data (0x8000) in the walk-by history
+as null instead of eg -32.768 m3, -32768 kWh or -910.222222 kWh.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
