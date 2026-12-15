@@ -68,6 +68,10 @@ flags field; their output is unchanged.
 The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
 are created as rw-r--r-- instead of world writable rw-rw-rw-.
 
+A value decoded by an ixml grammar now keeps the combinable VIFs of its difvifkey,
+eg 8201EEFF77 is storage 2 HCA with the combinable Synthetic, so a driver can match
+it with add_combinable.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
