@@ -162,6 +162,26 @@ LIST_OF_VIF_RANGES
 unordered_map<uint16_t,vector<uchar>> hash_to_format_;
 unordered_map<uint32_t,unordered_map<uint16_t,vector<uchar>>> mt_to_compact_formats_;
 
+// Decode one combinable VIFE. Returns true when it completes a combinable VIF in *combinable,
+// false when it is the 0x7C/0x7F marker that starts a two byte combinable VIF.
+static bool decodeCombinableVife(uchar vife, bool *in_extension, int *combinable)
+{
+    if (*in_extension)
+    {
+        *combinable |= (vife & 0x7f);
+        *in_extension = false;
+        return true;
+    }
+    *combinable = vife & 0x7f;
+    if (*combinable == 0x7c || *combinable == 0x7f)
+    {
+        *combinable <<= 8;
+        *in_extension = true;
+        return false;
+    }
+    return true;
+}
+
 static string makeSyntheticStorageKey(uchar dif_data_len_nibble, int storage_nr, uchar vif)
 {
     vector<uchar> key_bytes;
@@ -1447,58 +1467,36 @@ bool parseDV(Telegram *t,
             }
             else
             {
-                if (combinable_extension_vif)
+                bool was_extension = combinable_extension_vif;
+                if (decodeCombinableVife(vife, &combinable_extension_vif, &combinable_full_vif))
                 {
-                    // First vife after the combinable extension marker is the real vif.
-                    combinable_full_vif |= (vife & 0x7f);
-                    combinable_extension_vif = false;
                     VIFCombinable vc = toVIFCombinable(combinable_full_vif);
                     found_combinable_vifs.insert(vc);
                     found_combinable_vifs_raw.insert(combinable_full_vif);
 
                     if (data_has_difvifs)
                     {
-                        t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
-                                                         "%02X combinable extension vife (%s)", vife, toString(vc));
-                    }
-                }
-                else
-                {
-                    combinable_full_vif = vife & 0x7f;
-                    // Check if this is marker for one of the extended combinable vifs
-                    if (combinable_full_vif == 0x7c || combinable_full_vif == 0x7f)
-                    {
-                        combinable_full_vif <<= 8;
-                        combinable_extension_vif = true;
-                        VIFCombinable vc = toVIFCombinable(vife & 0x7f);
-                        if (data_has_difvifs)
+                        int exp = 0;
+                        if (combinableScaleExponent(combinable_full_vif, &exp))
                         {
                             t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
-                                                             "%02X combinable vif (%s)", vife, toString(vc));
+                                                             "%02X combinable vif (%s scale 10%s)", vife, toString(vc),
+                                                             to_superscript((int8_t)exp).c_str());
                         }
-                    }
-                    else
-                    {
-                        VIFCombinable vc = toVIFCombinable(combinable_full_vif);
-                        found_combinable_vifs.insert(vc);
-                        found_combinable_vifs_raw.insert(combinable_full_vif);
-
-                        if (data_has_difvifs)
+                        else
                         {
-                            int exp = 0;
-                            if (combinableScaleExponent(combinable_full_vif, &exp))
-                            {
-                                t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
-                                                                 "%02X combinable vif (%s scale 10%s)", vife, toString(vc),
-                                                                 to_superscript((int8_t)exp).c_str());
-                            }
-                            else
-                            {
-                                t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
-                                                                 "%02X combinable vif (%s)", vife, toString(vc));
-                            }
+                            t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
+                                                             was_extension ? "%02X combinable extension vife (%s)"
+                                                                           : "%02X combinable vif (%s)",
+                                                             vife, toString(vc));
                         }
                     }
+                }
+                else if (data_has_difvifs)
+                {
+                    // The marker of an extended combinable VIF.
+                    t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
+                                                     "%02X combinable vif (%s)", vife, toString(toVIFCombinable(vife & 0x7f)));
                 }
             }
         }
@@ -1708,12 +1706,16 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
     int o = xmqGetIntRel(doc, "@off", node);
     o = o/2;
 
+    // The key has the extension bits of the VIF, eg EE for 6E or FDB1 for FD31 when VIFEs
+    // follow. The record parser stores the vif without them (6E, 7D31), so strip them here too.
+    int vif = dvk.vif() & 0x7f7f;
+
     (*dv_entries)[difvifkey] = { offset+o, DVEntry(offset+o,
                                                dvk.str(),
                                                dvk.measurementType(),
-                                               Vif(dvk.vif()),
-                                               {},
-                                               {},
+                                               Vif(vif),
+                                               dvk.combinables(),
+                                               dvk.combinablesRaw(),
                                                dvk.storageNr(),
                                                dvk.tariffNr(),
                                                dvk.subUnitNr(),
@@ -1833,7 +1835,9 @@ void extractDV(string &s, uchar *dif, int *vif, bool *has_difes, bool *has_vifes
                MeasurementType *measurement_type,
                StorageNr *storage_nr,
                TariffNr *tariff_nr,
-               SubUnitNr *subunit_nr)
+               SubUnitNr *subunit_nr,
+               set<VIFCombinable> *combinables,
+               set<uint16_t> *combinables_raw)
 {
     vector<uchar> bytes;
     hex2bin(s, &bytes);
@@ -1899,10 +1903,17 @@ void extractDV(string &s, uchar *dif, int *vif, bool *has_difes, bool *has_vifes
         }
     }
 
+    bool in_extension = false;
+    int combinable = 0;
     while (i < bytes.size() && (bytes[i] & 0x80))
     {
         i++;
         *has_vifes = true;
+        if (i < bytes.size() && decodeCombinableVife(bytes[i], &in_extension, &combinable))
+        {
+            if (combinables) combinables->insert(toVIFCombinable(combinable));
+            if (combinables_raw) combinables_raw->insert(combinable);
+        }
     }
 }
 

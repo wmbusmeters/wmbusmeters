@@ -1142,6 +1142,28 @@ void test_ixmlparser()
                   &dv_entries, testnr);
 
     tst_double(dv_entries, "0413", 270.133, testnr);
+
+    // The VIF of an ixml value is stored without the extension bits of the key and with combinables
+    testnr = 2;
+    dv_entries.clear();
+    tst_ixmlparse("0300FFFF",
+                  "decode = delta, flags. -hex  = ['A'-'F';'0'-'9']. -byte = hex, hex. -word = byte, byte. "
+                  "delta = word, @DV_8201EEFF77. flags = word, @DV_02FDB13C. "
+                  "DV_8201EEFF77>dvk=+'8201EEFF77'. DV_02FDB13C>dvk=+'02FDB13C'.",
+                  &dv_entries, testnr);
+
+    DVEntry *delta = dv_entries.count("8201EEFF77") ? &dv_entries["8201EEFF77"].second : NULL;
+    if (!delta || !(delta->vif == Vif(0x6e)) || delta->storage_nr != StorageNr(2) ||
+        delta->combinable_vifs != set<VIFCombinable>{ VIFCombinable::Synthetic })
+    {
+        printf("ERROR test_ixmlparser %d: 8201EEFF77 should be storage 2 vif 6e with Synthetic\n", testnr);
+    }
+    DVEntry *flags = dv_entries.count("02FDB13C") ? &dv_entries["02FDB13C"].second : NULL;
+    if (!flags || !(flags->vif == Vif(0x7d31)) ||
+        flags->combinable_vifs != set<VIFCombinable>{ VIFCombinable::BackwardFlow })
+    {
+        printf("ERROR test_ixmlparser %d: 02FDB13C should be vif 7d31 with BackwardFlow\n", testnr);
+    }
 }
 
 void test_devices()
@@ -3090,6 +3112,25 @@ void test_dvs()
     if (mfct != "Manufacturer specific")
     {
         printf("ERROR test_dvs 4 expected \"Manufacturer specific\" got \"%s\"\n", mfct.c_str());
+    }
+
+    // A key with a two byte combinable VIF (7F77 Synthetic), as written by an ixml grammar:
+    // storage 2, HCA with the extension bit (EE), Synthetic.
+    DifVifKey syn("8201EEFF77");
+    if (syn.dif() != 0x82 || syn.storageNr() != StorageNr(2) || syn.vif() != 0xee ||
+        !syn.hasDifes() || !syn.hasVifes())
+    {
+        printf("ERROR test_dvs 5 dif %02x storage %d vif %02x\n",
+               syn.dif(), (int)syn.storageNr().uint64Value(), syn.vif());
+    }
+    if (syn.combinables() != set<VIFCombinable>{ VIFCombinable::Synthetic } ||
+        syn.combinablesRaw() != set<uint16_t>{ 0x7f77 })
+    {
+        printf("ERROR test_dvs 6 expected the combinable Synthetic (7f77)\n");
+    }
+    if (dvk.combinables().size() != 0 || dvk.combinablesRaw().size() != 0)
+    {
+        printf("ERROR test_dvs 7 expected no combinables in 0B2B\n");
     }
 }
 

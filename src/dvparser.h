@@ -300,12 +300,15 @@ void extractDV(std::string &s, uchar *dif, int *vif, bool *has_difes, bool *has_
                MeasurementType *measurement_type,
                StorageNr *storage_nr,
                TariffNr *tariff_nr,
-               SubUnitNr *subunit_nr);
+               SubUnitNr *subunit_nr,
+               std::set<VIFCombinable> *combinables = NULL,
+               std::set<uint16_t> *combinables_raw = NULL);
 
 struct DifVifKey
 {
     DifVifKey(std::string key) : key_(key) {
-        extractDV(key, &dif_, &vif_, &has_difes_, &has_vifes_, &measurement_type_, &storage_nr_, &tariff_nr_, &subunit_nr_);
+        extractDV(key, &dif_, &vif_, &has_difes_, &has_vifes_, &measurement_type_, &storage_nr_, &tariff_nr_, &subunit_nr_,
+                  &combinables_, &combinables_raw_);
     }
     std::string str() { return key_; }
     bool operator==(DifVifKey &dvk) { return key_ == dvk.key_; }
@@ -317,6 +320,8 @@ struct DifVifKey
     StorageNr storageNr() { return storage_nr_; }
     TariffNr tariffNr() { return tariff_nr_; }
     SubUnitNr subUnitNr() { return subunit_nr_; }
+    const std::set<VIFCombinable> &combinables() { return combinables_; }
+    const std::set<uint16_t> &combinablesRaw() { return combinables_raw_; }
 
 private:
 
@@ -330,6 +335,8 @@ private:
     StorageNr storage_nr_ { 0 };
     TariffNr tariff_nr_ {0 };
     SubUnitNr subunit_nr_ { 0 };
+    std::set<VIFCombinable> combinables_ {};
+    std::set<uint16_t> combinables_raw_ {};
 };
 
 void extractDV(DifVifKey &dvk, uchar *dif, int *vif, bool *has_difes, bool *has_vifes,
