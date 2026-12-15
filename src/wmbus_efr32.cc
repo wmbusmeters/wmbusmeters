@@ -134,6 +134,8 @@ string WMBusEFR32::command(const string &cmd, const string &expected)
     vector<uchar> msg(cmd.begin(), cmd.end());
     msg.push_back('\n');
     debug("(efr32) send \"%s\"\n", cmd.c_str());
+    // Expect the reply before sending, so that a fast reply is not lost.
+    expectResponse(EFR32_RESPONSE);
     bool ok = serial()->send(msg);
     if (ok) ok = waitForResponse(EFR32_RESPONSE);
 
