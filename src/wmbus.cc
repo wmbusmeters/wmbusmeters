@@ -6161,6 +6161,16 @@ Detected detectBusDeviceOnTTY(string tty,
         }
     }
 
+    // Talk metise with it...
+    // assumes this device is configured for 115200 bps, which is the default.
+    if (has_auto || probe_for.count(BusDeviceType::DEVICE_METISE))
+    {
+        if (detectMETISE(&detected, handler) == AccessCheck::AccessOK)
+        {
+            return detected;
+        }
+    }
+
     // We could not auto-detect either. default is DEVICE_UNKNOWN.
     return detected;
 }

@@ -88,7 +88,7 @@ CORE_SRCS="
   $SRC/manufacturer_specificities.cc  $SRC/log.cc $SRC/util.cc  $SRC/config.cc  $SRC/cmdline.cc
   $SRC/utils/fs.cc $SRC/utils/signal_handling.cc $SRC/utils/slip.cc
   $SRC/wmbus/link_mode.cc
-  $SRC/wmbus_amb8465.cc  $SRC/wmbus_im871a.cc  $SRC/wmbus_iu891a.cc
+  $SRC/wmbus_amb8465.cc  $SRC/wmbus_im871a.cc  $SRC/wmbus_iu891a.cc $SRC/wmbus_metise.cc
   $SRC/wmbus_cul.cc  $SRC/wmbus_rc1180.cc  $SRC/wmbus_rawtty.cc
   $SRC/bus.cc
 "
