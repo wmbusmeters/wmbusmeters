@@ -130,6 +130,7 @@ struct MeterConfigParsing
     string address_expressions;
     string key;
     int poll_interval = 0;
+    bool poll_on_start = true;
     IdentityMode identity_mode {};
     vector<string> telegram_shells;
     vector<string> new_meter_shells;
@@ -207,6 +208,12 @@ static bool handleMeterConfigKey(MeterConfigParsing &m, string key, string value
         {
             errorAndExit(EXIT_CONFIG_ERROR, "Poll interval must be non-zero \"%s\"!\n", value.c_str());
         }
+    }
+    else if (key == "pollonstart")
+    {
+        if (value == "true") m.poll_on_start = true;
+        else if (value == "false") m.poll_on_start = false;
+        else errorAndExit(EXIT_CONFIG_ERROR, "Pollonstart must be true or false \"%s\"!\n", value.c_str());
     }
     else if (key == "identitymode")
     {
@@ -381,6 +388,7 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
             mi.bus = m.bus;
         }
         mi.poll_interval = m.poll_interval;
+        mi.poll_on_start = m.poll_on_start;
         mi.identity_mode = m.identity_mode;
 
         if (!isValidKey(m.key, mi))

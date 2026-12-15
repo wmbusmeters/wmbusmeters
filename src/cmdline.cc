@@ -744,6 +744,14 @@ static shared_ptr<Configuration> parseNormalCommandLine(Configuration *c, int ar
             i++;
             continue;
         }
+        if (!strncmp(argv[i], "--pollonstart=", 14) && strlen(argv[i]) > 14) {
+            string v = argv[i]+14;
+            if (v == "true") c->poll_on_start = true;
+            else if (v == "false") c->poll_on_start = false;
+            else errorAndExit(EXIT_USAGE_ERROR, "Pollonstart must be true or false. \"%s\"\n", argv[i]+14);
+            i++;
+            continue;
+        }
         if (!strncmp(argv[i], "--identitymode=", 15) && strlen(argv[i]) > 15) {
             c->identity_mode = toIdentityMode(argv[i]+15);
             if (c->identity_mode == IdentityMode::INVALID)
@@ -877,6 +885,7 @@ static shared_ptr<Configuration> parseNormalCommandLine(Configuration *c, int ar
 
         mi.parse(name, driver, address_expressions, key);
         mi.poll_interval = c->pollinterval;
+        mi.poll_on_start = c->poll_on_start;
         mi.identity_mode = c->identity_mode;
 
         if (!isValidKey(key, mi))

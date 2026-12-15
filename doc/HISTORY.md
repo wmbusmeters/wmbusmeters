@@ -271,3 +271,10 @@ with a plain Python DES instead of the pycryptodome module. The CMD autodetectio
 runs again, from a copy of the binary next to its simulated rtl_sdr and without probing ttys. The
 driver tests check the driver that auto detection picks, not any of the possible drivers. An
 exact mvt now beats an overlapping wildcard mvt, independent of the load order (D53).
+
+## 2026-12: pollonstart option
+
+Every polled M-Bus meter was polled directly after wmbusmeters started, so a program that stops and starts
+wmbusmeters, for example to use the serial port for something else, caused a full extra round of polling at
+each restart. The new meter file key `pollonstart` and the command line option `--pollonstart=` make the
+first poll wait a full pollinterval when set to false. The default is true, which keeps the old behaviour (#2198).

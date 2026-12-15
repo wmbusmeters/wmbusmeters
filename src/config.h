@@ -104,6 +104,7 @@ struct Configuration
     bool pretty_print_output {};
     bool colorize_output {};
     int  pollinterval {}; // Time between polling of mbus meters.
+    bool poll_on_start {true}; // Poll mbus meters directly after startup (default), false waits a full pollinterval.
     IdentityMode identity_mode {}; // How to group meters identities into state objects.
     bool fields {};
     char separator { ';' };
