@@ -241,6 +241,8 @@ driver {
             // happens to carry the 0DFF5F difvifkey) fails closed instead of having
             // total_m3/target_*/volume_delta_* invented from the wrong offsets.
             // See issue #1916.
+            // The monthly deltas are history points, so their keys carry the Synthetic combinable,
+            // like the points of a compact profile.
             ixml = "decode = -'00', -'82', byte, -'00', -'00', byte, byte, byte, -'C1', volume_l.
 
                     volume_l = '13', error_date, total_l, target_year_date, target_year_l, target_date, target_l, delta1, delta2, delta3, delta4, delta5, delta6, delta7, delta8, delta9, delta10, delta11, delta12, -pad.
@@ -253,18 +255,18 @@ driver {
                     target_year_l = quad, @DV_4C13.
                     target_l = quad, @DV_CC0813.
 
-                    delta1  = word, @DV_820113.
-                    delta2  = word, @DV_C20113.
-                    delta3  = word, @DV_820213.
-                    delta4  = word, @DV_C20213.
-                    delta5  = word, @DV_820313.
-                    delta6  = word, @DV_C20313.
-                    delta7  = word, @DV_820413.
-                    delta8  = word, @DV_C20413.
-                    delta9  = word, @DV_820513.
-                    delta10 = word, @DV_C20513.
-                    delta11 = word, @DV_820613.
-                    delta12 = word, @DV_C20613.
+                    delta1  = word, @DV_820193FF77.
+                    delta2  = word, @DV_C20193FF77.
+                    delta3  = word, @DV_820293FF77.
+                    delta4  = word, @DV_C20293FF77.
+                    delta5  = word, @DV_820393FF77.
+                    delta6  = word, @DV_C20393FF77.
+                    delta7  = word, @DV_820493FF77.
+                    delta8  = word, @DV_C20493FF77.
+                    delta9  = word, @DV_820593FF77.
+                    delta10 = word, @DV_C20593FF77.
+                    delta11 = word, @DV_820693FF77.
+                    delta12 = word, @DV_C20693FF77.
                     -pad = byte.
 
                     -hex  = ['A'-'F';'0'-'9'].
@@ -281,18 +283,18 @@ driver {
                     DV_426C>dvk = +'426C'.
                     DV_C2086C>dvk = +'C2086C'.
 
-                    DV_820113>dvk = +'820113'.
-                    DV_C20113>dvk = +'C20113'.
-                    DV_820213>dvk = +'820213'.
-                    DV_C20213>dvk = +'C20213'.
-                    DV_820313>dvk = +'820313'.
-                    DV_C20313>dvk = +'C20313'.
-                    DV_820413>dvk = +'820413'.
-                    DV_C20413>dvk = +'C20413'.
-                    DV_820513>dvk = +'820513'.
-                    DV_C20513>dvk = +'C20513'.
-                    DV_820613>dvk = +'820613'.
-                    DV_C20613>dvk = +'C20613'."
+                    DV_820193FF77>dvk = +'820193FF77'.
+                    DV_C20193FF77>dvk = +'C20193FF77'.
+                    DV_820293FF77>dvk = +'820293FF77'.
+                    DV_C20293FF77>dvk = +'C20293FF77'.
+                    DV_820393FF77>dvk = +'820393FF77'.
+                    DV_C20393FF77>dvk = +'C20393FF77'.
+                    DV_820493FF77>dvk = +'820493FF77'.
+                    DV_C20493FF77>dvk = +'C20493FF77'.
+                    DV_820593FF77>dvk = +'820593FF77'.
+                    DV_C20593FF77>dvk = +'C20593FF77'.
+                    DV_820693FF77>dvk = +'820693FF77'.
+                    DV_C20693FF77>dvk = +'C20693FF77'."
         }
         field {
             name           = 'volume_delta_{storage_counter}'
@@ -303,6 +305,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = AnyVolumeVIF
+                add_combinable   = Synthetic
                 storage_nr       = 2,13
             }
         }

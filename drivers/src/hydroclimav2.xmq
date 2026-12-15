@@ -197,6 +197,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = HeatCostAllocation
+                add_combinable   = Synthetic
                 storage_nr       = 2
             }
         }
@@ -206,6 +207,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = HeatCostAllocation
+                add_combinable   = Synthetic
                 storage_nr       = 3
             }
         }
@@ -215,6 +217,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = HeatCostAllocation
+                add_combinable   = Synthetic
                 storage_nr       = 4
             }
         }
@@ -224,6 +227,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = HeatCostAllocation
+                add_combinable   = Synthetic
                 storage_nr       = 5
             }
         }
@@ -234,6 +238,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = ExternalTemperature
+                add_combinable   = Synthetic
                 storage_nr       = 2
             }
         }
@@ -244,6 +249,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = ExternalTemperature
+                add_combinable   = Synthetic
                 storage_nr       = 3
             }
         }
@@ -254,6 +260,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = ExternalTemperature
+                add_combinable   = Synthetic
                 storage_nr       = 4
             }
         }
@@ -274,6 +281,8 @@ driver {
                 difvifkey = 0F
             }
             // An IXML grammar for decoding hydroclima telegrams.
+            // The consumption (CNI) and ambient temperature (TONI) histories are history points, so
+            // their keys carry the Synthetic combinable, like the points of a compact profile.
             ixml = "decode = frame_v10 | frame_v11.
                     frame_v10 = '10',
                              StatusWord,
@@ -341,13 +350,13 @@ driver {
                     DV_max_ext_temp>dvk = +'1265'. { max int16 External temperature 10⁻² °C }
                     DV_ext_temp_s1>dvk = +'4265'. { storage 1 int16 External temperature 10⁻² °C }
                     DV_flow_temp_s1>dvk = +'4259'. { storage 1 int16 Flow temperature 10⁻² °C }
-                    DV_hca_s2>dvk = +'82016E'. { storage 2 int16 HCA }
-                    DV_hca_s3>dvk = +'C2016E'. { storage 3 int16 HCA }
-                    DV_hca_s4>dvk = +'82026E'. { storage 4 int16 HCA }
-                    DV_hca_s5>dvk = +'C2026E'. { storage 5 int16 HCA }
-                    DV_ext_temp_s2>dvk = +'820165'. { storage 2 int16 External temperature 10⁻² °C }
-                    DV_ext_temp_s3>dvk = +'C20165'. { storage 3 int16 External temperature 10⁻² °C }
-                    DV_ext_temp_s4>dvk = +'820265'. { storage 4 int16 External temperature 10⁻² °C }
+                    DV_hca_s2>dvk = +'8201EEFF77'. { storage 2 int16 HCA }
+                    DV_hca_s3>dvk = +'C201EEFF77'. { storage 3 int16 HCA }
+                    DV_hca_s4>dvk = +'8202EEFF77'. { storage 4 int16 HCA }
+                    DV_hca_s5>dvk = +'C202EEFF77'. { storage 5 int16 HCA }
+                    DV_ext_temp_s2>dvk = +'8201E5FF77'. { storage 2 int16 External temperature 10⁻² °C }
+                    DV_ext_temp_s3>dvk = +'C201E5FF77'. { storage 3 int16 External temperature 10⁻² °C }
+                    DV_ext_temp_s4>dvk = +'8202E5FF77'. { storage 4 int16 External temperature 10⁻² °C }
                     DV_hca_total>dvk = +'83056E'. { storage 10 int24 HCA total }"
         }
     }
