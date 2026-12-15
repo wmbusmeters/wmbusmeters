@@ -88,6 +88,9 @@ A driver field can mark a sentinel for "no data" via the null_raw_value. Unlike 
 existing null_value, the new feature matches against raw packet payload, so it is more
 robust against value scaling, interpretation, etc.
 
+qwaterv2 and qheatv2 print the months without data (0x8000) in the walk-by history
+as null instead of eg -32.768 m3, -32768 kWh or -910.222222 kWh.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
