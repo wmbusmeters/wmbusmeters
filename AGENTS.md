@@ -95,6 +95,30 @@ Version 3.0.0 2026-06-17
 
 Prefix with `fix:`, `test:`, `chore:`, or `build(deps):` when it applies. Short imperative sentences without prefix are also accepted. No strict enforcement.
 
+## Project Documentation
+
+The `doc/` directory keeps the state of the project for the people and agents working on it.
+Keep these files current as part of the work, not afterwards:
+
+- **`doc/TODO.md`**: known bugs, limitations and deferred work. Each entry is a
+  `## title` and a self-contained description that someone else can act on, with a
+  minimal repro: usually a `build/wmbusmeters` command with the telegram hex (and key),
+  or the input that shows the problem, and the actual and expected result. Refer to the
+  GitHub issue when there is one. When asked to "add X to TODO", write such an entry.
+- **`doc/HISTORY.md`**: completed work. When a task in TODO.md (or the work in progress)
+  is done, remove it there and add an entry here: when (the date), why and what was done,
+  at most four sentences, under a `## <date>: <title> (<version>)` heading, oldest first.
+- **`doc/DECISIONS.md`**: important design decisions, and important changes of behaviour
+  (eg how drivers are auto detected, or a performance problem that forced a design), as
+  `## D<n> <YYYY-MM-DD> <title>` with at most three lines. Record a decision when it is
+  made, and do not reopen a recorded decision.
+- **`WORK_IN_PROGRESS.md`** (in the root, ignored by git): an optional private plan for
+  the current work, created from the owner's instructions. Never commit it and never
+  refer to it from code, tests, doc or commit messages. Do not start a step of the plan
+  unless the owner says so.
+- **`CHANGES`**: the user visible changes of each release, newest first. Add a line for
+  a fix or feature that users will notice.
+
 ## Driver Development
 
 Drivers live in `drivers/src/*.xmq` and are written in XMQ format (a human-friendly XML/JSON alternative). The files `src/generated_database.cc` and `tests/generated_tests.xmq` are auto-generated from those XMQ sources — never edit them by hand.

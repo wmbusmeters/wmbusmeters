@@ -95,7 +95,7 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
         ok = loadFile(file.c_str(), &buf);
         if (!ok)
         {
-            string msg = tostrprintf("(driver) error cannot load wmbusmeters driver file %s\n", file.c_str());
+            string msg = tostrprintf("(driver) error cannot load wmbusmeters driver file %s", file.c_str());
             di->errorInDriver(msg);
             return false;
         }
@@ -172,7 +172,7 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
 
         if (di->hasError())
         {
-            warning("%s", di->errorInDriverMsg().c_str());
+            warning("%s\n", di->errorInDriverMsg().c_str());
             return false;
         }
 
@@ -254,7 +254,7 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
 
     if (driverInfo()->hasError())
     {
-        warning("%s", driverInfo()->errorInDriverMsg().c_str());
+        warning("%s\n", driverInfo()->errorInDriverMsg().c_str());
     }
 }
 
@@ -466,12 +466,13 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
 
     if (properties.hasSTATUS())
     {
-        bool already_set = dd->driverInfo()->markStatusFieldAsFound();
+        bool already_set = dd->status_field_found_;
+        dd->status_field_found_ = true;
         if (already_set)
         {
-            //string msg = tostrprintf("(driver) error in %s, only one field can be marked as STATUS.\n",
-            //dd->fileName().c_str());
-            //dd->driverInfo()->errorInDriver(msg);
+            string msg = tostrprintf("(driver) error in %s, only one field can be marked as STATUS, but also field %s is.",
+                                     dd->fileName().c_str(), name.c_str());
+            dd->driverInfo()->errorInDriver(msg);
         }
     }
 

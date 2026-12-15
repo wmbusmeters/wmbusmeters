@@ -79,6 +79,9 @@ then
 
     printOK "$TESTNAME"
     TESTRESULT="OK"
+else
+
+    printERROR "$TESTNAME"
 fi
 
 if [ "$TESTRESULT" = "ERROR" ]

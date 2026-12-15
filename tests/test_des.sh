@@ -36,34 +36,8 @@ if [ "$?" = "0" ]; then printOK "$TESTNAME"; else printERROR "$TESTNAME"; exit 1
 # ---------------------------------------------------------------------------
 TESTNAME="DES mode 3: correct key + today's date — 2F2F check bytes OK"
 
-MODE3_TELEGRAM=$(python3 - <<'PYEOF'
-from Crypto.Cipher import DES
-import datetime, sys
-
-key   = bytes.fromhex('0102030405060708')
-devid = bytes.fromhex('01000000')   # device id LE (00000001)
-mfct  = bytes.fromhex('8B05')       # ALK
-
-d = datetime.datetime.now(datetime.timezone.utc).date()
-year2 = d.year - 2000
-month = d.month
-day   = d.day
-b0 = ((month & 0x07) << 5) | (day & 0x1F)
-b1 = ((year2 & 0x7F) << 1) | ((month >> 3) & 0x01)
-date_g = bytes([b0, b1])
-
-iv = devid + mfct + date_g   # 8 bytes
-
-# Plaintext: 2F 2F + volume 1000 L + 2F filler to 16 bytes
-plaintext = bytes.fromhex('2F2F0413E80300002F2F2F2F2F2F2F2F')
-ct = DES.new(key, DES.MODE_CBC, iv=iv).encrypt(plaintext)
-
-# Telegram: CI=7A, acc=01, sts=00, cfg=1003 (N=16 bytes, mode 3)
-header = bytes.fromhex('468B050100000004077A01001003')
-body   = header + ct
-print(bytes([len(body)]).hex() + body.hex().upper(), end='')
-PYEOF
-)
+# The IV contains today's date, so the telegram is created when the test runs.
+MODE3_TELEGRAM=$(python3 tests/des_mode3_telegram.py)
 
 $PROG --analyze=$KEY $MODE3_TELEGRAM 2>&1 | grep -q "2f2f decrypt check bytes (OK)"
 if [ "$?" = "0" ]; then printOK "$TESTNAME"; else printERROR "$TESTNAME"; exit 1; fi

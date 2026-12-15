@@ -30,8 +30,11 @@ then
     then
         printOK "$TESTNAME"
         TESTRESULT="OK"
+    else
+        printERROR "$TESTNAME"
     fi
 else
+    printERROR "$TESTNAME"
     echo "wmbusmeters returned error code: $?"
     echo "EXPECTED----------------------------------------------"
     cat $TEST/test_expected.txt

@@ -42,7 +42,7 @@ pretty:
 	@for i in $(wildcard src/*.xmq) ; do xmq $$i > tmp ; mv tmp $$i ; done
 
 test:
-	@for i in $(wildcard src/*) ; do ./test.sh $(PROG) $$i ; done
+	@rc=0 ; for i in $(wildcard src/*) ; do ./test.sh $(PROG) $$i || rc=1 ; done ; exit $$rc
 
 testonly:
 	@if [ -z "$(DRIVER)" ]; then echo "Usage: make testonly DRIVER=abc"; exit 1; fi

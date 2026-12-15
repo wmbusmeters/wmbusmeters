@@ -95,7 +95,7 @@ Read the wiki for more info on how to use the snap: https://wmbusmeters.github.i
 
 Building and installing from source is easy and recommended since the
 development progresses quickly.  First remove the wmbus dongle
-(im871a,iu891a,amb8465(metis),amb3665,cul,rc1180,efr32) or the generic rtlsdr dongle (RTL2832U)
+(im871a,iu891a,amb8465(metis),amb3665,metise,cul,rc1180,efr32) or the generic rtlsdr dongle (RTL2832U)
 from your computer. Then do:
 
 `./configure; make; sudo make install` will install wmbusmeters as a daemon.
@@ -103,7 +103,7 @@ from your computer. Then do:
 # Usage
 
 Check the contents of your `/etc/wmbusmeters.conf` file, assuming it
-has `device=auto:t1` and you are using a im871a,iu891a,amb8465(metis),amb3665,rc1180,cul,efr32 or rtlsdr device,
+has `device=auto:t1` and you are using a im871a,iu891a,amb8465(metis),amb3665,metise,rc1180,cul,efr32 or rtlsdr device,
 then you can now start the daemon with `sudo systemctl start wmbusmeters`
 or you can try it from the command line `wmbusmeters auto:t1`
 
@@ -533,7 +533,7 @@ As {options} you can use:
 
 As device you can use:
 
-`auto:c1`, to have wmbusmeters probe for devices: im871a, iu891a, amb8465(metis), amb3665, cul, rc1180, efr32 or rtlsdr (spawns rtlwmbus).
+`auto:c1`, to have wmbusmeters probe for devices: im871a, iu891a, amb8465(metis), amb3665, metise, cul, rc1180, efr32 or rtlsdr (spawns rtlwmbus).
 
 `iu891a:c1` to start all connected *iu891a* devices in *c1* mode, ignore all other devices.
 
@@ -605,6 +605,11 @@ These telegrams are expected to have the data link layer crc bytes removed alrea
 `stdin:jsonl`, to read decode requests as json lines.
 `{"_":"decode", "telegram":"234433300602010014007a8e0400002f2f0efd3a1147000000008e40fd3a341200000000", "key":"...", "driver":"...", "format":"mbus"}`
 Only the "_" and "telegram" fields are required.
+A meter is created for each id and reused for its later telegrams, so a response also
+carries values from earlier telegrams of the same meter that this telegram lacks.
+Add `"stateless":true` to decode with a fresh meter, without carrying forward field
+values from earlier requests or updating the meter cache. The same applies to decode
+requests sent to a `socket` device.
 
 `telegrams.jsonl:jsonl`, to read the file telegrams.jsonl and decode each line as json.
 
@@ -639,6 +644,7 @@ IMST 871a (im871a)
 IMST 891a (iu891a)
 Amber 8465-M/8665-M/8626-M/Metis-II (amb8465) 868MHz
 Amber 3665-M (amb3665) 169MHz
+Würth Elektronik Metis-e (metise) 868MHz
 CUL family (cul)
 Radiocraft (rc1180)
 Z-Wave dongles with [wmbus-efr32 firmware](https://github.com/stevew817/efr32-wmbusmeters-firmware) (efr32)
@@ -660,6 +666,11 @@ The wmbus dongle iu891a can listen to either s1, c1 or t1 or c1,t1 at the same t
 
 The amb8465 dongle (new model name is Metis-II) can listen to either
 s1, c1 or t1.  It can also listen to c1 and t1 at the same time.
+
+The Metis-e (metise) is a different module with a different protocol than
+the Metis-II. It can listen to either s1, c1 or t1, or c1 and t1 at the
+same time. It is expected at 115200 bps, use eg `/dev/ttyUSB0:metise:9600:c1,t1`
+if you have changed its speed. It cannot send telegrams.
 
 With the latest rtlwmbus you can listen to s1, c1 and t1 at
 the same time. But you might want to disable some if you want
@@ -1149,7 +1160,6 @@ how the meters send their data.
 
 ## Documentation
 
-Architecture decisions are recorded in
-[docs/adr/](docs/adr/0001-architecture-decision-records.md) and
-mermaid views of the current architecture live in
-[docs/architecture/](docs/architecture/README.md).
+The completed work is summarized in [doc/HISTORY.md](doc/HISTORY.md),
+the design decisions are recorded in [doc/DECISIONS.md](doc/DECISIONS.md)
+and known bugs, limitations and deferred work are listed in [doc/TODO.md](doc/TODO.md).

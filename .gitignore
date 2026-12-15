@@ -12,3 +12,4 @@ config.log
 autom4te.cache/
 fuzz_testcases/telegrams/
 perftest
+WORK_IN_PROGRESS.md

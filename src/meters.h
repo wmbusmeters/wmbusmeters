@@ -104,6 +104,8 @@ struct MeterInfo
 
     // If this is a meter that needs to be polled.
     int    poll_interval; // Poll every x seconds.
+    // Poll directly after startup (default), or wait a full poll interval before the first poll.
+    bool   poll_on_start {true};
 
     MeterInfo()
     {
@@ -178,7 +180,6 @@ private:
     bool has_flags_in_driver_ = false;
     bool error_in_driver_ = false;
     std::string error_in_driver_msg_;
-    bool status_field_found_ {};
 
 public:
     ~DriverInfo();
@@ -237,6 +238,11 @@ public:
     Translate::Lookup &mfctTPLStatusBits() { return mfct_tpl_status_bits_; }
     std::shared_ptr<Meter> construct(MeterInfo& mi) { return constructor_(mi, *this); }
     bool detect(uint16_t mfct, uchar version, uchar type);
+    // The number of wildcards (0-2) in the most specific mvt of this driver that matches,
+    // or -1 if none matches. An exact mvt (0) beats a wildcard mvt in auto detection.
+    int detectRank(uint16_t mfct, uchar version, uchar type);
+    // True if the driver has exactly this mvt, a wildcard only equals a wildcard.
+    bool hasMVT(uint16_t mfct, uchar version, uchar type);
     bool isValidMedia(uchar type);
     bool isCloseEnoughMedia(uchar type);
     int forceMfctIndex() { return force_mfct_index_; }
@@ -244,6 +250,8 @@ public:
 
     void errorInDriver(const std::string& msg)
     {
+        // Every meter using this driver parses the fields again, report each error once.
+        if (error_in_driver_msg_.find(msg) != std::string::npos) return;
         error_in_driver_ = true;
         if (error_in_driver_msg_.length() > 0) error_in_driver_msg_ += "\n";
         error_in_driver_msg_ += msg;
@@ -259,7 +267,6 @@ public:
         return error_in_driver_msg_;
     }
 
-    bool markStatusFieldAsFound() { if (status_field_found_) { return true; } else { status_field_found_ = true; return false; } }
 
 };
 

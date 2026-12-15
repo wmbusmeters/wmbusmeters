@@ -23,6 +23,7 @@ then
         exit 1
     fi
 else
+    printERROR "$TESTNAME"
     echo "wmbusmeters returned error code: $?"
     cat $TEST/test_output.txt
 fi

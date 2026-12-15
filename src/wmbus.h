@@ -49,6 +49,7 @@ bool trimCRCsFrameFormatB(std::vector<uchar> &payload);
     X(IM871A,im871a,true,false,detectIM871AIM170A)   \
     X(IM170A,im170a,true,false,detectSKIP)           \
     X(IU891A,iu891a,true,false,detectIU891A)         \
+    X(METISE,metise,true,false,detectMETISE)         \
     X(RAWTTY,rawtty,true,false,detectRAWTTY)         \
     X(HEXTTY,hextty,true,false,detectSKIP)           \
     X(XMQTTY,xmqtty,true,false,detectSKIP)         \
@@ -683,6 +684,9 @@ std::shared_ptr<BusDevice> openAMB8465(Detected detected,
 std::shared_ptr<BusDevice> openAMB3665(Detected detected,
                                   std::shared_ptr<SerialCommunicationManager> manager,
                                   std::shared_ptr<SerialDevice> serial_override);
+std::shared_ptr<BusDevice> openMETISE(Detected detected,
+                             std::shared_ptr<SerialCommunicationManager> manager,
+                             std::shared_ptr<SerialDevice> serial_override);
 std::shared_ptr<BusDevice> openRawTTY(Detected detected,
                              std::shared_ptr<SerialCommunicationManager> manager,
                              std::shared_ptr<SerialDevice> serial_override);
@@ -784,6 +788,7 @@ AccessCheck detectEFR32(Detected *detected, std::shared_ptr<SerialCommunicationM
 AccessCheck detectD1TC(Detected *detected, std::shared_ptr<SerialCommunicationManager> manager);
 AccessCheck detectIM871AIM170A(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectIU891A(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
+AccessCheck detectMETISE(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectIU880B(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectRAWTTY(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectMBUS(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);

@@ -16,6 +16,7 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_response.txt
@@ -50,8 +51,6 @@ $PROG 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej $TEST/driver.xmq 3
 
 performCheck
 
-exit 0
-
 TESTNAME="Test bad driver name"
 TESTRESULT="ERROR"
 cat > $TEST/driver.xmq <<EOF
@@ -61,7 +60,7 @@ EOF
 cat > $TEST/test_expected.txt <<EOF
 (driver) error in testoutput/driver.xmq, bad driver name: a b
 -------------------------------------------------------------------------------
-The driver name must consist of lower case ascii a-z and digits 0-9.
+The driver name must consist of lower case ascii a-z, digits 0-9 and _ .
 -------------------------------------------------------------------------------
 Failed to load driver from file: testoutput/driver.xmq
 EOF
@@ -92,6 +91,7 @@ PulseCounter
 Repeater
 SmokeDetector
 TempHygroMeter
+VoltageSensor
 WaterMeter
 -------------------------------------------------------------------------------
 Failed to load driver from file: testoutput/driver.xmq
@@ -122,6 +122,7 @@ PulseCounter
 Repeater
 SmokeDetector
 TempHygroMeter
+VoltageSensor
 WaterMeter
 -------------------------------------------------------------------------------
 Failed to load driver from file: testoutput/driver.xmq
@@ -229,7 +230,7 @@ cat > $TEST/driver.xmq <<EOF
 driver { name = iffo meter_type = WaterMeter default_fields = name,id,total_m3,timestamp
     detect { mvt = SEN,99,07 }
     fields {
-        field { name = total_m3 }
+        field { name = total_m3 quantity = Volume }
     }
 }
 EOF
@@ -287,6 +288,7 @@ HCA
 Text
 Angle
 Dimensionless
+Flags
 -------------------------------------------------------------------------------
 Hej;?total_m3?
 EOF
@@ -334,6 +336,7 @@ HCA
 Text
 Angle
 Dimensionless
+Flags
 -------------------------------------------------------------------------------
 Hej;?total_m3?
 EOF
@@ -469,6 +472,7 @@ DateTime
 EnergyMJ
 EnergyWh
 PowerW
+PowerJh
 ActualityDuration
 FabricationNo
 EnhancedIdentification
@@ -496,6 +500,7 @@ Amperage
 ResetCounter
 CumulationCounter
 SpecialSupplierInformation
+ReceptionLevel
 RemainingBattery
 AnyVolumeVIF
 AnyEnergyVIF

@@ -156,6 +156,8 @@ TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 (driver) driver iporltwo ($TEST/iporltwo.xmq) fails to register mvt=SEN,99,07 for auto detect since driver iporlone ($TEST/iporlone.xmq) has already taken it.
+(meter) Hej: meter detection did not match the selected driver iporltwo! correct driver is: iporlone
+(meter) Not printing this warning again for id: 33225544 mfct: (SEN) Sensus Metering Systems, Germany (0x4cae) type: Water meter (0x07) ver: 0x99
 {"_":"telegram","media":"water","driver":"iporltwo","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
 EOF
 
@@ -213,18 +215,68 @@ $PROG --driver=$TEST/atpl.xmq --format=json 2044AE4C4455223399077244552233AE4C98
 
 performCheck
 
-TESTNAME="Test auto detect picks the first driver alphabetically on the same level"
+TESTNAME="Test auto detect prefers an exact mvt over a wildcard mvt"
 TESTRESULT="ERROR"
 
-# Both drivers match the dll mvt SEN,99,07, one of them through a wildcard.
+# Both drivers match the dll mvt SEN,99,07, awild through a wildcard. They do not conflict,
+# whatever the load order, and the exact mvt wins although awild is first alphabetically.
 writeDriver bexact SEN,99,07
 writeDriver awild SEN,*,07
+
+cat > $TEST/test_expected.txt <<EOF
+{"_":"telegram","media":"water","driver":"bexact","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+$PROG --driver=$TEST/bexact.xmq --driver=$TEST/awild.xmq --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+TESTNAME="Test auto detect prefers an exact mvt over a wildcard mvt, wildcard loaded first"
+TESTRESULT="ERROR"
+
+$PROG --driver=$TEST/awild.xmq --driver=$TEST/bexact.xmq --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+TESTNAME="Test auto detect uses the wildcard mvt for other versions"
+TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 {"_":"telegram","media":"water","driver":"awild","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
 EOF
 
-$PROG --driver=$TEST/bexact.xmq --driver=$TEST/awild.xmq --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+$PROG --driver=$TEST/awild.xmq --driver=$TEST/bexact.xmq --format=json 1844AE4C4455223398077A55000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+TESTNAME="Test auto detect picks the first driver alphabetically on the same level"
+TESTRESULT="ERROR"
+
+# Both drivers match the dll mvt SEN,99,07 through one wildcard each.
+writeDriver dwild SEN,99,*
+writeDriver cwild SEN,*,07
+
+cat > $TEST/test_expected.txt <<EOF
+{"_":"telegram","media":"water","driver":"cwild","name":"Hej","id":"33225544","total_m3":123.529,"timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+$PROG --driver=$TEST/dwild.xmq --driver=$TEST/cwild.xmq --format=json 1844AE4C4455223399077A55000000_041389E20100023B0000 Hej auto 33225544 NOKEY > $TEST/test_output.txt 2>&1
+
+performCheck
+
+TESTNAME="Test an exact mvt overrides the builtin wildcard driver izarv2 only for that version"
+TESTRESULT="ERROR"
+
+# izarv2 detects SAP,*,15. A loaded driver with SAP,99,15 takes that version only.
+writeDriver sapexact SAP,99,15
+
+cat > $TEST/test_expected.txt <<EOF
+driver: sapexact izarv2
+driver: izarv2
+EOF
+
+$PROG --driver=$TEST/sapexact.xmq 1844304C4455223399157A55000000_041389E20100023B0000 2>&1 | grep driver: | tr -s ' ' | sed 's/^ //' > $TEST/test_output.txt
+$PROG --driver=$TEST/sapexact.xmq 1844304C4455223377157A55000000_041389E20100023B0000 2>&1 | grep driver: | tr -s ' ' | sed 's/^ //' >> $TEST/test_output.txt
 
 performCheck
 

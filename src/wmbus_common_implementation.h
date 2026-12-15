@@ -52,7 +52,9 @@ struct BusDeviceCommonImplementation : public BusDevice
     void markSerialAsOverriden() { serial_override_ = true; }
 
     std::string device() { if (serial_) return serial_->device(); else return "?"; }
-    // Wait for a response to arrive from the device.
+    // Call expectResponse before sending the request, then a fast response is not lost.
+    void expectResponse(int id);
+    // Wait for the expected response to arrive from the device.
     bool waitForResponse(int id);
     // Notify the waiter that the response has arrived.
     bool notifyResponseIsHere(int id);
@@ -117,10 +119,11 @@ protected:
     RecursiveMutex command_mutex_;
 #define LOCK_WMBUS_EXECUTING_COMMAND(where) WITH(command_mutex_, command_mutex, where)
 
-    // Use waitForRespones/notifyReponseIsHere to wait for a response
-    // while the command_mutex_ is taken.
-    int waiting_for_response_id_ {};
-    Semaphore waiting_for_response_sem_;
+    // Use expectResponse/waitForResponse/notifyResponseIsHere to wait for a response
+    // while the command_mutex_ is taken. The expected_response_id_ is only used
+    // by the thread that sends the command.
+    int expected_response_id_ {};
+    ResponseWaiter response_waiter_;
     bool serial_override_ {};
 
     // Lock this mutex when you want to append to, truncate or clear the receiving buffer.

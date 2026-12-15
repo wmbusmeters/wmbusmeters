@@ -55,6 +55,11 @@ void loadDriversFromDir(std::string dir)
 map<uint32_t,const char*> builtins_mvt_lookup_;
 map<string,BuiltinDriver*> builtins_name_lookup_;
 
+bool hasBuiltinDriver(string driver_name)
+{
+    return builtins_name_lookup_.count(driver_name) > 0;
+}
+
 bool loadBuiltinDriver(string driver_name)
 {
     // Check that there is such a builtin driver.
@@ -75,35 +80,19 @@ bool loadBuiltinDriver(string driver_name)
     return true;
 }
 
-const char *findBuiltinDriver(uint16_t mfct, uchar ver, uchar type)
+const char *findBuiltinDriverWithMVT(uint16_t mfct, uchar ver, uchar type)
 {
-    auto find = [&](uint16_t m, uchar v, uchar t) -> const char*
-    {
-        uint32_t key = m << 16 | v << 8 | t;
-        if (builtins_mvt_lookup_.count(key)) return builtins_mvt_lookup_[key];
-        return NULL;
-    };
-
-    uint16_t normalized_mfct = mfct & 0x7fff;
-    uint16_t mfcts[] = { mfct, normalized_mfct };
-    uchar versions[] = { ver, 0xff };
-    uchar types[] = { type, 0xff };
-
+    uint16_t mfcts[] = { mfct, (uint16_t)(mfct & 0x7fff) };
     for (uint16_t m : mfcts)
     {
-        for (uchar v : versions)
-        {
-            for (uchar t : types)
-            {
-                const char *name = find(m, v, t);
-                if (name) return name;
-            }
-        }
+        uint32_t key = m << 16 | ver << 8 | type;
+        auto i = builtins_mvt_lookup_.find(key);
+        if (i != builtins_mvt_lookup_.end()) return i->second;
     }
     return NULL;
 }
 
-void findBuiltinDrivers(uint16_t mfct, uchar ver, uchar type, set<string> *drivers)
+void findBuiltinDrivers(uint16_t mfct, uchar ver, uchar type, map<string,int> *ranks)
 {
     uint16_t normalized_mfct = mfct & 0x7fff;
     uint16_t mfcts[] = { mfct, normalized_mfct };
@@ -118,7 +107,10 @@ void findBuiltinDrivers(uint16_t mfct, uchar ver, uchar type, set<string> *drive
             {
                 uint32_t key = m << 16 | v << 8 | t;
                 auto i = builtins_mvt_lookup_.find(key);
-                if (i != builtins_mvt_lookup_.end()) drivers->insert(i->second);
+                if (i == builtins_mvt_lookup_.end()) continue;
+                int rank = (v != ver ? 1 : 0) + (t != type ? 1 : 0);
+                auto r = ranks->find(i->second);
+                if (r == ranks->end() || rank < r->second) (*ranks)[i->second] = rank;
             }
         }
     }

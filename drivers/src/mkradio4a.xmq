@@ -43,12 +43,15 @@ driver {
             json     = '{"_":"telegram","media":"warm water","driver":"mkradio4a","name":"FOO","id":"66953825","target_m3":16.1,"target_date":"2021-12-31","timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'FOO;66953825;16.1;2021-12-31;1111-11-11 11:11.11'
         }
+        // The tpl mvt WEH,fe,07 of this telegram is auto detected as weh_07,
+        // but this test decodes it with mkradio4a, hence auto_detect = false.
         test {
-            args     = 'BAR mkradio4a 01770002 NOKEY'
-            comment  = 'Cold water'
-            telegram = 4B4468508644710095377202007701A85CFE078A0030052F2F_4315F00200426CBF2C0FEE456BF6F802216503E25EB73E9377D54F672681B76C469696E4C7BCCC9072CC79F712360FC3F57D85
-            json     = '{"_":"telegram","media":"water","driver":"mkradio4a","name":"BAR","id":"01770002","target_m3":75.2,"target_date":"2021-12-31","timestamp":"1111-11-11T11:11:11Z"}'
-            fields   = 'BAR;01770002;75.2;2021-12-31;1111-11-11 11:11.11'
+            args        = 'BAR mkradio4a 01770002 NOKEY'
+            comment     = 'Cold water'
+            auto_detect = false
+            telegram    = 4B4468508644710095377202007701A85CFE078A0030052F2F_4315F00200426CBF2C0FEE456BF6F802216503E25EB73E9377D54F672681B76C469696E4C7BCCC9072CC79F712360FC3F57D85
+            json        = '{"_":"telegram","media":"water","driver":"mkradio4a","name":"BAR","id":"01770002","target_m3":75.2,"target_date":"2021-12-31","timestamp":"1111-11-11T11:11:11Z"}'
+            fields      = 'BAR;01770002;75.2;2021-12-31;1111-11-11 11:11.11'
         }
     }
 }

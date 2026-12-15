@@ -20,15 +20,15 @@ echo "$HEX" | sed 's/^/telegram=/g' | sed 's/,/\ntelegram=/g' > $TEST/simulation
 
 AUTO_DRIVER_1=$($PROG $TEST/simulation_tmp.txt 2>&1 | grep driver: | head -n 1 | cut -f 2 -d : | tr -s ' ' | cut -f 2 -d ' ' | tr -d ' ' )
 
-AUTO_DRIVER_2=$($PROG $TEST/simulation_tmp.txt 2>&1 | grep driver: | head -n 1 | cut -f 2 -d : | tr -s ' ' | cut -f 3 -d ' ' | tr -d ' ' )
 
 # A test with auto_detect = false is for a telegram that is auto detected as another driver,
 # but the driver under test can still be configured explicitly for it.
-if [ "$AUTO_DETECT" != "false" ] && [ "$AUTO_DRIVER_1" != "$DRIVER_NAME" ] && [ "$AUTO_DRIVER_2" != "$DRIVER_NAME" ]
+if [ "$AUTO_DETECT" != "false" ] && [ "$AUTO_DRIVER_1" != "$DRIVER_NAME" ]
 then
     cat $TEST/simulation_tmp.txt
     $PROG $TEST/simulation_tmp.txt
-    echo "Error: telegram should have reported auto driver $DRIVER_NAME but reported $AUTO_DRIVER_1 $AUTO_DRIVER_2"
+    echo "Error: telegram should have reported auto driver $DRIVER_NAME but reported $AUTO_DRIVER_1"
+    if [ -n "$TEST_CASE_FAILURES" ]; then echo "$ARGS auto detect" >> "$TEST_CASE_FAILURES"; fi
     exit 1
 fi
 
@@ -40,12 +40,14 @@ $PROG --driver=$DRIVER --format=json $TEST/simulation_tmp.txt $ARGS 2> $TEST/tes
 
 echo "$JSON" | jq . --sort-keys > $TEST/test_expected.txt
 
+OK=true
 if ! diff $TEST/test_expected.txt $TEST/test_output.txt
 then
     if [ "$USE_MELD" = "true" ]
     then
         meld $TEST/test_expected.txt $TEST/test_output.txt
     fi
+    OK=false
 fi
 
 rm -f $TEST/test_output.txt $TEST/test_expected.txt
@@ -63,4 +65,12 @@ then
     then
         meld $TEST/test_expected.txt $TEST/test_output.txt
     fi
+    OK=false
+fi
+
+if [ "$OK" != "true" ]
+then
+    echo "Error: json or fields differ for $ARGS"
+    if [ -n "$TEST_CASE_FAILURES" ]; then echo "$ARGS" >> "$TEST_CASE_FAILURES"; fi
+    exit 1
 fi

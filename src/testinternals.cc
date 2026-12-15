@@ -25,11 +25,13 @@
 #include"printer.h"
 #include"serial.h"
 #include"shell.h"
+#include"threads.h"
 #include"translatebits.h"
 #include"util.h"
 #include"wmbus.h"
 #include"wmbus_utils.h"
 #include"wmbus_iu891a.h"
+#include"wmbus_metise.h"
 #include"dvparser.h"
 #include"xmq.h"
 #include <poll.h>
@@ -87,6 +89,7 @@ bool verbose_ = false;
     X(translate_pre_shift_right)                \
     X(slip)                                     \
     X(iu891a_slip)                              \
+    X(metise)                                   \
     X(dvs)                                      \
     X(ascii_detection)                          \
     X(status_join)                              \
@@ -109,6 +112,7 @@ bool verbose_ = false;
     X(formulas_stringinterpolation)             \
     X(formulas_rounding)                        \
     X(formulas_extended_ops)                    \
+    X(response_waiter)                          \
 
 #define X(t) void test_##t();
 LIST_OF_TESTS
@@ -2907,6 +2911,92 @@ void test_iu891a_slip()
     }
 }
 
+void test_metise()
+{
+    // The checksum test vectors from appendix A.2 of the Metis-e manual.
+    vector<uchar> v;
+    hex2bin("0201000002870100160204040041424344", &v);
+    if (metiseChecksum(v, 0, 4) != 0x03) printf("ERROR metise 1: checksum vector 1\n");
+    if (metiseChecksum(v, 4, 5) != 0x92) printf("ERROR metise 1: checksum vector 2\n");
+    if (metiseChecksum(v, 9, 8) != 0x06) printf("ERROR metise 1: checksum vector 3\n");
+
+    // Requests from the examples in the manual.
+    struct { uchar cmd; const char *options; const char *expected; } reqs[] = {
+        { METISE_CMD_DATARX_START_REQ, "", "0202000000" },
+        { METISE_CMD_DATARX_STOP_REQ, "", "0203000001" },
+        { METISE_CMD_GET_REQ, "090181", "02050300090181" "8D" },
+        { METISE_CMD_GET_REQ, "090180", "02050300090180" "8C" },
+        { METISE_CMD_SETRAM_REQ, "0B010A", "021203000B010A" "13" },
+        { METISE_CMD_SET_REQ, "070101", "02040300070101" "02" },
+    };
+    for (auto &r : reqs)
+    {
+        vector<uchar> options, request;
+        hex2bin(r.options, &options);
+        buildMetisERequest(r.cmd, options, request);
+        string got = bin2hex(request);
+        if (got != r.expected) printf("ERROR metise 2: expected %s got %s\n", r.expected, got.c_str());
+    }
+
+    // The CMD_DATAEX_IND example of the manual, rssi -45, a timestamp, T mode, frame format A,
+    // preceded by garbage and followed by the start of the next frame.
+    string ind = "02812A000D01D30E04FA9CAE06030102050101"
+        "0619" "4793444433221155378C20758B8877665593445508FF040000" "F1";
+    vector<uchar> data;
+    hex2bin("FF0002AA" + ind + "0281", &data);
+
+    size_t skipped = 0, frame_length = 0;
+    int cmd = 0;
+    vector<uchar> payload;
+    FrameStatus status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    if (status != FullFrame || skipped != 4 || frame_length != ind.length()/2 || cmd != METISE_CMD_DATAEX_IND)
+    {
+        printf("ERROR metise 3: got %s skipped=%zu frame_length=%zu cmd=%02x\n",
+               toString(status), skipped, frame_length, cmd);
+    }
+
+    vector<uchar> frame;
+    int rssi = 0;
+    LinkMode lm = LinkMode::UNKNOWN;
+    bool ok = decodeMetisEDataInd(payload, frame, &rssi, &lm);
+    string got = bin2hex(frame);
+    if (!ok || rssi != -45 || lm != LinkMode::T1 ||
+        got != "194793444433221155378C20758B8877665593445508FF040000")
+    {
+        printf("ERROR metise 4: ok=%d rssi=%d lm=%s frame=%s\n", ok, rssi, toString(lm), got.c_str());
+    }
+
+    // What remains is the start of a frame.
+    data.erase(data.begin(), data.begin()+skipped+frame_length);
+    status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    if (status != PartialFrame || skipped != 0) printf("ERROR metise 5: expected partial frame\n");
+
+    // A bad checksum is skipped.
+    data.clear();
+    hex2bin("02440300010100" "00", &data);
+    status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    if (status != PartialFrame || skipped != data.size()) printf("ERROR metise 6: bad checksum not skipped\n");
+
+    // The factory settings confirmation of the manual (10.2.7.1), where the checksum is
+    // printed as C5 (copied from the firmware version example) but the bytes give CE.
+    data.clear();
+    hex2bin("02450D000101008008332211" "0C02020000" "CE", &data);
+    status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    vector<uchar> fs;
+    if (status != FullFrame || cmd != (METISE_CMD_GET_REQ|METISE_CNF) ||
+        !findMetisEOption(payload, METISE_OPT_FACTORYSETTINGS, &fs) || fs.size() != 8 || fs[3] != METISE_PRODUCT_ID)
+    {
+        printf("ERROR metise 7: factory settings not found\n");
+    }
+
+    // Receive modes.
+    if (metisERxMode(parseLinkModes("t1")) != METISE_RXMODE_T) printf("ERROR metise 8: t1\n");
+    if (metisERxMode(parseLinkModes("c1")) != METISE_RXMODE_C) printf("ERROR metise 8: c1\n");
+    if (metisERxMode(parseLinkModes("c1,t1")) != METISE_RXMODE_CT) printf("ERROR metise 8: c1,t1\n");
+    if (metisERxMode(parseLinkModes("s1")) != METISE_RXMODE_S) printf("ERROR metise 8: s1\n");
+    if (metisERxMode(parseLinkModes("s1,t1")) != -1) printf("ERROR metise 8: s1,t1\n");
+}
+
 void test_dvs()
 {
     DifVifKey dvk("0B2B");
@@ -4259,5 +4349,45 @@ void test_dynamic_loading()
     {
         printf("ERROR in dynamic loading got %s but expected %s!\n",
                toString(vr), toString(VIFRange::DateTime));
+    }
+}
+
+void test_response_waiter()
+{
+    ResponseWaiter rw("test_response_waiter");
+    int value = -1;
+
+    // A response that arrives before the wait is entered must not be lost.
+    rw.expect();
+    if (!rw.respond(7)) printf("ERROR in response waiter, expected response was not delivered!\n");
+    if (!rw.wait(1000, &value) || value != 7)
+    {
+        printf("ERROR in response waiter, early response was lost, got value %d!\n", value);
+    }
+
+    // A response that nobody expects is ignored, and does not satisfy the next wait.
+    if (rw.respond(8)) printf("ERROR in response waiter, unexpected response was delivered!\n");
+    rw.expect();
+    if (rw.wait(50, &value)) printf("ERROR in response waiter, wait returned without a response!\n");
+
+    // A response with another id than the expected one is ignored.
+    rw.expect(5);
+    if (rw.respond(0, 6)) printf("ERROR in response waiter, response with wrong id was delivered!\n");
+    if (!rw.respond(0, 5)) printf("ERROR in response waiter, response with expected id was not delivered!\n");
+    if (!rw.wait(1000, NULL)) printf("ERROR in response waiter, response with expected id was lost!\n");
+
+    // A response delivered by another thread wakes the waiting thread.
+    value = -1;
+    rw.expect();
+    std::thread responder([&rw]()
+    {
+        usleep(20*1000);
+        rw.respond(1);
+    });
+    bool ok = rw.wait(5000, &value);
+    responder.join();
+    if (!ok || value != 1)
+    {
+        printf("ERROR in response waiter, response from other thread was lost, got value %d!\n", value);
     }
 }
