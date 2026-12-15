@@ -245,6 +245,8 @@ driver {
             // total_*/target_*/energy_delta_* invented from the wrong offsets.
             // Encrypted 2026 5.5-series blocks ([4]=0x35) are AES-128-CBC decrypted in
             // the C++ layer before this grammar runs; see issue #1916 and #2025.
+            // The monthly deltas are history points, so their keys carry the Synthetic combinable,
+            // like the points of a compact profile.
             ixml = "decode = -'00', -'82', byte, -'00', -'00', byte, byte, -'07', -'C0',
                              (energy_100wh |
                               energy_1kwh |
@@ -275,57 +277,57 @@ driver {
                     target_100kj = quad, @DV_CC080D.
                     target_1mj   = quad, @DV_CC080E.
 
-                    d05_1  = word, @DV_820105.
-                    d05_2  = word, @DV_C20105.
-                    d05_3  = word, @DV_820205.
-                    d05_4  = word, @DV_C20205.
-                    d05_5  = word, @DV_820305.
-                    d05_6  = word, @DV_C20305.
-                    d05_7  = word, @DV_820405.
-                    d05_8  = word, @DV_C20405.
-                    d05_9  = word, @DV_820505.
-                    d05_10 = word, @DV_C20505.
-                    d05_11 = word, @DV_820605.
-                    d05_12 = word, @DV_C20605.
+                    d05_1  = word, @DV_820185FF77.
+                    d05_2  = word, @DV_C20185FF77.
+                    d05_3  = word, @DV_820285FF77.
+                    d05_4  = word, @DV_C20285FF77.
+                    d05_5  = word, @DV_820385FF77.
+                    d05_6  = word, @DV_C20385FF77.
+                    d05_7  = word, @DV_820485FF77.
+                    d05_8  = word, @DV_C20485FF77.
+                    d05_9  = word, @DV_820585FF77.
+                    d05_10 = word, @DV_C20585FF77.
+                    d05_11 = word, @DV_820685FF77.
+                    d05_12 = word, @DV_C20685FF77.
 
-                    d06_1  = word, @DV_820106.
-                    d06_2  = word, @DV_C20106.
-                    d06_3  = word, @DV_820206.
-                    d06_4  = word, @DV_C20206.
-                    d06_5  = word, @DV_820306.
-                    d06_6  = word, @DV_C20306.
-                    d06_7  = word, @DV_820406.
-                    d06_8  = word, @DV_C20406.
-                    d06_9  = word, @DV_820506.
-                    d06_10 = word, @DV_C20506.
-                    d06_11 = word, @DV_820606.
-                    d06_12 = word, @DV_C20606.
+                    d06_1  = word, @DV_820186FF77.
+                    d06_2  = word, @DV_C20186FF77.
+                    d06_3  = word, @DV_820286FF77.
+                    d06_4  = word, @DV_C20286FF77.
+                    d06_5  = word, @DV_820386FF77.
+                    d06_6  = word, @DV_C20386FF77.
+                    d06_7  = word, @DV_820486FF77.
+                    d06_8  = word, @DV_C20486FF77.
+                    d06_9  = word, @DV_820586FF77.
+                    d06_10 = word, @DV_C20586FF77.
+                    d06_11 = word, @DV_820686FF77.
+                    d06_12 = word, @DV_C20686FF77.
 
-                    d0d_1  = word, @DV_82010D.
-                    d0d_2  = word, @DV_C2010D.
-                    d0d_3  = word, @DV_82020D.
-                    d0d_4  = word, @DV_C2020D.
-                    d0d_5  = word, @DV_82030D.
-                    d0d_6  = word, @DV_C2030D.
-                    d0d_7  = word, @DV_82040D.
-                    d0d_8  = word, @DV_C2040D.
-                    d0d_9  = word, @DV_82050D.
-                    d0d_10 = word, @DV_C2050D.
-                    d0d_11 = word, @DV_82060D.
-                    d0d_12 = word, @DV_C2060D.
+                    d0d_1  = word, @DV_82018DFF77.
+                    d0d_2  = word, @DV_C2018DFF77.
+                    d0d_3  = word, @DV_82028DFF77.
+                    d0d_4  = word, @DV_C2028DFF77.
+                    d0d_5  = word, @DV_82038DFF77.
+                    d0d_6  = word, @DV_C2038DFF77.
+                    d0d_7  = word, @DV_82048DFF77.
+                    d0d_8  = word, @DV_C2048DFF77.
+                    d0d_9  = word, @DV_82058DFF77.
+                    d0d_10 = word, @DV_C2058DFF77.
+                    d0d_11 = word, @DV_82068DFF77.
+                    d0d_12 = word, @DV_C2068DFF77.
 
-                    d0e_1  = word, @DV_82010E.
-                    d0e_2  = word, @DV_C2010E.
-                    d0e_3  = word, @DV_82020E.
-                    d0e_4  = word, @DV_C2020E.
-                    d0e_5  = word, @DV_82030E.
-                    d0e_6  = word, @DV_C2030E.
-                    d0e_7  = word, @DV_82040E.
-                    d0e_8  = word, @DV_C2040E.
-                    d0e_9  = word, @DV_82050E.
-                    d0e_10 = word, @DV_C2050E.
-                    d0e_11 = word, @DV_82060E.
-                    d0e_12 = word, @DV_C2060E.
+                    d0e_1  = word, @DV_82018EFF77.
+                    d0e_2  = word, @DV_C2018EFF77.
+                    d0e_3  = word, @DV_82028EFF77.
+                    d0e_4  = word, @DV_C2028EFF77.
+                    d0e_5  = word, @DV_82038EFF77.
+                    d0e_6  = word, @DV_C2038EFF77.
+                    d0e_7  = word, @DV_82048EFF77.
+                    d0e_8  = word, @DV_C2048EFF77.
+                    d0e_9  = word, @DV_82058EFF77.
+                    d0e_10 = word, @DV_C2058EFF77.
+                    d0e_11 = word, @DV_82068EFF77.
+                    d0e_12 = word, @DV_C2068EFF77.
                     -pad = byte.
 
                     -hex  = ['A'-'F';'0'-'9'].
@@ -352,57 +354,57 @@ driver {
                     DV_426C>dvk = +'426C'.
                     DV_C2086C>dvk = +'C2086C'.
 
-                    DV_820105>dvk = +'820105'.
-                    DV_C20105>dvk = +'C20105'.
-                    DV_820205>dvk = +'820205'.
-                    DV_C20205>dvk = +'C20205'.
-                    DV_820305>dvk = +'820305'.
-                    DV_C20305>dvk = +'C20305'.
-                    DV_820405>dvk = +'820405'.
-                    DV_C20405>dvk = +'C20405'.
-                    DV_820505>dvk = +'820505'.
-                    DV_C20505>dvk = +'C20505'.
-                    DV_820605>dvk = +'820605'.
-                    DV_C20605>dvk = +'C20605'.
+                    DV_820185FF77>dvk = +'820185FF77'.
+                    DV_C20185FF77>dvk = +'C20185FF77'.
+                    DV_820285FF77>dvk = +'820285FF77'.
+                    DV_C20285FF77>dvk = +'C20285FF77'.
+                    DV_820385FF77>dvk = +'820385FF77'.
+                    DV_C20385FF77>dvk = +'C20385FF77'.
+                    DV_820485FF77>dvk = +'820485FF77'.
+                    DV_C20485FF77>dvk = +'C20485FF77'.
+                    DV_820585FF77>dvk = +'820585FF77'.
+                    DV_C20585FF77>dvk = +'C20585FF77'.
+                    DV_820685FF77>dvk = +'820685FF77'.
+                    DV_C20685FF77>dvk = +'C20685FF77'.
 
-                    DV_820106>dvk = +'820106'.
-                    DV_C20106>dvk = +'C20106'.
-                    DV_820206>dvk = +'820206'.
-                    DV_C20206>dvk = +'C20206'.
-                    DV_820306>dvk = +'820306'.
-                    DV_C20306>dvk = +'C20306'.
-                    DV_820406>dvk = +'820406'.
-                    DV_C20406>dvk = +'C20406'.
-                    DV_820506>dvk = +'820506'.
-                    DV_C20506>dvk = +'C20506'.
-                    DV_820606>dvk = +'820606'.
-                    DV_C20606>dvk = +'C20606'.
+                    DV_820186FF77>dvk = +'820186FF77'.
+                    DV_C20186FF77>dvk = +'C20186FF77'.
+                    DV_820286FF77>dvk = +'820286FF77'.
+                    DV_C20286FF77>dvk = +'C20286FF77'.
+                    DV_820386FF77>dvk = +'820386FF77'.
+                    DV_C20386FF77>dvk = +'C20386FF77'.
+                    DV_820486FF77>dvk = +'820486FF77'.
+                    DV_C20486FF77>dvk = +'C20486FF77'.
+                    DV_820586FF77>dvk = +'820586FF77'.
+                    DV_C20586FF77>dvk = +'C20586FF77'.
+                    DV_820686FF77>dvk = +'820686FF77'.
+                    DV_C20686FF77>dvk = +'C20686FF77'.
 
-                    DV_82010D>dvk = +'82010D'.
-                    DV_C2010D>dvk = +'C2010D'.
-                    DV_82020D>dvk = +'82020D'.
-                    DV_C2020D>dvk = +'C2020D'.
-                    DV_82030D>dvk = +'82030D'.
-                    DV_C2030D>dvk = +'C2030D'.
-                    DV_82040D>dvk = +'82040D'.
-                    DV_C2040D>dvk = +'C2040D'.
-                    DV_82050D>dvk = +'82050D'.
-                    DV_C2050D>dvk = +'C2050D'.
-                    DV_82060D>dvk = +'82060D'.
-                    DV_C2060D>dvk = +'C2060D'.
+                    DV_82018DFF77>dvk = +'82018DFF77'.
+                    DV_C2018DFF77>dvk = +'C2018DFF77'.
+                    DV_82028DFF77>dvk = +'82028DFF77'.
+                    DV_C2028DFF77>dvk = +'C2028DFF77'.
+                    DV_82038DFF77>dvk = +'82038DFF77'.
+                    DV_C2038DFF77>dvk = +'C2038DFF77'.
+                    DV_82048DFF77>dvk = +'82048DFF77'.
+                    DV_C2048DFF77>dvk = +'C2048DFF77'.
+                    DV_82058DFF77>dvk = +'82058DFF77'.
+                    DV_C2058DFF77>dvk = +'C2058DFF77'.
+                    DV_82068DFF77>dvk = +'82068DFF77'.
+                    DV_C2068DFF77>dvk = +'C2068DFF77'.
 
-                    DV_82010E>dvk = +'82010E'.
-                    DV_C2010E>dvk = +'C2010E'.
-                    DV_82020E>dvk = +'82020E'.
-                    DV_C2020E>dvk = +'C2020E'.
-                    DV_82030E>dvk = +'82030E'.
-                    DV_C2030E>dvk = +'C2030E'.
-                    DV_82040E>dvk = +'82040E'.
-                    DV_C2040E>dvk = +'C2040E'.
-                    DV_82050E>dvk = +'82050E'.
-                    DV_C2050E>dvk = +'C2050E'.
-                    DV_82060E>dvk = +'82060E'.
-                    DV_C2060E>dvk = +'C2060E'."
+                    DV_82018EFF77>dvk = +'82018EFF77'.
+                    DV_C2018EFF77>dvk = +'C2018EFF77'.
+                    DV_82028EFF77>dvk = +'82028EFF77'.
+                    DV_C2028EFF77>dvk = +'C2028EFF77'.
+                    DV_82038EFF77>dvk = +'82038EFF77'.
+                    DV_C2038EFF77>dvk = +'C2038EFF77'.
+                    DV_82048EFF77>dvk = +'82048EFF77'.
+                    DV_C2048EFF77>dvk = +'C2048EFF77'.
+                    DV_82058EFF77>dvk = +'82058EFF77'.
+                    DV_C2058EFF77>dvk = +'C2058EFF77'.
+                    DV_82068EFF77>dvk = +'82068EFF77'.
+                    DV_C2068EFF77>dvk = +'C2068EFF77'."
         }
         field {
             name           = 'energy_delta_{storage_counter}'
@@ -413,6 +415,7 @@ driver {
             match {
                 measurement_type = Instantaneous
                 vif_range        = AnyEnergyVIF
+                add_combinable   = Synthetic
                 storage_nr       = 2,13
             }
         }
