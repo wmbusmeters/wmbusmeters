@@ -242,7 +242,7 @@ driver {
             // total_m3/target_*/volume_delta_* invented from the wrong offsets.
             // See issue #1916.
             // The monthly deltas are history points, so their keys carry the Synthetic combinable,
-            // like the points of a compact profile.
+            // like the points of a compact profile. They are specified in 10 l.
             ixml = "decode = -'00', -'82', byte, -'00', -'00', byte, byte, byte, -'C1', volume_l.
 
                     volume_l = '13', error_date, total_l, target_year_date, target_year_l, target_date, target_l, delta1, delta2, delta3, delta4, delta5, delta6, delta7, delta8, delta9, delta10, delta11, delta12, -pad.
@@ -255,18 +255,18 @@ driver {
                     target_year_l = quad, @DV_4C13.
                     target_l = quad, @DV_CC0813.
 
-                    delta1  = word, @DV_820193FF77.
-                    delta2  = word, @DV_C20193FF77.
-                    delta3  = word, @DV_820293FF77.
-                    delta4  = word, @DV_C20293FF77.
-                    delta5  = word, @DV_820393FF77.
-                    delta6  = word, @DV_C20393FF77.
-                    delta7  = word, @DV_820493FF77.
-                    delta8  = word, @DV_C20493FF77.
-                    delta9  = word, @DV_820593FF77.
-                    delta10 = word, @DV_C20593FF77.
-                    delta11 = word, @DV_820693FF77.
-                    delta12 = word, @DV_C20693FF77.
+                    delta1  = word, @DV_820194FF77.
+                    delta2  = word, @DV_C20194FF77.
+                    delta3  = word, @DV_820294FF77.
+                    delta4  = word, @DV_C20294FF77.
+                    delta5  = word, @DV_820394FF77.
+                    delta6  = word, @DV_C20394FF77.
+                    delta7  = word, @DV_820494FF77.
+                    delta8  = word, @DV_C20494FF77.
+                    delta9  = word, @DV_820594FF77.
+                    delta10 = word, @DV_C20594FF77.
+                    delta11 = word, @DV_820694FF77.
+                    delta12 = word, @DV_C20694FF77.
                     -pad = byte.
 
                     -hex  = ['A'-'F';'0'-'9'].
@@ -284,18 +284,18 @@ driver {
                     DV_426C>dvk = +'426C'.
                     DV_C2086C>dvk = +'C2086C'.
 
-                    DV_820193FF77>dvk = +'820193FF77'.
-                    DV_C20193FF77>dvk = +'C20193FF77'.
-                    DV_820293FF77>dvk = +'820293FF77'.
-                    DV_C20293FF77>dvk = +'C20293FF77'.
-                    DV_820393FF77>dvk = +'820393FF77'.
-                    DV_C20393FF77>dvk = +'C20393FF77'.
-                    DV_820493FF77>dvk = +'820493FF77'.
-                    DV_C20493FF77>dvk = +'C20493FF77'.
-                    DV_820593FF77>dvk = +'820593FF77'.
-                    DV_C20593FF77>dvk = +'C20593FF77'.
-                    DV_820693FF77>dvk = +'820693FF77'.
-                    DV_C20693FF77>dvk = +'C20693FF77'."
+                    DV_820194FF77>dvk = +'820194FF77'.
+                    DV_C20194FF77>dvk = +'C20194FF77'.
+                    DV_820294FF77>dvk = +'820294FF77'.
+                    DV_C20294FF77>dvk = +'C20294FF77'.
+                    DV_820394FF77>dvk = +'820394FF77'.
+                    DV_C20394FF77>dvk = +'C20394FF77'.
+                    DV_820494FF77>dvk = +'820494FF77'.
+                    DV_C20494FF77>dvk = +'C20494FF77'.
+                    DV_820594FF77>dvk = +'820594FF77'.
+                    DV_C20594FF77>dvk = +'C20594FF77'.
+                    DV_820694FF77>dvk = +'820694FF77'.
+                    DV_C20694FF77>dvk = +'C20694FF77'."
         }
         field {
             name           = 'volume_delta_{storage_counter}'
@@ -323,7 +323,7 @@ driver {
             args     = 'MyQWater qwaterv2 12353648 NOKEY'
             comment  = 'A walk by telegram with mfct data.'
             telegram = 4b449344483635121806780dff5f350082da0000600107c113ffff48200000bf2c91170000df2120200000008001000000060019001000160018000d001300350017002f046d370cc422c759
-            json     = '{"_": "telegram","id": "12353648","media": "warm water","driver": "qwaterv2","meter_datetime": "2022-02-04 12:55","name": "MyQWater","status": "OK","target_date": "2022-01-31","target_m3":2.02,"target_year_date": "2021-12-31","target_year_m3": 1.791,"timestamp": "1111-11-11T11:11:11Z","total_m3": 2.048,"volume_delta_2_m3":null,"volume_delta_3_m3":0.001,"volume_delta_4_m3":0,"volume_delta_5_m3":0.006,"volume_delta_6_m3":0.025,"volume_delta_7_m3":0.016,"volume_delta_8_m3":0.022,"volume_delta_9_m3":0.024,"volume_delta_10_m3":0.013,"volume_delta_11_m3":0.019,"volume_delta_12_m3":0.053,"volume_delta_13_m3":0.023,"device_error_date":null}'
+            json     = '{"_": "telegram","id": "12353648","media": "warm water","driver": "qwaterv2","meter_datetime": "2022-02-04 12:55","name": "MyQWater","status": "OK","target_date": "2022-01-31","target_m3":2.02,"target_year_date": "2021-12-31","target_year_m3": 1.791,"timestamp": "1111-11-11T11:11:11Z","total_m3": 2.048,"volume_delta_2_m3":null,"volume_delta_3_m3":0.01,"volume_delta_4_m3":0,"volume_delta_5_m3":0.06,"volume_delta_6_m3":0.25,"volume_delta_7_m3":0.16,"volume_delta_8_m3":0.22,"volume_delta_9_m3":0.24,"volume_delta_10_m3":0.13,"volume_delta_11_m3":0.19,"volume_delta_12_m3":0.53,"volume_delta_13_m3":0.23,"device_error_date":null}'
             fields   = 'MyQWater;12353648;OK;2.048;1111-11-11 11:11.11'
         }
         test {
@@ -362,13 +362,13 @@ driver {
             args     = 'QWooo qwaterv2 78563412 NOKEY'
             comment  = 'Proprietary Q walk-by message'
             telegram = 49449344123456781606780DFF5F3500824E00007F0007C113FFFF63961300DF2C82731200FE2463811300A400F200D100A900DD00E000E90006011601EA0027010F012F046D0211F225
-            json     = '{"_":"telegram","id": "78563412","media": "warm water","driver": "qwaterv2","meter_datetime": "2023-05-18 17:02","name": "QWooo","status": "OK","target_date": "2023-04-30","target_m3": 138.163,"target_year_date": "2022-12-31","target_year_m3": 127.382,"timestamp": "1111-11-11T11:11:11Z","total_m3": 139.663,"volume_delta_2_m3":0.164,"volume_delta_3_m3":0.242,"volume_delta_4_m3":0.209,"volume_delta_5_m3":0.169,"volume_delta_6_m3":0.221,"volume_delta_7_m3":0.224,"volume_delta_8_m3":0.233,"volume_delta_9_m3":0.262,"volume_delta_10_m3":0.278,"volume_delta_11_m3":0.234,"volume_delta_12_m3":0.295,"volume_delta_13_m3":0.271,"device_error_date":null}'
+            json     = '{"_":"telegram","id": "78563412","media": "warm water","driver": "qwaterv2","meter_datetime": "2023-05-18 17:02","name": "QWooo","status": "OK","target_date": "2023-04-30","target_m3": 138.163,"target_year_date": "2022-12-31","target_year_m3": 127.382,"timestamp": "1111-11-11T11:11:11Z","total_m3": 139.663,"volume_delta_2_m3":1.64,"volume_delta_3_m3":2.42,"volume_delta_4_m3":2.09,"volume_delta_5_m3":1.69,"volume_delta_6_m3":2.21,"volume_delta_7_m3":2.24,"volume_delta_8_m3":2.33,"volume_delta_9_m3":2.62,"volume_delta_10_m3":2.78,"volume_delta_11_m3":2.34,"volume_delta_12_m3":2.95,"volume_delta_13_m3":2.71,"device_error_date":null}'
             fields   = 'QWooo;78563412;OK;139.663;1111-11-11 11:11.11'
         }
         test {
             args     = 'QWaaa qwaterv2 51220588 NOKEY'
             telegram = 4944934488052251190778_0DFF5F350082930000810007C113FFFF91670400FF2C265402001E34332204000000EE00F201A501DB01C1015401B70178019701B901C9012F046D06091D35
-            json     = '{"_": "telegram","driver": "qwaterv2","id": "51220588","media": "water","meter_datetime": "2024-05-29 09:06","name": "QWaaa","status": "OK","target_date": "2024-04-30","target_m3": 42.233,"target_year_date": "2023-12-31","target_year_m3": 25.426,"timestamp": "1111-11-11T11:11:11Z","total_m3": 46.791,"volume_delta_10_m3": 0.376,"volume_delta_11_m3": 0.407,"volume_delta_12_m3": 0.441,"volume_delta_13_m3": 0.457,"volume_delta_2_m3": 0,"volume_delta_3_m3": 0.238,"volume_delta_4_m3": 0.498,"volume_delta_5_m3": 0.421,"volume_delta_6_m3": 0.475,"volume_delta_7_m3": 0.449,"volume_delta_8_m3": 0.34,"volume_delta_9_m3": 0.439,"device_error_date":null}'
+            json     = '{"_": "telegram","driver": "qwaterv2","id": "51220588","media": "water","meter_datetime": "2024-05-29 09:06","name": "QWaaa","status": "OK","target_date": "2024-04-30","target_m3": 42.233,"target_year_date": "2023-12-31","target_year_m3": 25.426,"timestamp": "1111-11-11T11:11:11Z","total_m3": 46.791,"volume_delta_10_m3": 3.76,"volume_delta_11_m3": 4.07,"volume_delta_12_m3": 4.41,"volume_delta_13_m3": 4.57,"volume_delta_2_m3": 0,"volume_delta_3_m3": 2.38,"volume_delta_4_m3": 4.98,"volume_delta_5_m3": 4.21,"volume_delta_6_m3": 4.75,"volume_delta_7_m3": 4.49,"volume_delta_8_m3": 3.4,"volume_delta_9_m3": 4.39,"device_error_date":null}'
             fields   = 'QWaaa;51220588;OK;46.791;1111-11-11 11:11.11'
         }
         test {
@@ -380,19 +380,19 @@ driver {
         test {
             args     = 'QWddd qwaterv2 13334995 NOKEY'
             telegram = 49449344954933131706780DFF5F3500823A0000600107C113FFFF29970300FF2C580303001E3B269703000A006500750073005B0070007D0061005B004200160000002F046D1E0F113C
-            json     = '{"_": "telegram","driver": "qwaterv2","id": "13334995","media": "warm water","meter_datetime": "2024-12-17 15:30","name": "QWddd","status": "OK","target_date": "2024-11-30","target_m3": 39.726,"target_year_date": "2023-12-31","target_year_m3": 30.358,"timestamp": "1111-11-11T11:11:11Z","total_m3": 39.729,"volume_delta_10_m3": 0.091,"volume_delta_11_m3": 0.066,"volume_delta_12_m3": 0.022,"volume_delta_13_m3": 0,"volume_delta_2_m3": 0.01,"volume_delta_3_m3": 0.101,"volume_delta_4_m3": 0.117,"volume_delta_5_m3": 0.115,"volume_delta_6_m3": 0.091,"volume_delta_7_m3": 0.112,"volume_delta_8_m3": 0.125,"volume_delta_9_m3": 0.097,"device_error_date":null}'
+            json     = '{"_": "telegram","driver": "qwaterv2","id": "13334995","media": "warm water","meter_datetime": "2024-12-17 15:30","name": "QWddd","status": "OK","target_date": "2024-11-30","target_m3": 39.726,"target_year_date": "2023-12-31","target_year_m3": 30.358,"timestamp": "1111-11-11T11:11:11Z","total_m3": 39.729,"volume_delta_10_m3": 0.91,"volume_delta_11_m3": 0.66,"volume_delta_12_m3": 0.22,"volume_delta_13_m3": 0,"volume_delta_2_m3": 0.1,"volume_delta_3_m3": 1.01,"volume_delta_4_m3": 1.17,"volume_delta_5_m3": 1.15,"volume_delta_6_m3": 0.91,"volume_delta_7_m3": 1.12,"volume_delta_8_m3": 1.25,"volume_delta_9_m3": 0.97,"device_error_date":null}'
             fields   = 'QWddd;13334995;OK;39.729;1111-11-11 11:11.11'
         }
         test {
             args     = 'QQ1 qwaterv2 37439212 NOKEY'
             telegram = 5344934412924337353778077912924337934435070DFF5F3500828A0000100007C113FFFF966600001F3C000000003E3419580000008000800080008000800080008000005A0094009C00BB002F046D010F3235
-            json     = '{"_": "telegram","driver": "qwaterv2","enhanced_id": "0735449337439212","id": "37439212","media": "radio converter (meter side)","meter_datetime": "2025-05-18 15:01","name": "QQ1","status": "OK","target_date": "2025-04-30","target_m3": 5.819,"target_year_date": "2024-12-31","target_year_m3": 0,"timestamp": "1111-11-11T11:11:11Z","total_m3": 6.696,"volume_delta_10_m3": 0.09,"volume_delta_11_m3": 0.148,"volume_delta_12_m3": 0.156,"volume_delta_13_m3": 0.187,"volume_delta_2_m3": null,"volume_delta_3_m3": null,"volume_delta_4_m3": null,"volume_delta_5_m3": null,"volume_delta_6_m3": null,"volume_delta_7_m3": null,"volume_delta_8_m3": null,"volume_delta_9_m3": 0,"device_error_date":null}'
+            json     = '{"_": "telegram","driver": "qwaterv2","enhanced_id": "0735449337439212","id": "37439212","media": "radio converter (meter side)","meter_datetime": "2025-05-18 15:01","name": "QQ1","status": "OK","target_date": "2025-04-30","target_m3": 5.819,"target_year_date": "2024-12-31","target_year_m3": 0,"timestamp": "1111-11-11T11:11:11Z","total_m3": 6.696,"volume_delta_10_m3": 0.9,"volume_delta_11_m3": 1.48,"volume_delta_12_m3": 1.56,"volume_delta_13_m3": 1.87,"volume_delta_2_m3": null,"volume_delta_3_m3": null,"volume_delta_4_m3": null,"volume_delta_5_m3": null,"volume_delta_6_m3": null,"volume_delta_7_m3": null,"volume_delta_8_m3": null,"volume_delta_9_m3": 0,"device_error_date":null}'
             fields   = 'QQ1;37439212;OK;6.696;1111-11-11 11:11.11'
         }
         test {
             args     = 'QQ2 qwaterv2 37432649 NOKEY'
             telegram = 5344934449264337353778077949264337934435070DFF5F350082560000110007C113FFFF245300001F3C210400003E348946000000800080008000800080008000002A0066005F00730072002F046D000F3235
-            json     = '{"_": "telegram","driver": "qwaterv2","enhanced_id": "0735449337432649","id": "37432649","media": "radio converter (meter side)","meter_datetime": "2025-05-18 15:00","name": "QQ2","status": "OK","target_date": "2025-04-30","target_m3": 4.689,"target_year_date": "2024-12-31","target_year_m3": 0.421,"timestamp": "1111-11-11T11:11:11Z","total_m3": 5.324,"volume_delta_10_m3": 0.102,"volume_delta_11_m3": 0.095,"volume_delta_12_m3": 0.115,"volume_delta_13_m3": 0.114,"volume_delta_2_m3": null,"volume_delta_3_m3": null,"volume_delta_4_m3": null,"volume_delta_5_m3": null,"volume_delta_6_m3": null,"volume_delta_7_m3": null,"volume_delta_8_m3": 0,"volume_delta_9_m3": 0.042,"device_error_date":null}'
+            json     = '{"_": "telegram","driver": "qwaterv2","enhanced_id": "0735449337432649","id": "37432649","media": "radio converter (meter side)","meter_datetime": "2025-05-18 15:00","name": "QQ2","status": "OK","target_date": "2025-04-30","target_m3": 4.689,"target_year_date": "2024-12-31","target_year_m3": 0.421,"timestamp": "1111-11-11T11:11:11Z","total_m3": 5.324,"volume_delta_10_m3": 1.02,"volume_delta_11_m3": 0.95,"volume_delta_12_m3": 1.15,"volume_delta_13_m3": 1.14,"volume_delta_2_m3": null,"volume_delta_3_m3": null,"volume_delta_4_m3": null,"volume_delta_5_m3": null,"volume_delta_6_m3": null,"volume_delta_7_m3": null,"volume_delta_8_m3": 0,"volume_delta_9_m3": 0.42,"device_error_date":null}'
             fields   = 'QQ2;37432649;OK;5.324;1111-11-11 11:11.11'
         }
         test {
@@ -423,28 +423,28 @@ driver {
         test {
             args     = 'QQ5 qwaterv2 61193115 NOKEY'
             telegram = 49449344153119611D06780DFF5F350082EC0000F10007C113FFFF69000000FFFF000000005F31680000000080008000800080008000800080008000800080008006002F046D1C0A4132
-            json     = '{"_": "telegram","driver": "qwaterv2","id": "61193115","media": "warm water","meter_datetime": "2026-02-01 10:28","name": "QQ5","status": "OK","target_date": "2026-01-31","target_m3": 0.068,"target_year_date": null,"target_year_m3": 0,"timestamp": "1111-11-11T11:11:11Z","total_m3": 0.069,"volume_delta_10_m3": null,"volume_delta_11_m3": null,"volume_delta_12_m3": null,"volume_delta_13_m3": 0.006,"volume_delta_2_m3": null,"volume_delta_3_m3": null,"volume_delta_4_m3": null,"volume_delta_5_m3": null,"volume_delta_6_m3": null,"volume_delta_7_m3": null,"volume_delta_8_m3": null,"volume_delta_9_m3": null,"device_error_date":null}'
+            json     = '{"_": "telegram","driver": "qwaterv2","id": "61193115","media": "warm water","meter_datetime": "2026-02-01 10:28","name": "QQ5","status": "OK","target_date": "2026-01-31","target_m3": 0.068,"target_year_date": null,"target_year_m3": 0,"timestamp": "1111-11-11T11:11:11Z","total_m3": 0.069,"volume_delta_10_m3": null,"volume_delta_11_m3": null,"volume_delta_12_m3": null,"volume_delta_13_m3": 0.06,"volume_delta_2_m3": null,"volume_delta_3_m3": null,"volume_delta_4_m3": null,"volume_delta_5_m3": null,"volume_delta_6_m3": null,"volume_delta_7_m3": null,"volume_delta_8_m3": null,"volume_delta_9_m3": null,"device_error_date":null}'
             fields   = 'QQ5;61193115;OK;0.069;1111-11-11 11:11.11'
         }
         test {
             args     = 'MyQWater19 qwaterv2 51341234 NOKEY'
             comment  = 'Version 19 warm water meter, walk by telegram with mfct data.'
             telegram = 49449344341234511906780dff5f3500822d0000600107c113ffff748702003f3c215102005f374386020031003600330033003600360031003600320037002e002c002f046d0f114b38
-            json     = '{"_":"telegram","media":"warm water","driver":"qwaterv2","name":"MyQWater19","id":"51341234","target_m3":28.643,"target_date":"2026-07-31","target_year_m3":25.121,"target_year_date":"2025-12-31","total_m3":28.774,"volume_delta_2_m3":0.049,"volume_delta_3_m3":0.054,"volume_delta_4_m3":0.051,"volume_delta_5_m3":0.051,"volume_delta_6_m3":0.054,"volume_delta_7_m3":0.054,"volume_delta_8_m3":0.049,"volume_delta_9_m3":0.054,"volume_delta_10_m3":0.05,"volume_delta_11_m3":0.055,"volume_delta_12_m3":0.046,"volume_delta_13_m3":0.044,"meter_datetime":"2026-08-11 17:15","status":"OK","timestamp":"1111-11-11T11:11:11Z","device_error_date":null}'
+            json     = '{"_":"telegram","media":"warm water","driver":"qwaterv2","name":"MyQWater19","id":"51341234","target_m3":28.643,"target_date":"2026-07-31","target_year_m3":25.121,"target_year_date":"2025-12-31","total_m3":28.774,"volume_delta_2_m3":0.49,"volume_delta_3_m3":0.54,"volume_delta_4_m3":0.51,"volume_delta_5_m3":0.51,"volume_delta_6_m3":0.54,"volume_delta_7_m3":0.54,"volume_delta_8_m3":0.49,"volume_delta_9_m3":0.54,"volume_delta_10_m3":0.5,"volume_delta_11_m3":0.55,"volume_delta_12_m3":0.46,"volume_delta_13_m3":0.44,"meter_datetime":"2026-08-11 17:15","status":"OK","timestamp":"1111-11-11T11:11:11Z","device_error_date":null}'
             fields   = 'MyQWater19;51341234;OK;28.774;1111-11-11 11:11.11'
         }
         test {
             args     = 'MyQWater1A qwaterv2 12345678 NOKEY'
             comment  = 'Version 0x1A water meter, walk by telegram with mfct data. Header byte [7] is 0x00, not 0x07. Real telegram, A-field replaced.'
             telegram = 49449344785634121A07780DFF5F350082720000800000C113FFFF029000003F3C192500005F330073000000000000000000000000000000004700B100B1008600A8002F046D00135E34
-            json     = '{"_":"telegram","media":"water","driver":"qwaterv2","name":"MyQWater1A","id":"12345678","target_m3":7.3,"target_date":"2026-03-31","target_year_m3":2.519,"target_year_date":"2025-12-31","total_m3":9.002,"volume_delta_10_m3":0.177,"volume_delta_11_m3":0.177,"volume_delta_12_m3":0.134,"volume_delta_13_m3":0.168,"volume_delta_2_m3":0,"volume_delta_3_m3":0,"volume_delta_4_m3":0,"volume_delta_5_m3":0,"volume_delta_6_m3":0,"volume_delta_7_m3":0,"volume_delta_8_m3":0,"volume_delta_9_m3":0.071,"meter_datetime":"2026-04-30 19:00","status":"OK","timestamp":"1111-11-11T11:11:11Z","device_error_date":null}'
+            json     = '{"_":"telegram","media":"water","driver":"qwaterv2","name":"MyQWater1A","id":"12345678","target_m3":7.3,"target_date":"2026-03-31","target_year_m3":2.519,"target_year_date":"2025-12-31","total_m3":9.002,"volume_delta_10_m3":1.77,"volume_delta_11_m3":1.77,"volume_delta_12_m3":1.34,"volume_delta_13_m3":1.68,"volume_delta_2_m3":0,"volume_delta_3_m3":0,"volume_delta_4_m3":0,"volume_delta_5_m3":0,"volume_delta_6_m3":0,"volume_delta_7_m3":0,"volume_delta_8_m3":0,"volume_delta_9_m3":0.71,"meter_datetime":"2026-04-30 19:00","status":"OK","timestamp":"1111-11-11T11:11:11Z","device_error_date":null}'
             fields   = 'MyQWater1A;12345678;OK;9.002;1111-11-11 11:11.11'
         }
         test {
             args     = 'AESTest qwaterv2 14356101 000102030405060708090A0B0C0D0E0F'
             comment  = 'Encrypted Q walk-by block (header byte[4]=0x35). AES-128-CBC EN 13757-7 Mode 5 with the configured key, Mode-5 IV (M-field+A-field+ACC*8, ACC=header byte[2]). The body decrypts to the legacy plaintext layout and is parsed by the unchanged ixml grammar. The telegram and key are synthetic (not real Qundis material) so the test is self-contained. See issue #1916/#2025.'
             telegram = 49449344016135141907780DFF5F350082C100353E44AAFEDB237BDBA569404984A09F6DD12E32C2F03DD335E259DD446711256309CC4E894B4C7D8CC427C7491B94FF05046D160A4F38
-            json     = '{"_": "telegram","id": "14356101","media": "water","driver": "qwaterv2","meter_datetime": "2026-08-15 10:22","name": "AESTest","status": "OK","target_date":null,"target_m3": 0.03,"target_year_date":null,"target_year_m3": 0.02,"timestamp": "1111-11-11T11:11:11Z","total_m3": 0.01,"volume_delta_10_m3": 0.009,"volume_delta_11_m3": 0.01,"volume_delta_12_m3": 0.011,"volume_delta_13_m3": 0.012,"volume_delta_2_m3": 0.001,"volume_delta_3_m3": 0.002,"volume_delta_4_m3": 0.003,"volume_delta_5_m3": 0.004,"volume_delta_6_m3": 0.005,"volume_delta_7_m3": 0.006,"volume_delta_8_m3": 0.007,"volume_delta_9_m3": 0.008,"device_error_date":null}'
+            json     = '{"_": "telegram","id": "14356101","media": "water","driver": "qwaterv2","meter_datetime": "2026-08-15 10:22","name": "AESTest","status": "OK","target_date":null,"target_m3": 0.03,"target_year_date":null,"target_year_m3": 0.02,"timestamp": "1111-11-11T11:11:11Z","total_m3": 0.01,"volume_delta_10_m3": 0.09,"volume_delta_11_m3": 0.1,"volume_delta_12_m3": 0.11,"volume_delta_13_m3": 0.12,"volume_delta_2_m3": 0.01,"volume_delta_3_m3": 0.02,"volume_delta_4_m3": 0.03,"volume_delta_5_m3": 0.04,"volume_delta_6_m3": 0.05,"volume_delta_7_m3": 0.06,"volume_delta_8_m3": 0.07,"volume_delta_9_m3": 0.08,"device_error_date":null}'
             fields   = 'AESTest;14356101;OK;0.01;1111-11-11 11:11.11'
         }
         test {
@@ -458,22 +458,29 @@ driver {
             args     = 'RealKeyWater qwaterv2 60170138 5787C5961E48C039A225D4DB4F8ECF06'
             comment  = 'Real encrypted Q Water 5.5 walk-by block with the real key that the meter owner published in issue #1497: proves the AES path end-to-end with genuine key material (the AESTest above uses a synthetic key). The expected values match what the owner posted in #1497. The fail-closed counterpart without a key is covered by Kaltwasser.'
             telegram = 49449344380117601A07780DFF5F350082B50035512F79A321C70F8FD90041D03F7633718457556C82E3A6CB5A20617A9523867033C80F9D21054140A90BC438C04F1E9D046D3B125832
-            json     = '{"_":"telegram","driver":"qwaterv2","id":"60170138","media":"water","meter_datetime":"2026-02-24 18:59","name":"RealKeyWater","status":"OK","target_date":"2026-01-31","target_m3":24.086,"target_year_date":"2025-12-31","target_year_m3":20.552,"timestamp":"1111-11-11T11:11:11Z","total_m3":26.546,"volume_delta_10_m3":0.338,"volume_delta_11_m3":0.338,"volume_delta_12_m3":0.363,"volume_delta_13_m3":0.353,"volume_delta_2_m3":null,"volume_delta_3_m3":null,"volume_delta_4_m3":null,"volume_delta_5_m3":null,"volume_delta_6_m3":0.003,"volume_delta_7_m3":0.334,"volume_delta_8_m3":0.343,"volume_delta_9_m3":0.336,"device_error_date":null}'
+            json     = '{"_":"telegram","driver":"qwaterv2","id":"60170138","media":"water","meter_datetime":"2026-02-24 18:59","name":"RealKeyWater","status":"OK","target_date":"2026-01-31","target_m3":24.086,"target_year_date":"2025-12-31","target_year_m3":20.552,"timestamp":"1111-11-11T11:11:11Z","total_m3":26.546,"volume_delta_10_m3":3.38,"volume_delta_11_m3":3.38,"volume_delta_12_m3":3.63,"volume_delta_13_m3":3.53,"volume_delta_2_m3":null,"volume_delta_3_m3":null,"volume_delta_4_m3":null,"volume_delta_5_m3":null,"volume_delta_6_m3":0.03,"volume_delta_7_m3":3.34,"volume_delta_8_m3":3.43,"volume_delta_9_m3":3.36,"device_error_date":null}'
             fields   = 'RealKeyWater;60170138;OK;26.546;1111-11-11 11:11.11'
         }
         test {
             args     = 'QModule55 qwaterv2 35511848 NOKEY'
             comment  = 'Qundis Q module 5.5 water, detected by the enhanced id QDS,33,06'
             telegram = 53449344481851353337e88878077948185135934433060dff5f350038ba82760000810007c113ffff83150500ff1e392c420205001f31321305007b008e006641a3005a0066005e00850044006100960073f5ac006d002f046d1d0c07327f9e
-            json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"qwaterv2","name":"QModule55","id":"35511848","target_m3":51.332,"target_date":"2024-01-31","target_year_m3":50.242,"target_year_date":"2023-12-31","total_m3":51.583,"volume_delta_10_m3":0.097,"volume_delta_11_m3":0.15,"volume_delta_12_m3":0.115,"volume_delta_13_m3":0.109,"volume_delta_2_m3":0.123,"volume_delta_3_m3":0.142,"volume_delta_4_m3":0.102,"volume_delta_5_m3":0.09,"volume_delta_6_m3":0.102,"volume_delta_7_m3":0.094,"volume_delta_8_m3":0.133,"volume_delta_9_m3":0.068,"enhanced_id":"0633449335511848","meter_datetime":"2024-02-07 12:29","status":"OK","timestamp":"1111-11-11T11:11:11Z","device_error_date":null}'
+            json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"qwaterv2","name":"QModule55","id":"35511848","target_m3":51.332,"target_date":"2024-01-31","target_year_m3":50.242,"target_year_date":"2023-12-31","total_m3":51.583,"volume_delta_10_m3":0.97,"volume_delta_11_m3":1.5,"volume_delta_12_m3":1.15,"volume_delta_13_m3":1.09,"volume_delta_2_m3":1.23,"volume_delta_3_m3":1.42,"volume_delta_4_m3":1.02,"volume_delta_5_m3":0.9,"volume_delta_6_m3":1.02,"volume_delta_7_m3":0.94,"volume_delta_8_m3":1.33,"volume_delta_9_m3":0.68,"enhanced_id":"0633449335511848","meter_datetime":"2024-02-07 12:29","status":"OK","timestamp":"1111-11-11T11:11:11Z","device_error_date":null}'
             fields   = 'QModule55;35511848;OK;51.583;1111-11-11 11:11.11'
         }
         test {
             args     = 'QWaterErrorDate qwaterv2 12353648 NOKEY'
             comment  = 'The MyQWater walk-by telegram with the error date set to 2021-07-12 (AC27). No real walk-by with an error date is known.'
             telegram = 4b449344483635121806780dff5f350082da0000600107c113ac2748200000bf2c91170000df2120200000008001000000060019001000160018000d001300350017002f046d370cc422c759
-            json     = '{"_":"telegram","media":"warm water","driver":"qwaterv2","name":"QWaterErrorDate","id":"12353648","device_error_date":"2021-07-12","target_m3":2.02,"target_date":"2022-01-31","target_year_m3":1.791,"target_year_date":"2021-12-31","total_m3":2.048,"volume_delta_10_m3":0.013,"volume_delta_11_m3":0.019,"volume_delta_12_m3":0.053,"volume_delta_13_m3":0.023,"volume_delta_2_m3":null,"volume_delta_3_m3":0.001,"volume_delta_4_m3":0,"volume_delta_5_m3":0.006,"volume_delta_6_m3":0.025,"volume_delta_7_m3":0.016,"volume_delta_8_m3":0.022,"volume_delta_9_m3":0.024,"meter_datetime":"2022-02-04 12:55","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"warm water","driver":"qwaterv2","name":"QWaterErrorDate","id":"12353648","device_error_date":"2021-07-12","target_m3":2.02,"target_date":"2022-01-31","target_year_m3":1.791,"target_year_date":"2021-12-31","total_m3":2.048,"volume_delta_10_m3":0.13,"volume_delta_11_m3":0.19,"volume_delta_12_m3":0.53,"volume_delta_13_m3":0.23,"volume_delta_2_m3":null,"volume_delta_3_m3":0.01,"volume_delta_4_m3":0,"volume_delta_5_m3":0.06,"volume_delta_6_m3":0.25,"volume_delta_7_m3":0.16,"volume_delta_8_m3":0.22,"volume_delta_9_m3":0.24,"meter_datetime":"2022-02-04 12:55","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'QWaterErrorDate;12353648;OK;2.048;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'QWaterDeltas qwaterv2 36530915 NOKEY'
+            comment  = 'Walk-by with consumption in every month. 174.725 m3 at the set date plus the deltas of January to September is 203.905 m3, the month-end value 203.901 m3 within the 10 l steps.'
+            telegram = 5344934415095336333778077911570081934433070DFF5F3500825A00007E0007C113FFFF056220003F3C254717005E390139200039017F015101510161013D0121016101290162017401F6002F046D050E573A
+            json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"qwaterv2","name":"QWaterDeltas","id":"36530915","device_error_date":null,"target_m3":203.901,"target_date":"2026-09-30","target_year_m3":174.725,"target_year_date":"2025-12-31","total_m3":206.205,"volume_delta_10_m3":2.97,"volume_delta_11_m3":3.54,"volume_delta_12_m3":3.72,"volume_delta_13_m3":2.46,"volume_delta_2_m3":3.13,"volume_delta_3_m3":3.83,"volume_delta_4_m3":3.37,"volume_delta_5_m3":3.37,"volume_delta_6_m3":3.53,"volume_delta_7_m3":3.17,"volume_delta_8_m3":2.89,"volume_delta_9_m3":3.53,"enhanced_id":"0733449381005711","meter_datetime":"2026-10-23 14:05","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'QWaterDeltas;36530915;OK;206.205;1111-11-11 11:11.11'
         }
     }
 }
