@@ -449,6 +449,7 @@ double Token::val(const string &s)
         struct tm time {};
         char *ok = strptime(v.c_str(), "'%Y-%m-%d %H:%M:%S'", &time);
         if (!ok) ok = strptime(v.c_str(), "'%Y-%m-%dT%H:%M:%SZ'", &time);
+        time.tm_isdst = -1;
         time_t epoch = mktime(&time);
         double result = (double)epoch;
         return result;

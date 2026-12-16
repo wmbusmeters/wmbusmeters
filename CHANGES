@@ -100,6 +100,9 @@ the meter counts it in steps of 10 l.
 qcaloric: decode the 12-month history from the Qundis walk-by block.
 Issues #894 and #2096.
 
+Adding months to a date in a formula no longer shifts the time by an hour
+when the result is on the other side of a DST change.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
