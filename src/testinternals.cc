@@ -4177,6 +4177,16 @@ void test_formulas_datetimes()
     // Keep the local time when the result is on the other side of a dst change.
     test_datetime(f.get(), "mkdate(2022counter, 12counter, 31counter) - 5month", 2022, 7, 31);
     test_datetime(f.get(), "'2022-07-31' + 5month", 2022, 12, 31);
+
+    // Comparisons are done in the unit of the left side, here two dates.
+    string c = "('2022-12-31' - 5month) == '2022-07-31'";
+    f->clear();
+    f->parse(NULL, c);
+    double v = f->calculate(Unit::COUNTER);
+    if (v != 1.0)
+    {
+        printf("ERROR when calculating:\n%s\nExpected: 1 but got: %g\n", c.c_str(), v);
+    }
 }
 
 void test_formulas_parsing_1()

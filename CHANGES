@@ -103,6 +103,9 @@ Issues #894 and #2096.
 Adding months to a date in a formula no longer shifts the time by an hour
 when the result is on the other side of a DST change.
 
+Formulas can compare dates now, the comparisons used to convert both sides
+to a counter.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
