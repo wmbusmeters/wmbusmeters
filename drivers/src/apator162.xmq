@@ -67,7 +67,24 @@ driver {
                This grammar handles the overall structure and extracts the
                meter date time, the working days, the total volume in liters
                and the history (7x) of the volume at the end of previous months.
-               The meanings of the 8x and Ax records are still unknown.
+               Open questions and hypotheses:
+               - The date time has bits that are decoded but not printed:
+                 the day of the week (1 = Monday, matches the date) and a
+                 single bit that is 1 exactly for dates in summer time,
+                 probably a DST flag. The three bits between the month and
+                 the year are unknown, they have always been 4 so far.
+               - The three status bytes after the date time are unknown,
+                 perhaps alarm or diagnostic flags.
+               - The byte after 7x is unknown, 01 in most telegrams, 19 in has79.
+               - The 8x records are unknown. In several 84 records the first
+                 two triplets decode as two date times without year, in the
+                 bit layout of the first three bytes of the date time, with
+                 weekdays that fit a year, eg 84 0F7955 63824B 04060000 gives
+                 Tue 25 May 01:59 and Tue 2 Nov 12:28 (both 2021). Perhaps the
+                 start and end of an alarm. Other 8x records do not fit.
+               - The A0 record, eg A0 E5CDCB04, is unknown. It does not decode
+                 as a date time in the same layout and does not match the
+                 working days as a seconds counter.
                The tail is optional FF padding, a two byte checksum and,
                after padding, sometimes two more bytes. The checksum FFFF
                is not accepted, since it would make the padding ambiguous.
