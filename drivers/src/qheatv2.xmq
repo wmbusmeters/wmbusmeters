@@ -230,11 +230,11 @@ driver {
             // 9-byte proprietary header (skipped as quad, quad, byte):
             //   [0]   0x00     reserved
             //   [1]   0x82     wbdsId: Type 2 WalkByDataSet
-            //   [2]   counter  rolling transmission counter (increments each send)
+            //   [2]   counter  access number of the latest standard telegram
             //   [3]   0x00     reserved
             //   [4]   0x00     reserved
-            //   [5]   flags    device-specific status/flags (format unknown)
-            //   [6]   0x00/01  extra flag
+            //   [5]   seconds  countdown to the next standard telegram, low byte
+            //   [6]   seconds  ...high byte
             //   [7]   0x07     constant (possibly number of data records)
             //   [8]   0xC0     meter type: 0xB0=HCA, 0xC0=heat, 0xC1=warm/cold water
             // Byte [9] is the VIF (0x05/06/0D/0E = energy variants), which is matched below.
@@ -245,6 +245,8 @@ driver {
             // total_*/target_*/energy_delta_* invented from the wrong offsets.
             // Encrypted 2026 5.5-series blocks ([4]=0x35) are AES-128-CBC decrypted in
             // the C++ layer before this grammar runs; see issue #1916 and #2025.
+            // The monthly deltas are history points, so their keys carry the Synthetic combinable,
+            // like the points of a compact profile.
             ixml = "decode = -'00', -'82', byte, -'00', -'00', byte, byte, -'07', -'C0',
                              (energy_100wh |
                               energy_1kwh |
@@ -256,7 +258,7 @@ driver {
                     energy_100kj = '0D', error_date, total_100kj, target_year_date, target_year_100kj, target_date, target_100kj, d0d_1, d0d_2, d0d_3, d0d_4, d0d_5, d0d_6, d0d_7, d0d_8, d0d_9, d0d_10, d0d_11, d0d_12, -pad.
                     energy_1mj   = '0E', error_date, total_1mj, target_year_date, target_year_1mj, target_date, target_1mj, d0e_1, d0e_2, d0e_3, d0e_4, d0e_5, d0e_6, d0e_7, d0e_8, d0e_9, d0e_10, d0e_11, d0e_12, -pad.
 
-                    error_date = word, @DV_426C.
+                    error_date = word, @DV_326C.
                     target_year_date = word, @DV_426C.
                     target_date = word, @DV_C2086C.
 
@@ -275,57 +277,57 @@ driver {
                     target_100kj = quad, @DV_CC080D.
                     target_1mj   = quad, @DV_CC080E.
 
-                    d05_1  = word, @DV_820105.
-                    d05_2  = word, @DV_C20105.
-                    d05_3  = word, @DV_820205.
-                    d05_4  = word, @DV_C20205.
-                    d05_5  = word, @DV_820305.
-                    d05_6  = word, @DV_C20305.
-                    d05_7  = word, @DV_820405.
-                    d05_8  = word, @DV_C20405.
-                    d05_9  = word, @DV_820505.
-                    d05_10 = word, @DV_C20505.
-                    d05_11 = word, @DV_820605.
-                    d05_12 = word, @DV_C20605.
+                    d05_1  = word, @DV_820185FF77.
+                    d05_2  = word, @DV_C20185FF77.
+                    d05_3  = word, @DV_820285FF77.
+                    d05_4  = word, @DV_C20285FF77.
+                    d05_5  = word, @DV_820385FF77.
+                    d05_6  = word, @DV_C20385FF77.
+                    d05_7  = word, @DV_820485FF77.
+                    d05_8  = word, @DV_C20485FF77.
+                    d05_9  = word, @DV_820585FF77.
+                    d05_10 = word, @DV_C20585FF77.
+                    d05_11 = word, @DV_820685FF77.
+                    d05_12 = word, @DV_C20685FF77.
 
-                    d06_1  = word, @DV_820106.
-                    d06_2  = word, @DV_C20106.
-                    d06_3  = word, @DV_820206.
-                    d06_4  = word, @DV_C20206.
-                    d06_5  = word, @DV_820306.
-                    d06_6  = word, @DV_C20306.
-                    d06_7  = word, @DV_820406.
-                    d06_8  = word, @DV_C20406.
-                    d06_9  = word, @DV_820506.
-                    d06_10 = word, @DV_C20506.
-                    d06_11 = word, @DV_820606.
-                    d06_12 = word, @DV_C20606.
+                    d06_1  = word, @DV_820186FF77.
+                    d06_2  = word, @DV_C20186FF77.
+                    d06_3  = word, @DV_820286FF77.
+                    d06_4  = word, @DV_C20286FF77.
+                    d06_5  = word, @DV_820386FF77.
+                    d06_6  = word, @DV_C20386FF77.
+                    d06_7  = word, @DV_820486FF77.
+                    d06_8  = word, @DV_C20486FF77.
+                    d06_9  = word, @DV_820586FF77.
+                    d06_10 = word, @DV_C20586FF77.
+                    d06_11 = word, @DV_820686FF77.
+                    d06_12 = word, @DV_C20686FF77.
 
-                    d0d_1  = word, @DV_82010D.
-                    d0d_2  = word, @DV_C2010D.
-                    d0d_3  = word, @DV_82020D.
-                    d0d_4  = word, @DV_C2020D.
-                    d0d_5  = word, @DV_82030D.
-                    d0d_6  = word, @DV_C2030D.
-                    d0d_7  = word, @DV_82040D.
-                    d0d_8  = word, @DV_C2040D.
-                    d0d_9  = word, @DV_82050D.
-                    d0d_10 = word, @DV_C2050D.
-                    d0d_11 = word, @DV_82060D.
-                    d0d_12 = word, @DV_C2060D.
+                    d0d_1  = word, @DV_82018DFF77.
+                    d0d_2  = word, @DV_C2018DFF77.
+                    d0d_3  = word, @DV_82028DFF77.
+                    d0d_4  = word, @DV_C2028DFF77.
+                    d0d_5  = word, @DV_82038DFF77.
+                    d0d_6  = word, @DV_C2038DFF77.
+                    d0d_7  = word, @DV_82048DFF77.
+                    d0d_8  = word, @DV_C2048DFF77.
+                    d0d_9  = word, @DV_82058DFF77.
+                    d0d_10 = word, @DV_C2058DFF77.
+                    d0d_11 = word, @DV_82068DFF77.
+                    d0d_12 = word, @DV_C2068DFF77.
 
-                    d0e_1  = word, @DV_82010E.
-                    d0e_2  = word, @DV_C2010E.
-                    d0e_3  = word, @DV_82020E.
-                    d0e_4  = word, @DV_C2020E.
-                    d0e_5  = word, @DV_82030E.
-                    d0e_6  = word, @DV_C2030E.
-                    d0e_7  = word, @DV_82040E.
-                    d0e_8  = word, @DV_C2040E.
-                    d0e_9  = word, @DV_82050E.
-                    d0e_10 = word, @DV_C2050E.
-                    d0e_11 = word, @DV_82060E.
-                    d0e_12 = word, @DV_C2060E.
+                    d0e_1  = word, @DV_82018EFF77.
+                    d0e_2  = word, @DV_C2018EFF77.
+                    d0e_3  = word, @DV_82028EFF77.
+                    d0e_4  = word, @DV_C2028EFF77.
+                    d0e_5  = word, @DV_82038EFF77.
+                    d0e_6  = word, @DV_C2038EFF77.
+                    d0e_7  = word, @DV_82048EFF77.
+                    d0e_8  = word, @DV_C2048EFF77.
+                    d0e_9  = word, @DV_82058EFF77.
+                    d0e_10 = word, @DV_C2058EFF77.
+                    d0e_11 = word, @DV_82068EFF77.
+                    d0e_12 = word, @DV_C2068EFF77.
                     -pad = byte.
 
                     -hex  = ['A'-'F';'0'-'9'].
@@ -349,60 +351,61 @@ driver {
                     DV_CC080D>dvk = +'CC080D'.
                     DV_CC080E>dvk = +'CC080E'.
 
+                    DV_326C>dvk = +'326C'.
                     DV_426C>dvk = +'426C'.
                     DV_C2086C>dvk = +'C2086C'.
 
-                    DV_820105>dvk = +'820105'.
-                    DV_C20105>dvk = +'C20105'.
-                    DV_820205>dvk = +'820205'.
-                    DV_C20205>dvk = +'C20205'.
-                    DV_820305>dvk = +'820305'.
-                    DV_C20305>dvk = +'C20305'.
-                    DV_820405>dvk = +'820405'.
-                    DV_C20405>dvk = +'C20405'.
-                    DV_820505>dvk = +'820505'.
-                    DV_C20505>dvk = +'C20505'.
-                    DV_820605>dvk = +'820605'.
-                    DV_C20605>dvk = +'C20605'.
+                    DV_820185FF77>dvk = +'820185FF77'.
+                    DV_C20185FF77>dvk = +'C20185FF77'.
+                    DV_820285FF77>dvk = +'820285FF77'.
+                    DV_C20285FF77>dvk = +'C20285FF77'.
+                    DV_820385FF77>dvk = +'820385FF77'.
+                    DV_C20385FF77>dvk = +'C20385FF77'.
+                    DV_820485FF77>dvk = +'820485FF77'.
+                    DV_C20485FF77>dvk = +'C20485FF77'.
+                    DV_820585FF77>dvk = +'820585FF77'.
+                    DV_C20585FF77>dvk = +'C20585FF77'.
+                    DV_820685FF77>dvk = +'820685FF77'.
+                    DV_C20685FF77>dvk = +'C20685FF77'.
 
-                    DV_820106>dvk = +'820106'.
-                    DV_C20106>dvk = +'C20106'.
-                    DV_820206>dvk = +'820206'.
-                    DV_C20206>dvk = +'C20206'.
-                    DV_820306>dvk = +'820306'.
-                    DV_C20306>dvk = +'C20306'.
-                    DV_820406>dvk = +'820406'.
-                    DV_C20406>dvk = +'C20406'.
-                    DV_820506>dvk = +'820506'.
-                    DV_C20506>dvk = +'C20506'.
-                    DV_820606>dvk = +'820606'.
-                    DV_C20606>dvk = +'C20606'.
+                    DV_820186FF77>dvk = +'820186FF77'.
+                    DV_C20186FF77>dvk = +'C20186FF77'.
+                    DV_820286FF77>dvk = +'820286FF77'.
+                    DV_C20286FF77>dvk = +'C20286FF77'.
+                    DV_820386FF77>dvk = +'820386FF77'.
+                    DV_C20386FF77>dvk = +'C20386FF77'.
+                    DV_820486FF77>dvk = +'820486FF77'.
+                    DV_C20486FF77>dvk = +'C20486FF77'.
+                    DV_820586FF77>dvk = +'820586FF77'.
+                    DV_C20586FF77>dvk = +'C20586FF77'.
+                    DV_820686FF77>dvk = +'820686FF77'.
+                    DV_C20686FF77>dvk = +'C20686FF77'.
 
-                    DV_82010D>dvk = +'82010D'.
-                    DV_C2010D>dvk = +'C2010D'.
-                    DV_82020D>dvk = +'82020D'.
-                    DV_C2020D>dvk = +'C2020D'.
-                    DV_82030D>dvk = +'82030D'.
-                    DV_C2030D>dvk = +'C2030D'.
-                    DV_82040D>dvk = +'82040D'.
-                    DV_C2040D>dvk = +'C2040D'.
-                    DV_82050D>dvk = +'82050D'.
-                    DV_C2050D>dvk = +'C2050D'.
-                    DV_82060D>dvk = +'82060D'.
-                    DV_C2060D>dvk = +'C2060D'.
+                    DV_82018DFF77>dvk = +'82018DFF77'.
+                    DV_C2018DFF77>dvk = +'C2018DFF77'.
+                    DV_82028DFF77>dvk = +'82028DFF77'.
+                    DV_C2028DFF77>dvk = +'C2028DFF77'.
+                    DV_82038DFF77>dvk = +'82038DFF77'.
+                    DV_C2038DFF77>dvk = +'C2038DFF77'.
+                    DV_82048DFF77>dvk = +'82048DFF77'.
+                    DV_C2048DFF77>dvk = +'C2048DFF77'.
+                    DV_82058DFF77>dvk = +'82058DFF77'.
+                    DV_C2058DFF77>dvk = +'C2058DFF77'.
+                    DV_82068DFF77>dvk = +'82068DFF77'.
+                    DV_C2068DFF77>dvk = +'C2068DFF77'.
 
-                    DV_82010E>dvk = +'82010E'.
-                    DV_C2010E>dvk = +'C2010E'.
-                    DV_82020E>dvk = +'82020E'.
-                    DV_C2020E>dvk = +'C2020E'.
-                    DV_82030E>dvk = +'82030E'.
-                    DV_C2030E>dvk = +'C2030E'.
-                    DV_82040E>dvk = +'82040E'.
-                    DV_C2040E>dvk = +'C2040E'.
-                    DV_82050E>dvk = +'82050E'.
-                    DV_C2050E>dvk = +'C2050E'.
-                    DV_82060E>dvk = +'82060E'.
-                    DV_C2060E>dvk = +'C2060E'."
+                    DV_82018EFF77>dvk = +'82018EFF77'.
+                    DV_C2018EFF77>dvk = +'C2018EFF77'.
+                    DV_82028EFF77>dvk = +'82028EFF77'.
+                    DV_C2028EFF77>dvk = +'C2028EFF77'.
+                    DV_82038EFF77>dvk = +'82038EFF77'.
+                    DV_C2038EFF77>dvk = +'C2038EFF77'.
+                    DV_82048EFF77>dvk = +'82048EFF77'.
+                    DV_C2048EFF77>dvk = +'C2048EFF77'.
+                    DV_82058EFF77>dvk = +'82058EFF77'.
+                    DV_C2058EFF77>dvk = +'C2058EFF77'.
+                    DV_82068EFF77>dvk = +'82068EFF77'.
+                    DV_C2068EFF77>dvk = +'C2068EFF77'."
         }
         field {
             name           = 'energy_delta_{storage_counter}'
@@ -410,9 +413,11 @@ driver {
             info           = 'Monthly energy delta.'
             vif_scaling    = Auto
             dif_signedness = Signed
+            null_raw       = 0x8000
             match {
                 measurement_type = Instantaneous
                 vif_range        = AnyEnergyVIF
+                add_combinable   = Synthetic
                 storage_nr       = 2,13
             }
         }
@@ -427,7 +432,7 @@ driver {
         test {
             args     = 'QQ1 qheatv2 68204641 NOKEY'
             telegram = 58449344414620684737780779414620689344470c0dff5f3500825a00000e0007c00dffff310803001f3c036800003e34310803000080008000800080008000800000931a92293128190c00002f02fd170000046d000f3235
-            json     = '{"_": "telegram","energy_delta_10_kwh":295.611111,"energy_delta_11_kwh":285.805556,"energy_delta_12_kwh":86.027778,"energy_delta_13_kwh":0,"energy_delta_2_kwh":-910.222222,"energy_delta_3_kwh":-910.222222,"energy_delta_4_kwh":-910.222222,"energy_delta_5_kwh":-910.222222,"energy_delta_6_kwh":-910.222222,"energy_delta_7_kwh":-910.222222,"energy_delta_8_kwh":0,"energy_delta_9_kwh":188.972222,"enhanced_id": "0C47449368204641","id": "68204641","media": "radio converter (meter side)","driver": "qheatv2","meter_datetime": "2025-05-18 15:00","name": "QQ1","status": "OK","target_date": "2025-04-30","target_kwh":856.416667,"target_year_date": "2024-12-31","target_year_kwh":188.972222,"timestamp": "1111-11-11T11:11:11Z","total_kwh": 856.416667}'
+            json     = '{"_": "telegram","energy_delta_10_kwh":295.611111,"energy_delta_11_kwh":285.805556,"energy_delta_12_kwh":86.027778,"energy_delta_13_kwh":0,"energy_delta_2_kwh":null,"energy_delta_3_kwh":null,"energy_delta_4_kwh":null,"energy_delta_5_kwh":null,"energy_delta_6_kwh":null,"energy_delta_7_kwh":null,"energy_delta_8_kwh":0,"energy_delta_9_kwh":188.972222,"enhanced_id": "0C47449368204641","id": "68204641","media": "radio converter (meter side)","driver": "qheatv2","meter_datetime": "2025-05-18 15:00","name": "QQ1","status": "OK","target_date": "2025-04-30","target_kwh":856.416667,"target_year_date": "2024-12-31","target_year_kwh":188.972222,"timestamp": "1111-11-11T11:11:11Z","total_kwh": 856.416667,"device_error_date":null}'
             fields   = 'QQ1;68204641;OK;856.416667;1111-11-11 11:11.11'
         }
         test {
@@ -442,13 +447,13 @@ driver {
             args     = 'QHeat55r qheatv2 68267443 NOKEY'
             comment  = 'Q Walk by telegram sent every 112 seconds'
             telegram = 5844934443742668483778_077943742668934448040DFF5F3500822A0000610107C006FFFF14000000FFFF000000003C32000000000080008000800080008000800080008000800080008000002F02FD170000046D1B0F3533
-            json     = '{"_": "telegram","energy_delta_10_kwh":-32768,"energy_delta_11_kwh":-32768,"energy_delta_12_kwh":-32768,"energy_delta_13_kwh":0,"energy_delta_2_kwh":-32768,"energy_delta_3_kwh":-32768,"energy_delta_4_kwh":-32768,"energy_delta_5_kwh":-32768,"energy_delta_6_kwh":-32768,"energy_delta_7_kwh":-32768,"energy_delta_8_kwh":-32768,"energy_delta_9_kwh":-32768,"enhanced_id": "0448449368267443","id": "68267443","media": "radio converter (meter side)","driver": "qheatv2","meter_datetime": "2025-03-21 15:27","name": "QHeat55r","status": "OK","target_date": "2025-02-28","target_kwh": 0,"target_year_date":null,"target_year_kwh": 0,"timestamp": "1111-11-11T11:11:11Z","total_kwh": 14}'
+            json     = '{"_": "telegram","energy_delta_10_kwh":null,"energy_delta_11_kwh":null,"energy_delta_12_kwh":null,"energy_delta_13_kwh":0,"energy_delta_2_kwh":null,"energy_delta_3_kwh":null,"energy_delta_4_kwh":null,"energy_delta_5_kwh":null,"energy_delta_6_kwh":null,"energy_delta_7_kwh":null,"energy_delta_8_kwh":null,"energy_delta_9_kwh":null,"enhanced_id": "0448449368267443","id": "68267443","media": "radio converter (meter side)","driver": "qheatv2","meter_datetime": "2025-03-21 15:27","name": "QHeat55r","status": "OK","target_date": "2025-02-28","target_kwh": 0,"target_year_date":null,"target_year_kwh": 0,"timestamp": "1111-11-11T11:11:11Z","total_kwh": 14,"device_error_date":null}'
             fields   = 'QHeat55r;68267443;OK;14;1111-11-11 11:11.11'
         }
         test {
             args     = 'QQA qheatv2 67958979 NOKEY'
             telegram = 58449344798995673E377807797989956793443E040DFF5F3500827D0000810007C006FFFF531100003F3C490900005F318010000083003C0022000B0000000000000000000A002B00510083002F02FD170000046D16085832
-            json     = '{"_": "telegram","energy_delta_10_kwh":10,"energy_delta_11_kwh":43,"energy_delta_12_kwh":81,"energy_delta_13_kwh":131,"energy_delta_2_kwh":131,"energy_delta_3_kwh":60,"energy_delta_4_kwh":34,"energy_delta_5_kwh":11,"energy_delta_6_kwh":0,"energy_delta_7_kwh":0,"energy_delta_8_kwh":0,"energy_delta_9_kwh":0,"enhanced_id": "043E449367958979","id": "67958979","media": "radio converter (meter side)","driver": "qheatv2","meter_datetime": "2026-02-24 08:22","name": "QQA","status": "OK","target_date": "2026-01-31","target_kwh":1080,"target_year_date": "2025-12-31","target_year_kwh":949,"timestamp": "1111-11-11T11:11:11Z","total_kwh": 1153}'
+            json     = '{"_": "telegram","energy_delta_10_kwh":10,"energy_delta_11_kwh":43,"energy_delta_12_kwh":81,"energy_delta_13_kwh":131,"energy_delta_2_kwh":131,"energy_delta_3_kwh":60,"energy_delta_4_kwh":34,"energy_delta_5_kwh":11,"energy_delta_6_kwh":0,"energy_delta_7_kwh":0,"energy_delta_8_kwh":0,"energy_delta_9_kwh":0,"enhanced_id": "043E449367958979","id": "67958979","media": "radio converter (meter side)","driver": "qheatv2","meter_datetime": "2026-02-24 08:22","name": "QQA","status": "OK","target_date": "2026-01-31","target_kwh":1080,"target_year_date": "2025-12-31","target_year_kwh":949,"timestamp": "1111-11-11T11:11:11Z","total_kwh": 1153,"device_error_date":null}'
             fields   = 'QQA;67958979;OK;1153;1111-11-11 11:11.11'
         }
         test {
@@ -468,14 +473,14 @@ driver {
             comment  = 'Q heat 5.5 behind a radio converter: the walk-by block must be decrypted with the meter identity from the 0779 record (type 04), not with the dll address of the converter (type 37). Telegram and key from issue #2100, the meter display shows 5 kWh.'
             args     = 'QHeat55w qheatv2 68750153 CA7972242CA575C50CEB38FAD70AD169'
             telegram = 58449344530175683F377807795301756893443F040DFF5F3500822C003555280D40FBA8998C9FE06BD8CD6796ED62F9C8B2CAE1A80D6166007C446865E9502913B1DC1EE820986D102033CE54B902FD170000046D22105639
-            json     = '{"_":"telegram","driver":"qheatv2","energy_delta_10_kwh":-32768,"energy_delta_11_kwh":0,"energy_delta_12_kwh":2,"energy_delta_13_kwh":1,"energy_delta_2_kwh":-32768,"energy_delta_3_kwh":-32768,"energy_delta_4_kwh":-32768,"energy_delta_5_kwh":-32768,"energy_delta_6_kwh":-32768,"energy_delta_7_kwh":-32768,"energy_delta_8_kwh":-32768,"energy_delta_9_kwh":-32768,"enhanced_id":"043F449368750153","id":"68750153","media":"radio converter (meter side)","meter_datetime":"2026-09-22 16:34","name":"QHeat55w","status":"OK","target_date":"2026-08-31","target_kwh":3,"target_year_date":null,"target_year_kwh":0,"timestamp":"1111-11-11T11:11:11Z","total_kwh":5}'
+            json     = '{"_":"telegram","driver":"qheatv2","energy_delta_10_kwh":null,"energy_delta_11_kwh":0,"energy_delta_12_kwh":2,"energy_delta_13_kwh":1,"energy_delta_2_kwh":null,"energy_delta_3_kwh":null,"energy_delta_4_kwh":null,"energy_delta_5_kwh":null,"energy_delta_6_kwh":null,"energy_delta_7_kwh":null,"energy_delta_8_kwh":null,"energy_delta_9_kwh":null,"enhanced_id":"043F449368750153","id":"68750153","media":"radio converter (meter side)","meter_datetime":"2026-09-22 16:34","name":"QHeat55w","status":"OK","target_date":"2026-08-31","target_kwh":3,"target_year_date":null,"target_year_kwh":0,"timestamp":"1111-11-11T11:11:11Z","total_kwh":5,"device_error_date":null}'
             fields   = 'QHeat55w;68750153;OK;5;1111-11-11 11:11.11'
         }
         test {
             args     = 'RealKeyHeat qheatv2 68369440 31E7AEDAE4B659172F4D4ED99DD7AA52'
             comment  = 'Real encrypted Q Heat 5.5 walk-by block with the real key that the meter owner published in issue #1497, module version 0x3f: proves the AES path end-to-end with genuine key material. The fail-closed counterpart without a key is covered by HeatEnc55. The expected total was 3052 until the walk-by IV was built from the meter identity instead of the converter address, which changes exactly the low byte of the total.'
             telegram = 58449344409436683F377807794094366893443F040DFF5F350082110035D3B5EA13344D42345FD6C9B468DC8A7FC0A56DCECD9861481F7C87A367564D55E1576B5A9B00E00CF10466C038D6393902FD170000046D00135832
-            json     = '{"_":"telegram","driver":"qheatv2","energy_delta_10_kwh":364,"energy_delta_11_kwh":370,"energy_delta_12_kwh":354,"energy_delta_13_kwh":334,"energy_delta_2_kwh":-32768,"energy_delta_3_kwh":-32768,"energy_delta_4_kwh":-32768,"energy_delta_5_kwh":0,"energy_delta_6_kwh":0,"energy_delta_7_kwh":517,"energy_delta_8_kwh":457,"energy_delta_9_kwh":375,"enhanced_id":"043F449368369440","id":"68369440","media":"radio converter (meter side)","meter_datetime":"2026-02-24 19:00","name":"RealKeyHeat","status":"OK","target_date":"2026-01-31","target_kwh":2771,"target_year_date":"2025-12-31","target_year_kwh":2437,"timestamp":"1111-11-11T11:11:11Z","total_kwh":3061}'
+            json     = '{"_":"telegram","driver":"qheatv2","energy_delta_10_kwh":364,"energy_delta_11_kwh":370,"energy_delta_12_kwh":354,"energy_delta_13_kwh":334,"energy_delta_2_kwh":null,"energy_delta_3_kwh":null,"energy_delta_4_kwh":null,"energy_delta_5_kwh":0,"energy_delta_6_kwh":0,"energy_delta_7_kwh":517,"energy_delta_8_kwh":457,"energy_delta_9_kwh":375,"enhanced_id":"043F449368369440","id":"68369440","media":"radio converter (meter side)","meter_datetime":"2026-02-24 19:00","name":"RealKeyHeat","status":"OK","target_date":"2026-01-31","target_kwh":2771,"target_year_date":"2025-12-31","target_year_kwh":2437,"timestamp":"1111-11-11T11:11:11Z","total_kwh":3061,"device_error_date":null}'
             fields   = 'RealKeyHeat;68369440;OK;3061;1111-11-11 11:11.11'
         }
         test {
@@ -519,6 +524,13 @@ driver {
             telegram    = 4144934411111111483772111111119344480cce0000200c0d100604004c0d00000000426cffffcc080d29120100c2086c5f3702fd170000326cffff046d2a105538
             json        = '{"_": "telegram","device_error_date":null,"id": "11111111","media": "heat volume at inlet","driver": "qheatv2","meter_datetime": "2026-08-21 16:42","name": "QQC","status": "OK","target_date": "2026-07-31","target_kwh":311.916667,"target_year_date":null,"target_year_kwh": 0,"timestamp": "1111-11-11T11:11:11Z","total_kwh":1128.055556}'
             fields      = 'QQC;11111111;OK;1128.055556;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'QHeatErrorDate qheatv2 68267443 NOKEY'
+            comment  = 'The QHeat55r walk-by telegram with the error date set to 2021-07-12 (AC27). No real walk-by with an error date is known.'
+            telegram = 5844934443742668483778077943742668934448040DFF5F3500822A0000610107C006AC2714000000FFFF000000003C32000000000080008000800080008000800080008000800080008000002F02FD170000046D1B0F3533
+            json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"qheatv2","name":"QHeatErrorDate","id":"68267443","device_error_date":"2021-07-12","energy_delta_10_kwh":null,"energy_delta_11_kwh":null,"energy_delta_12_kwh":null,"energy_delta_13_kwh":0,"energy_delta_2_kwh":null,"energy_delta_3_kwh":null,"energy_delta_4_kwh":null,"energy_delta_5_kwh":null,"energy_delta_6_kwh":null,"energy_delta_7_kwh":null,"energy_delta_8_kwh":null,"energy_delta_9_kwh":null,"target_kwh":0,"target_date":"2025-02-28","target_year_kwh":0,"target_year_date":null,"total_kwh":14,"enhanced_id":"0448449368267443","meter_datetime":"2025-03-21 15:27","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'QHeatErrorDate;68267443;OK;14;1111-11-11 11:11.11'
         }
     }
 }

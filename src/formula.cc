@@ -33,6 +33,7 @@ NumericFormula::~NumericFormula() { }
 NumericFormulaConstant::~NumericFormulaConstant() { }
 NumericFormulaMeterField::~NumericFormulaMeterField() { }
 NumericFormulaDVEntryField::~NumericFormulaDVEntryField() { }
+NumericFormulaDVEntryValue::~NumericFormulaDVEntryValue() { }
 NumericFormulaPair::~NumericFormulaPair() { }
 NumericFormulaAddition::~NumericFormulaAddition() { }
 NumericFormulaSubtraction::~NumericFormulaSubtraction() { }
@@ -94,6 +95,23 @@ double NumericFormulaDVEntryField::calculate(SIUnit to_si_unit)
 
     double r {};
     counter_si_unit.convertTo(val, to_si_unit, &r);
+    return r;
+}
+
+double NumericFormulaDVEntryValue::calculate(SIUnit to_si_unit)
+{
+    DVEntry *dve = formula()->dventry();
+    if (dve == NULL) return std::numeric_limits<double>::quiet_NaN();
+
+    // The value of the matched dventry, scaled by its VIF, in the default unit of the VIF.
+    double val {};
+    if (!dve->extractDouble(&val, true, false)) return std::numeric_limits<double>::quiet_NaN();
+
+    Unit vif_unit = toDefaultUnit(dve->vif);
+    if (vif_unit == Unit::Unknown) return std::numeric_limits<double>::quiet_NaN();
+
+    double r {};
+    if (!toSIUnit(vif_unit).convertTo(val, to_si_unit, &r)) return std::numeric_limits<double>::quiet_NaN();
     return r;
 }
 
@@ -262,7 +280,7 @@ double NumericFormulaShiftRight::calculate(SIUnit to_siunit)
 
 double NumericFormulaEQ::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l == r) ? 1.0 : 0.0;
@@ -270,7 +288,7 @@ double NumericFormulaEQ::calculate(SIUnit to_siunit)
 
 double NumericFormulaNEQ::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l != r) ? 1.0 : 0.0;
@@ -278,7 +296,7 @@ double NumericFormulaNEQ::calculate(SIUnit to_siunit)
 
 double NumericFormulaLT::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l < r) ? 1.0 : 0.0;
@@ -286,7 +304,7 @@ double NumericFormulaLT::calculate(SIUnit to_siunit)
 
 double NumericFormulaGT::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l > r) ? 1.0 : 0.0;
@@ -294,7 +312,7 @@ double NumericFormulaGT::calculate(SIUnit to_siunit)
 
 double NumericFormulaLTE::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l <= r) ? 1.0 : 0.0;
@@ -302,7 +320,7 @@ double NumericFormulaLTE::calculate(SIUnit to_siunit)
 
 double NumericFormulaGTE::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l >= r) ? 1.0 : 0.0;
@@ -449,6 +467,7 @@ double Token::val(const string &s)
         struct tm time {};
         char *ok = strptime(v.c_str(), "'%Y-%m-%d %H:%M:%S'", &time);
         if (!ok) ok = strptime(v.c_str(), "'%Y-%m-%dT%H:%M:%SZ'", &time);
+        time.tm_isdst = -1;
         time_t epoch = mktime(&time);
         double result = (double)epoch;
         return result;
@@ -1594,7 +1613,13 @@ void FormulaImplementation::handleField(Token *field)
 
     DVEntryCounterType dve = toDVEntryCounterType(field_name);
 
-    if (dve != DVEntryCounterType::UNKNOWN)
+    if (vname == "value")
+    {
+        debug("(formula) handle dventry value into %s\n", unitToStringLowerCase(named_unit).c_str());
+
+        doDVEntryValue(named_unit);
+    }
+    else if (dve != DVEntryCounterType::UNKNOWN)
     {
         debug("(formula) handle dventry field %s into %s %s\n", field_name.c_str(), vname.c_str(),
               unitToStringLowerCase(named_unit).c_str());
@@ -1993,6 +2018,11 @@ void FormulaImplementation::doDVEntryField(Unit u, DVEntryCounterType ct)
     pushOp(new NumericFormulaDVEntryField(this, Unit::COUNTER, ct));
 }
 
+void FormulaImplementation::doDVEntryValue(Unit u)
+{
+    pushOp(new NumericFormulaDVEntryValue(this, u));
+}
+
 Formula *newFormula()
 {
     return new FormulaImplementation();
@@ -2143,6 +2173,16 @@ string NumericFormulaDVEntryField::str()
 string NumericFormulaDVEntryField::tree()
 {
     return string("<DVENTRY ")+toString(counter_)+"> ";
+}
+
+string NumericFormulaDVEntryValue::str()
+{
+    return "value_"+unitToStringLowerCase(unit_);
+}
+
+string NumericFormulaDVEntryValue::tree()
+{
+    return string("<DVENTRY value> ");
 }
 
 void FormulaImplementation::pushOp(NumericFormula *nf)

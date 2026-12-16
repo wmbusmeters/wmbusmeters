@@ -1075,6 +1075,28 @@ void test_ixmlparser()
                   &dv_entries, testnr);
 
     tst_double(dv_entries, "0413", 270.133, testnr);
+
+    // The VIF of an ixml value is stored without the extension bits of the key and with combinables
+    testnr = 2;
+    dv_entries.clear();
+    tst_ixmlparse("0300FFFF",
+                  "decode = delta, flags. -hex  = ['A'-'F';'0'-'9']. -byte = hex, hex. -word = byte, byte. "
+                  "delta = word, @DV_8201EEFF77. flags = word, @DV_02FDB13C. "
+                  "DV_8201EEFF77>dvk=+'8201EEFF77'. DV_02FDB13C>dvk=+'02FDB13C'.",
+                  &dv_entries, testnr);
+
+    DVEntry *delta = dv_entries.count("8201EEFF77") ? &dv_entries["8201EEFF77"].second : NULL;
+    if (!delta || !(delta->vif == Vif(0x6e)) || delta->storage_nr != StorageNr(2) ||
+        delta->combinable_vifs != set<VIFCombinable>{ VIFCombinable::Synthetic })
+    {
+        printf("ERROR test_ixmlparser %d: 8201EEFF77 should be storage 2 vif 6e with Synthetic\n", testnr);
+    }
+    DVEntry *flags = dv_entries.count("02FDB13C") ? &dv_entries["02FDB13C"].second : NULL;
+    if (!flags || !(flags->vif == Vif(0x7d31)) ||
+        flags->combinable_vifs != set<VIFCombinable>{ VIFCombinable::BackwardFlow })
+    {
+        printf("ERROR test_ixmlparser %d: 02FDB13C should be vif 7d31 with BackwardFlow\n", testnr);
+    }
 }
 
 void test_devices()
@@ -3024,6 +3046,25 @@ void test_dvs()
     {
         printf("ERROR test_dvs 4 expected \"Manufacturer specific\" got \"%s\"\n", mfct.c_str());
     }
+
+    // A key with a two byte combinable VIF (7F77 Synthetic), as written by an ixml grammar:
+    // storage 2, HCA with the extension bit (EE), Synthetic.
+    DifVifKey syn("8201EEFF77");
+    if (syn.dif() != 0x82 || syn.storageNr() != StorageNr(2) || syn.vif() != 0xee ||
+        !syn.hasDifes() || !syn.hasVifes())
+    {
+        printf("ERROR test_dvs 5 dif %02x storage %d vif %02x\n",
+               syn.dif(), (int)syn.storageNr().uint64Value(), syn.vif());
+    }
+    if (syn.combinables() != set<VIFCombinable>{ VIFCombinable::Synthetic } ||
+        syn.combinablesRaw() != set<uint16_t>{ 0x7f77 })
+    {
+        printf("ERROR test_dvs 6 expected the combinable Synthetic (7f77)\n");
+    }
+    if (dvk.combinables().size() != 0 || dvk.combinablesRaw().size() != 0)
+    {
+        printf("ERROR test_dvs 7 expected no combinables in 0B2B\n");
+    }
 }
 
 void test_ascii_detection()
@@ -3969,6 +4010,7 @@ double totime(int year, int month = 1, int day = 1, int hour = 0, int min = 0, i
     date.tm_hour = hour;
     date.tm_min = min;
     date.tm_sec = sec;
+    date.tm_isdst = -1;
 
     // This t timestamp is dependent on the local time zone.
     time_t t = mktime(&date);
@@ -4064,6 +4106,20 @@ void test_formulas_datetimes()
     test_datetime(f.get(), "'2001-02-28' -12month", 2000, 2, 29);
     // 2100 is not a leap year since %100=0 and not overriden %400 != 0.
     test_datetime(f.get(), "'2000-02-29' +(12month * 100counter)", 2100,2,28);
+
+    // Keep the local time when the result is on the other side of a dst change.
+    test_datetime(f.get(), "mkdate(2022counter, 12counter, 31counter) - 5month", 2022, 7, 31);
+    test_datetime(f.get(), "'2022-07-31' + 5month", 2022, 12, 31);
+
+    // Comparisons are done in the unit of the left side, here two dates.
+    string c = "('2022-12-31' - 5month) == '2022-07-31'";
+    f->clear();
+    f->parse(NULL, c);
+    double v = f->calculate(Unit::COUNTER);
+    if (v != 1.0)
+    {
+        printf("ERROR when calculating:\n%s\nExpected: 1 but got: %g\n", c.c_str(), v);
+    }
 }
 
 void test_formulas_parsing_1()
@@ -4233,6 +4289,25 @@ void test_formulas_dventries()
                v);
     }
 
+
+    // value_hca is the value of the dventry itself, here a signed int16 -27 hca.
+    string val = "E5FF";
+    DVEntry hca(0, DifVifKey("026E"), MeasurementType::Instantaneous, Vif(0x6e),
+                set<VIFCombinable>(), set<uint16_t>(), StorageNr(2), TariffNr(0), SubUnitNr(0), val);
+
+    s = "value_hca + 30hca";
+    f->parse(NULL, s);
+
+    f->setDVEntry(&hca);
+    v = f->calculate(Unit::HCA);
+
+    if (v != 3.0)
+    {
+        printf("ERROR when calculating:\n%s\nExpected: %g but got: %g\n",
+               s.c_str(),
+               3.0,
+               v);
+    }
 }
 
 void test_formulas_stringinterpolation()

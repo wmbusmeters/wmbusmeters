@@ -212,7 +212,7 @@ driver {
             readable_string   = Normal    // Normal|Reversed — byte order for text fields
             force_scale       = 0.001     // override the VIF-derived scale factor
             force_unit        = gcal      // override the VIF-derived unit
-            null_value        = 0xffff    // treat this raw value as null in output
+            null_raw          = 0x8000    // the raw data bytes (little endian, before decoding/scaling) that mean no data, printed as null
             calculate         = 'expr'    // formula expression (see Formula System below)
             match_entire_payload = true   // rare: parse raw mfct payload as ixml
             attributes        = STATUS    // comma-separated PrintProperty flags:
@@ -292,7 +292,7 @@ driver {
 - The string "target" is used for the measurement at the end of the previous billing period. Typically
 the end of the previous month. So `total` `Volume` defaults to `total_m3` and means the instantaneous/current meter value, whereas the `target` `Volume` defaults to `target_m3` and means the meter measurement when the previous month switch the to the current month. The target is used for billing and can be collected at any time during the next month.
 - `force_scale` overrides the scale factor normally derived from the VIF byte. Use it when a meter encodes a value with a non-standard scale (e.g. `force_scale = 0.001` when the meter sends milliwatts but the VIF says watts).
-- `null_value` specifies a raw numeric value that should be treated as missing/null in output (e.g. `null_value = -327.68` for a sensor that uses that sentinel when disconnected).
+- `null_raw` specifies the raw data that means no data, printed as null. It is the data bytes of the record read as a little endian unsigned integer, before any BCD decoding, VIF scaling or unit conversion, e.g. `null_raw = 0x8000` for an int16 or `null_raw = 0xAAAAAAAA` for a BCD.
 - `mfct_tpl_status_bits` decodes manufacturer-specific error flags in the transport-layer header byte. The result is automatically merged into any `STATUS`/`INCLUDE_TPL_STATUS` field.
 - `lookup { pre_shift_right = N }` right-shifts the raw value by `N` bits before `mask_bits`/`map` matching. Use it to reuse the same `map{}` table (eg. a duration-bucket encoding) at several different bit offsets within the same status word instead of duplicating the table once per offset.
 - `driver { templates { template_field { name = foo  lookup { ... } } } }` declares a reusable field template; a `field { template = foo ... }` starts from that template's `lookup{}` and can override individual properties (eg. `pre_shift_right`, `mask_bits`). The template's `map{}` entries are inherited and merged with any the field declares itself: a field's own `map{}` entry for a given `bit`/`value` wins over the template's, entries for bits/values the field doesn't mention are still taken from the template. Only `lookup{}` is templated — `name`, `quantity`, `info`, `match`, `attributes` etc. must always be declared on the field itself.
@@ -333,7 +333,11 @@ Every literal and field reference carries a unit. Units are written directly aft
 
 Operators (standard C precedence): `+`, `-`, `*`, `/`, `%`, `>>`, `<<`, `==`, `!=`, `<`, `>`, `<=`, `>=`. Parentheses for grouping. `sqrt(expr)` is the only built-in function.
 
+Comparisons convert the right side to the unit of the left side, so that, e.g., two dates can be compared.
+
 Field references are bare names of other fields defined in the same driver, e.g. `total_m3`, `packed_raw_counter`. The referenced field's current value (with its unit) is substituted.
+
+A field with both `calculate` and `match` is calculated for each matched DV entry. Its formula can use `storage_counter`, `tariff_counter` and `subunit_counter` of that entry, and `value_<unit>`, e.g. `value_hca`, is the value of the entry itself, signed and scaled by its VIF. A `null_raw` is checked against the raw data of that entry. Referenced fields must be defined earlier in the driver.
 
 ### String interpolation in field names
 
