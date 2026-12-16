@@ -86,6 +86,20 @@ struct NumericFormulaDVEntryField : public NumericFormula
     DVEntryCounterType counter_;
 };
 
+struct NumericFormulaDVEntryValue : public NumericFormula
+{
+    NumericFormulaDVEntryValue(FormulaImplementation *f, Unit u) : NumericFormula(f, u), unit_(u) {}
+
+    double calculate(SIUnit to);
+    std::string str();
+    std::string tree();
+    ~NumericFormulaDVEntryValue();
+
+    private:
+
+    Unit unit_;
+};
+
 struct NumericFormulaPair : public NumericFormula
 {
     NumericFormulaPair(FormulaImplementation *f, SIUnit siu,
@@ -480,6 +494,8 @@ struct FormulaImplementation : public Formula
     void doMeterField(Unit u, FieldInfo *fi);
     // Pushes a dve entry field read on the formula builder stack.
     void doDVEntryField(Unit u, DVEntryCounterType ct);
+    // Pushes the value of the dve entry itself on the formula builder stack.
+    void doDVEntryValue(Unit u);
     // Pops the two top nodes of the formula builder stack and pushes an addition on the formula builder stack.
     // The target unit will be the supplied to unit.
     void doAddition(const SIUnit &to);

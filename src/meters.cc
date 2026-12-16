@@ -3379,6 +3379,11 @@ void FieldInfo::performExtraction(Meter *m, Telegram *t, DVEntry *dve)
     }
     else if (hasFormula())
     {
+        if (dve != NULL && isNullRawValue(dve))
+        {
+            m->setNumericValue(this, dve, displayUnit(), NAN);
+            return;
+        }
         double value = formula_->calculate(displayUnit(), dve, m);
         m->setNumericValue(this, dve, displayUnit(), value);
     }

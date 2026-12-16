@@ -345,6 +345,8 @@ Comparisons convert the right side to the unit of the left side, so that, e.g., 
 
 Field references are bare names of other fields defined in the same driver, e.g. `total_m3`, `packed_raw_counter`. The referenced field's current value (with its unit) is substituted.
 
+A field with both `calculate` and `match` is calculated for each matched DV entry. Its formula can use `storage_counter`, `tariff_counter` and `subunit_counter` of that entry, and `value_<unit>`, e.g. `value_hca`, is the value of the entry itself, signed and scaled by its VIF. A `null_raw_value` is checked against the raw data of that entry. Referenced fields must be defined earlier in the driver.
+
 ### String interpolation in field names
 
 A field `name` can contain `{formula}` — the result is evaluated and substituted at runtime to generate dynamic field names:
