@@ -44,6 +44,7 @@ METER_TOTAL_ENERGY_PRODUCTION_TARIFF_2_KWH
 METER_TOTAL_ENERGY_PRODUCTION_TARIFF_3_KWH
 METER_MAX_POWER_CONSUMPTION_KW
 METER_ABSOLUTE_MAX_POWER_CONSUMPTION_KW
+METER_POWER_LIMITER_THRESHOLD_KW
 METER_TOTAL_ENERGY_CONSUMPTION_TARIFF_4_KWH
 METER_TOTAL_ENERGY_PRODUCTION_TARIFF_4_KWH
 METER_TOTAL_REACTIVE_ENERGY_INDUCTIVE_KVARH
@@ -105,7 +106,8 @@ cat <<EOF | sort > $TEST/test_expected.txt
   total_energy_production_tariff_2_kwh  The total energy production recorded by this meter on tariff 2.
   total_energy_production_tariff_3_kwh  The total energy production recorded by this meter on tariff 3.
               max_power_consumption_kw  The maximum demand indicator (maximum 15-min average power consumption recorded this month).
-     absolute_max_power_consumption_kw  The maximum demand indicator for all times?
+     absolute_max_power_consumption_kw  Deprecated.
+            power_limiter_threshold_kw  The currently active power limit configured by the utility (OBIS 1-0:15.35.0). If consumption within the 15-minute integration period exceeds this threshold, the meter opens its built-in disconnector. A value of 0 indicates that no limiting mode is active.
  total_energy_consumption_tariff_4_kwh  The total energy consumption recorded by this meter on tariff 4.
   total_energy_production_tariff_4_kwh  The total energy production recorded by this meter on tariff 4.
  total_reactive_energy_inductive_kvarh  The total inductive reactive energy recorded by this meter.
