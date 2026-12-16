@@ -4289,6 +4289,25 @@ void test_formulas_dventries()
                v);
     }
 
+
+    // value_hca is the value of the dventry itself, here a signed int16 -27 hca.
+    string val = "E5FF";
+    DVEntry hca(0, DifVifKey("026E"), MeasurementType::Instantaneous, Vif(0x6e),
+                set<VIFCombinable>(), set<uint16_t>(), StorageNr(2), TariffNr(0), SubUnitNr(0), val);
+
+    s = "value_hca + 30hca";
+    f->parse(NULL, s);
+
+    f->setDVEntry(&hca);
+    v = f->calculate(Unit::HCA);
+
+    if (v != 3.0)
+    {
+        printf("ERROR when calculating:\n%s\nExpected: %g but got: %g\n",
+               s.c_str(),
+               3.0,
+               v);
+    }
 }
 
 void test_formulas_stringinterpolation()

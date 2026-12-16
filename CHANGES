@@ -99,6 +99,9 @@ when the result is on the other side of a DST change.
 Formulas can compare dates now, the comparisons used to convert both sides
 to a counter.
 
+A calculated field with a matcher can use the value of the matched DV entry
+as value_<unit>, e.g., value_hca, and null_raw works for such fields, too.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.

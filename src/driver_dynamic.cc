@@ -708,6 +708,10 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
                     match,
                     display_unit
                     );
+                if (has_null_raw)
+                {
+                    dd->lastAddedField()->setNullRaw(null_raw);
+                }
             }
         }
         dd->lastAddedField()->setChange(change);
