@@ -4010,6 +4010,7 @@ double totime(int year, int month = 1, int day = 1, int hour = 0, int min = 0, i
     date.tm_hour = hour;
     date.tm_min = min;
     date.tm_sec = sec;
+    date.tm_isdst = -1;
 
     // This t timestamp is dependent on the local time zone.
     time_t t = mktime(&date);
@@ -4105,6 +4106,10 @@ void test_formulas_datetimes()
     test_datetime(f.get(), "'2001-02-28' -12month", 2000, 2, 29);
     // 2100 is not a leap year since %100=0 and not overriden %400 != 0.
     test_datetime(f.get(), "'2000-02-29' +(12month * 100counter)", 2100,2,28);
+
+    // Keep the local time when the result is on the other side of a dst change.
+    test_datetime(f.get(), "mkdate(2022counter, 12counter, 31counter) - 5month", 2022, 7, 31);
+    test_datetime(f.get(), "'2022-07-31' + 5month", 2022, 12, 31);
 }
 
 void test_formulas_parsing_1()
