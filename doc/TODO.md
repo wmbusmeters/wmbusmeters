@@ -276,3 +276,38 @@ build/wmbusmeters --format=json 49449344029022323608780dff5f350082ed00000f0007b0
 ```
 
 (issue #2096)
+
+## Formulas ignore operator precedence
+
+AGENTS.md says that formulas use standard C precedence, but `1 + 2 * 3` is calculated as
+`(1 + 2) * 3`:
+
+```sh
+build/wmbusmeters --format=json --calculate_x_counter='1counter + 2counter * 3counter' \
+    1844AE4C4455223368077A55000000_041389E20100023B0000 MyMeter iperl 33225544 NOKEY
+# prints "x_counter":9, expected 7
+```
+
+So `mkdate(...) + 12counter * 1h` fails with "Cannot add [ut|PointInTime|1ut] to
+[counter|Dimensionless|1]!". The apator162 driver works around it with parentheses. Check
+which existing driver formulas depend on the current behaviour before fixing the parser.
+
+## Unknown parts of the apator162 telegram
+
+The apator162 grammar decodes the date time, the working days (43), the total (10) and the
+month end values (7x), but not:
+
+- the three status bytes after the date time, and the three bits between the month and
+  the year of the date time (always 4 so far);
+- the byte after 7x (01 in most telegrams, 19 in the has79 test);
+- the 8x records. In several 84 records the first two triplets decode as two date times
+  without year, in the same bit layout as the first three bytes of the meter date time,
+  with weekdays that fit a year, eg `84 0F7955 63824B 04060000` gives Tue 25 May 01:59 and
+  Tue 2 Nov 12:28 (both 2021). Perhaps the start and end of an alarm;
+- the A0 record, eg `A0 E5CDCB04`, and the two extra bytes after the checksum in the has80 test.
+
+See the records that are printed without a field:
+
+```sh
+build/wmbusmeters --analyze 3E4401062020202605077AAC0060852F2F0F5F6BAC9A18020043250284AF453788975917330000100EB602007101C4A50200177A0200A045F8D004FFFF00F1
+```
