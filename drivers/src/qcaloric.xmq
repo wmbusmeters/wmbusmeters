@@ -134,11 +134,11 @@ driver {
             // 9-byte proprietary header (skipped as quad, quad, byte):
             //   [0]   0x00     reserved
             //   [1]   0x82     wbdsId: Type 2 WalkByDataSet
-            //   [2]   counter  rolling transmission counter (increments each send)
+            //   [2]   counter  access number of the latest standard telegram
             //   [3]   0x00     reserved
             //   [4]   0x00     reserved
-            //   [5]   flags    device-specific status/flags (format unknown)
-            //   [6]   0x00/01  extra flag
+            //   [5]   seconds  countdown to the next standard telegram, low byte
+            //   [6]   seconds  ...high byte
             //   [7]   0x07     constant (possibly number of data records)
             //   [8]   0xB0     meter type: 0xB0=HCA, 0xC0=heat, 0xC1=warm/cold water
             // Byte [9] is the VIF (0x6E = HCA), which is matched below.
