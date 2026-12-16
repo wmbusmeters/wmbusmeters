@@ -90,6 +90,9 @@ it is printed as error_date in qcaloric and as device_error_date in qwaterv2 and
 qwaterv2: the monthly volume_delta of the walk-by history was ten times too small,
 the meter counts it in steps of 10 l.
 
+qcaloric: decode the 12-month history from the Qundis walk-by block.
+Issues #894 and #2096.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
