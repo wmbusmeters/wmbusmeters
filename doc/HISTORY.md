@@ -278,3 +278,10 @@ Every polled M-Bus meter was polled directly after wmbusmeters started, so a pro
 wmbusmeters, for example to use the serial port for something else, caused a full extra round of polling at
 each restart. The new meter file key `pollonstart` and the command line option `--pollonstart=` make the
 first poll wait a full pollinterval when set to false. The default is true, which keeps the old behaviour (#2198).
+
+## 2026-12: fmradio4 driver for Techem water meters version 0x52
+
+Techem's "FM radio 4" water meters (`TCH,52,62` and `TCH,52,72`) send a Techem specific T1 telegram
+that no driver detected (#1609, #2184). PR #2199 added the fmradio4 driver with the total in 0.1 m3.
+The driver now also decodes the target value, the target date and the meter date, using the same date
+layouts as other Techem meters; the target date carries the year, which matches the logged telegrams.

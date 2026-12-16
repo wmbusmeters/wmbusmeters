@@ -9,6 +9,9 @@ driver {
         mvt = TCH,52,62
         mvt = TCH,52,72
     }
+    library {
+        use = target_m3
+    }
     fields {
         field {
             name           = total
@@ -21,18 +24,110 @@ driver {
             }
         }
         field {
+            name           = target_date_raw
+            quantity       = Dimensionless
+            attributes     = HIDE
+            vif_scaling    = None
+            dif_signedness = Unsigned
+            match {
+                difvifkey = 02FD3A
+            }
+        }
+        field {
+            name           = meter_date_raw
+            quantity       = Dimensionless
+            attributes     = HIDE
+            vif_scaling    = None
+            dif_signedness = Unsigned
+            match {
+                difvifkey = 42FD3A
+            }
+        }
+        field {
+            name       = target_day
+            quantity   = Dimensionless
+            attributes = HIDE
+            calculate  = 'target_date_raw_counter & 31counter'
+        }
+        field {
+            name       = target_month
+            quantity   = Dimensionless
+            attributes = HIDE
+            calculate  = '(target_date_raw_counter >> 5counter) & 15counter'
+        }
+        field {
+            name       = target_year
+            quantity   = Dimensionless
+            attributes = HIDE
+            calculate  = '2000counter + (target_date_raw_counter >> 9counter)'
+        }
+        field {
+            name       = meter_day
+            quantity   = Dimensionless
+            attributes = HIDE
+            calculate  = '(meter_date_raw_counter >> 4counter) & 31counter'
+        }
+        field {
+            name       = meter_month
+            quantity   = Dimensionless
+            attributes = HIDE
+            calculate  = '(meter_date_raw_counter >> 9counter) & 15counter'
+        }
+        field {
+            name       = meter_year
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'The meter date has no year, it is the first date after the target date.'
+            calculate  = 'target_year_counter + ((meter_month_counter < target_month_counter) || ((meter_month_counter == target_month_counter) && (meter_day_counter < target_day_counter)))'
+        }
+        field {
+            name         = target
+            quantity     = PointInTime
+            display_unit = date
+            info         = 'The date of the target value. Perhaps the billing date, or the installation date for new meters.'
+            calculate    = 'mkdate(target_year_counter, target_month_counter, target_day_counter)'
+        }
+        field {
+            name         = meter
+            quantity     = PointInTime
+            display_unit = date
+            info         = 'The date of the last daily update of the total.'
+            calculate    = 'mkdate(meter_year_counter, meter_month_counter, meter_day_counter)'
+        }
+        field {
             name                 = mfct_specific_data
             quantity             = Text
             attributes           = HIDE
             match_entire_payload = true
-            ixml                 = "decode = frame.
-                                    frame = byte, byte, byte, byte, byte,
-                                            byte, byte, Total, byte*.
-                                    Total = word, @DV_total.
-                                    -hex  = ['A'-'F';'0'-'9'].
-                                    -byte = hex, hex.
-                                    -word = byte, byte.
-                                    DV_total>dvk = +'0215'."
+            /* The layout is the same as in other Techem meters (eg fhkvdataiii):
+               06, the target date (day:5 month:4 year:7 since 2000, from the least
+               significant bit), the target value, the meter date (4 unknown bits, day:5 month:4,
+               no year) and the total, both in 0.1 m3.
+               Open questions:
+               - Is the total the meter reading, or the consumption since the target date
+                 (as mkradio4 adds them)? The telegrams checked against the display all have
+                 target 0. Only the Warm3 test has a target above 0, and there the target and
+                 the total are both 1 (0.1 m3), with no display reading. A telegram with a
+                 target above 0 and a known display value would settle it.
+               - The first byte (always 06) is unknown.
+               - The two bytes after the total (always 0400) are unknown.
+               - The rest is unknown, perhaps history. Eg after 0400 the Cold test telegrams
+                 have 00 03 03 on 17 and 18 November and 01 03 03 on 19 November, when the
+                 total went from 3 to 4. Warm3 has 00 01 01. The rest is zeros.
+               - The 4 lowest bits of the meter date are always 0 so far. */
+            ixml = "decode = frame.
+                    frame = byte, TargetDate, Target, MeterDate, Total, byte*.
+                    TargetDate = word, @DV_target_date.
+                    Target = word, @DV_target.
+                    MeterDate = word, @DV_meter_date.
+                    Total = word, @DV_total.
+                    -hex  = ['A'-'F';'0'-'9'].
+                    -byte = hex, hex.
+                    -word = byte, byte.
+                    DV_target_date>dvk = +'02FD3A'.
+                    DV_target>dvk = +'4215'.
+                    DV_meter_date>dvk = +'42FD3A'.
+                    DV_total>dvk = +'0215'."
         }
     }
     tests {
@@ -40,43 +135,57 @@ driver {
             comment  = 'Issue 2184: cold water, 17 November 2026'
             args     = 'Cold fmradio4 21070144 NOKEY'
             telegram = 2F446850440107215272A2_066A3500001017030004000003030000000000000000000000000000000000000000000000
-            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-17","target_m3":0,"target_date":"2026-11-10","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
         }
         test {
             comment  = 'Issue 2184: cold water, 18 November 2026'
             args     = 'Cold fmradio4 21070144 NOKEY'
             telegram = 2F446850440107215272A2_066A3500002017030004000003030000000000000000000000000000000000000000000000
-            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-18","target_m3":0,"target_date":"2026-11-10","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
         }
         test {
             comment  = 'Issue 2184: cold water, 19 November 2026'
             args     = 'Cold fmradio4 21070144 NOKEY'
             telegram = 2F446850440107215272A2_066A3500003017040004000103030000000000000000000000000000000000000000000000
-            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.4,"timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-19","target_m3":0,"target_date":"2026-11-10","total_m3":0.4,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Cold;21070144;0.4;1111-11-11 11:11.11'
         }
         test {
             comment  = 'Issue 2184: warm water, 17 November 2026'
             args     = 'Warm fmradio4 21194664 NOKEY'
             telegram = 2F446850644619215262A2_066A3500001017000004000000000000000000000000000000000000000000000000000000
-            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-17","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
         }
         test {
             comment  = 'Issue 2184: warm water, 18 November 2026'
             args     = 'Warm fmradio4 21194664 NOKEY'
             telegram = 2F446850644619215262A2_066A3500002017000004000000000000000000000000000000000000000000000000000000
-            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-18","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
         }
         test {
             comment  = 'Issue 2184: warm water, 19 November 2026'
             args     = 'Warm fmradio4 21194664 NOKEY'
             telegram = 2F446850644619215262A2_066A3500003017000004000000000000000000000000000000000000000000000000000000
-            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-19","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'Issue 1609: warm water, logged 21 October 2025'
+            args     = 'Warm2 fmradio4 02338564 NOKEY'
+            telegram = 2F446850648533025262A2_06213300005035000004000000000000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm2","id":"02338564","meter_date":"2025-10-21","target_m3":0,"target_date":"2025-09-01","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Warm2;02338564;0;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'Issue 1609: warm water, logged 16 December 2025, target value 1 (0.1 m3).'
+            args     = 'Warm3 fmradio4 03798208 NOKEY'
+            telegram = 2F446850088279035262A2_06893301000039010004000001010000000000000000000000000000000000000000000000
+            json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm3","id":"03798208","meter_date":"2025-12-16","target_m3":0.1,"target_date":"2025-12-09","total_m3":0.1,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Warm3;03798208;0.1;1111-11-11 11:11.11'
         }
     }
 }

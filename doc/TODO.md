@@ -246,21 +246,6 @@ build/wmbusmeters --debug 'A=mbus:CMD(sleep 60)' 'B=mbus:CMD(sleep 3)'
 
 (issue #2162)
 
-## Techem water meters version 0x52 are not supported
-
-The Techem `TCH,52,72` (cold) and `TCH,52,62` (warm) water meters, "FM radio 4", send an
-unencrypted T1 telegram with CI `A2` that no driver detects; mkradio4 reads other offsets. The
-issue has a layout verified against the display: after CI, `06`, a set date (uint16, day = (v >>
-4) & 0x1F, month = (v >> 9) & 0x0F, year unknown), the value at that date, the current date, then
-the current total as uint16 in 0.1 m³ (it updates once a day at midnight), and probably history.
-
-```sh
-build/wmbusmeters --format=json 2F446850440107215272A2066A3500003017040004000103030000000000000000000000000000000000000000000000 W auto 21070144 NOKEY
-# meter detection could not find driver ... type: Cold water (0x72) ver: 0x52   (display: 0.401 m³, expected total 0.4)
-```
-
-(issue #2184)
-
 ## qcaloric ignores the monthly history of the walk-by block
 
 The Qundis Q caloric 5.5 (`QDS,36,08`) walk-by block (`0DFF5F`) carries 12 monthly words after

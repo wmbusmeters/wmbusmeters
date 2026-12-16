@@ -871,45 +871,59 @@ test {
     fields   = 'fio;25016914;TEMPORARY_ERROR;159.222;1111-11-11 11:11.11'
 }
 test {
+    comment  = 'Issue 1609: warm water, logged 16 December 2025, target value 1 (0.1 m3).'
+    args     = 'Warm3 fmradio4 03798208 NOKEY'
+    telegram = 2F446850088279035262A2_06893301000039010004000001010000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm3","id":"03798208","meter_date":"2025-12-16","target_m3":0.1,"target_date":"2025-12-09","total_m3":0.1,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Warm3;03798208;0.1;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 1609: warm water, logged 21 October 2025'
+    args     = 'Warm2 fmradio4 02338564 NOKEY'
+    telegram = 2F446850648533025262A2_06213300005035000004000000000000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm2","id":"02338564","meter_date":"2025-10-21","target_m3":0,"target_date":"2025-09-01","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Warm2;02338564;0;1111-11-11 11:11.11'
+}
+test {
     comment  = 'Issue 2184: warm water, 19 November 2026'
     args     = 'Warm fmradio4 21194664 NOKEY'
     telegram = 2F446850644619215262A2_066A3500003017000004000000000000000000000000000000000000000000000000000000
-    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-19","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Issue 2184: warm water, 18 November 2026'
     args     = 'Warm fmradio4 21194664 NOKEY'
     telegram = 2F446850644619215262A2_066A3500002017000004000000000000000000000000000000000000000000000000000000
-    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-18","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Issue 2184: warm water, 17 November 2026'
     args     = 'Warm fmradio4 21194664 NOKEY'
     telegram = 2F446850644619215262A2_066A3500001017000004000000000000000000000000000000000000000000000000000000
-    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-17","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Issue 2184: cold water, 19 November 2026'
     args     = 'Cold fmradio4 21070144 NOKEY'
     telegram = 2F446850440107215272A2_066A3500003017040004000103030000000000000000000000000000000000000000000000
-    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.4,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-19","target_m3":0,"target_date":"2026-11-10","total_m3":0.4,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Cold;21070144;0.4;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Issue 2184: cold water, 18 November 2026'
     args     = 'Cold fmradio4 21070144 NOKEY'
     telegram = 2F446850440107215272A2_066A3500002017030004000003030000000000000000000000000000000000000000000000
-    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-18","target_m3":0,"target_date":"2026-11-10","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Issue 2184: cold water, 17 November 2026'
     args     = 'Cold fmradio4 21070144 NOKEY'
     telegram = 2F446850440107215272A2_066A3500001017030004000003030000000000000000000000000000000000000000000000
-    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-17","target_m3":0,"target_date":"2026-11-10","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
 }
 test {
