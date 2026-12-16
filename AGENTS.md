@@ -333,6 +333,8 @@ Every literal and field reference carries a unit. Units are written directly aft
 
 Operators (standard C precedence): `+`, `-`, `*`, `/`, `%`, `>>`, `<<`, `==`, `!=`, `<`, `>`, `<=`, `>=`. Parentheses for grouping. `sqrt(expr)` is the only built-in function.
 
+Comparisons convert the right side to the unit of the left side, so that, e.g., two dates can be compared.
+
 Field references are bare names of other fields defined in the same driver, e.g. `total_m3`, `packed_raw_counter`. The referenced field's current value (with its unit) is substituted.
 
 ### String interpolation in field names

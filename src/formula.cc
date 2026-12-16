@@ -262,7 +262,7 @@ double NumericFormulaShiftRight::calculate(SIUnit to_siunit)
 
 double NumericFormulaEQ::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l == r) ? 1.0 : 0.0;
@@ -270,7 +270,7 @@ double NumericFormulaEQ::calculate(SIUnit to_siunit)
 
 double NumericFormulaNEQ::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l != r) ? 1.0 : 0.0;
@@ -278,7 +278,7 @@ double NumericFormulaNEQ::calculate(SIUnit to_siunit)
 
 double NumericFormulaLT::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l < r) ? 1.0 : 0.0;
@@ -286,7 +286,7 @@ double NumericFormulaLT::calculate(SIUnit to_siunit)
 
 double NumericFormulaGT::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l > r) ? 1.0 : 0.0;
@@ -294,7 +294,7 @@ double NumericFormulaGT::calculate(SIUnit to_siunit)
 
 double NumericFormulaLTE::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l <= r) ? 1.0 : 0.0;
@@ -302,7 +302,7 @@ double NumericFormulaLTE::calculate(SIUnit to_siunit)
 
 double NumericFormulaGTE::calculate(SIUnit to_siunit)
 {
-    SIUnit cu(Unit::COUNTER);
+    SIUnit cu = left_->siunit();
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     return (l >= r) ? 1.0 : 0.0;
