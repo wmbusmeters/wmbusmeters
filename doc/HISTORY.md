@@ -254,6 +254,12 @@ New makefiles build release, debug and asan variants after `./configure`, also w
 The xmq upgrade dropped the libxml2 dependency, 32 bit builds and format strings were fixed,
 compact frame crcs are verified, and BCD values with nondecimal digits are rejected.
 
+## 2026-11: oneshot with several meter ids
+
+A comma-separated list of meter ids counted as one meter, so `--oneshot` could stop
+after the first reading (#1344). It now waits for an update from each listed id.
+A wildcard alone still needs just one match.
+
 ## 2026-12: dll mvt detection and race fixes
 
 Auto detection tries the dll mvt before the tpl mvt, so that the new xeeny driver for the XEEny
