@@ -286,24 +286,8 @@ shared_ptr<Meter> CommandHandler::createMeterForTelegram(Telegram &t, const stri
         driver_name = resolveDriverName(t, driver_name);
     }
 
-    MeterInfo mi;
-    mi.key = key_hex;
-    mi.address_expressions.clear();
-    mi.address_expressions.push_back(AddressExpression(t.addresses.back()));
-    mi.identity_mode = IdentityMode::ID;
-    mi.driver_name = DriverName(driver_name);
-    mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning
-
-    DriverInfo di;
-    bool ok = lookupDriverInfo(mi.driver_name.str(), &di);
-    if (!ok)
-    {
-        *error = string("failed to create meter no such driver: ")+mi.driver_name.str();
-        return NULL;
-    }
-
-    shared_ptr<Meter> meter = createMeter(&mi);
-    if (meter == NULL) *error = "failed to create meter";
+    shared_ptr<Meter> meter = createMeterForAddress(t.addresses.back(), key_hex, driver_name);
+    if (meter == NULL) *error = "failed to create meter no such driver: "+driver_name;
     return meter;
 }
 

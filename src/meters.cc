@@ -3175,6 +3175,18 @@ shared_ptr<Meter> createMeter(MeterInfo *mi)
     return newm;
 }
 
+shared_ptr<Meter> createMeterForAddress(Address &address, const string &key, const string &driver_name)
+{
+    if (!lookupDriverInfo(driver_name)) return NULL;
+
+    MeterInfo mi;
+    mi.key = key;
+    mi.address_expressions.push_back(AddressExpression(address));
+    mi.driver_name = DriverName(driver_name);
+    mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning about poll interval.
+    return createMeter(&mi);
+}
+
 bool is_driver_and_extras(const string& t, DriverName *out_driver_name, string *out_extras)
 {
     // piigth(jump=foo)
