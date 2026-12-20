@@ -36,6 +36,8 @@ make test                          # Test the release build
 make testd                         # Test the debug build
 make testa                         # Test the asan build
 
+--oneshot now waits for every meter id in a comma-separated list (#1344).
+
 Fixed a crash when wired M-Bus meters were polled at the same time as a
 wireless meter was created from a template, issue #2201. Thanks BeamerE32!
 

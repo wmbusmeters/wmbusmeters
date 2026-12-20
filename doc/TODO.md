@@ -175,22 +175,6 @@ build/wmbusmeters --format=json 414493445727816746377257278167934446047C0000200C
 
 (issue #1497)
 
-## --oneshot stops after the first id of a meter with several ids
-
-`hasAllMetersReceivedATelegram` in `src/metermanager.cc` only checks that there are as many
-meters as meter templates and that each has an update. A meter configured with
-`id=32017520,32017521,...` is one template, so oneshot stops when the first of its ids has
-been heard. Expected: stop when every explicit id has been heard (a wildcard id can never be
-complete).
-
-```sh
-printf 'telegram=|1E44A511781820737B077A890010052F2F0413EED6030002FD1700002F2F2F|+0\ntelegram=|1E44A511791820737B077A890010052F2F0413EED6030002FD1700002F2F2F|+2\n' > simulation_oneshot.txt
-build/wmbusmeters --verbose --oneshot simulation_oneshot.txt W dme_07 73201878,73201879 NOKEY
-# (main) all meters have received at least one update, stopping.   after 73201878 only
-```
-
-(issue #1344)
-
 ## Meter file names are not sanitized
 
 `Printer::printFiles` in `src/printer.cc` builds the meter file name from the meter name (and id)
