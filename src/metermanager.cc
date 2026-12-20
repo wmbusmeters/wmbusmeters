@@ -379,7 +379,7 @@ public:
         analyze_verbose_ = verbose;
     }
 
-    string findBestNewStyleDriver(MeterInfo &mi,
+    string findBestNewStyleDriver(Address &address,
                                   int *best_length,
                                   int *best_understood,
                                   Telegram &t,
@@ -415,10 +415,7 @@ public:
             }
 
             debug("Testing driver %s...\n", driver_name.c_str());
-            mi.driver_name = driver_name;
-            mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning about poll inteval.
-
-            auto meter = createMeter(&mi);
+            auto meter = createMeterForAddress(address, analyze_key_, driver_name);
 
             bool match = false;
             vector<Address> addresses;
@@ -488,11 +485,7 @@ public:
                   "            --analyze\n");
         }
 
-        // Overwrite the id with the id from the telegram to be analyzed.
-        MeterInfo mi;
-        mi.key = analyze_key_;
-        mi.address_expressions.clear();
-        mi.address_expressions.push_back(AddressExpression(t.addresses.back()));
+        Address address = t.addresses.back();
 
         // This will be the driver that will actually decode and print with.
         string using_driver;
@@ -502,11 +495,9 @@ public:
         // Driver that understands most of the telegram content.
         int best_length = 0;
         int best_understood = 0;
-        string best_driver = findBestNewStyleDriver(mi, &best_length, &best_understood, t, about, input_frame, simulated, "");
+        string best_driver = findBestNewStyleDriver(address, &best_length, &best_understood, t, about, input_frame, simulated, "");
 
         if (best_driver == "") best_driver = "unknown";
-
-        mi.driver_name = DriverName(best_driver);
 
         // Default to best driver....
         using_driver = best_driver;
@@ -530,15 +521,13 @@ public:
 
         if (force_driver != "")
         {
-            using_driver = findBestNewStyleDriver(mi, &force_length, &force_understood, t, about, input_frame, simulated,
+            using_driver = findBestNewStyleDriver(address, &force_length, &force_understood, t, about, input_frame, simulated,
                                                   force_driver);
             using_length = force_length;
             using_understood = force_understood;
         }
 
-        mi.driver_name = using_driver;
-        mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning about poll inteval.
-        auto meter = createMeter(&mi);
+        auto meter = createMeterForAddress(address, analyze_key_, using_driver);
 
         assert(meter != NULL);
 

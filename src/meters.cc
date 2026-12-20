@@ -87,6 +87,7 @@ DriverInfo *lookupDriver(string name)
 
 vector<DriverInfo*> &allDrivers()
 {
+    verifyDriverLookupCreated();
     return *registered_drivers_list_;
 }
 
@@ -3176,6 +3177,18 @@ shared_ptr<Meter> createMeter(MeterInfo *mi)
             AddressExpression::concat(mi->address_expressions).c_str(),
             keymsg);
     return newm;
+}
+
+shared_ptr<Meter> createMeterForAddress(Address &address, const string &key, const string &driver_name)
+{
+    if (!lookupDriverInfo(driver_name)) return NULL;
+
+    MeterInfo mi;
+    mi.key = key;
+    mi.address_expressions.push_back(AddressExpression(address));
+    mi.driver_name = DriverName(driver_name);
+    mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning about poll interval.
+    return createMeter(&mi);
 }
 
 bool is_driver_and_extras(const string& t, DriverName *out_driver_name, string *out_extras)

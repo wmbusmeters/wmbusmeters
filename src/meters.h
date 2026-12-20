@@ -620,6 +620,9 @@ ReadableString toReadableString(std::string rs);
 struct Configuration;
 struct MeterInfo;
 std::shared_ptr<Meter> createMeter(MeterInfo *mi);
+// Create a meter that is never polled, to decode the telegrams from this address.
+// Returns NULL if the driver does not exist.
+std::shared_ptr<Meter> createMeterForAddress(Address &address, const std::string &key, const std::string &driver_name);
 
 const char *availableMeterTypes();
 
