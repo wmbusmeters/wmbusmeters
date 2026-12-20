@@ -1896,9 +1896,12 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
                 setStringValue("manufacture_y", tostrprintf("%d", manufacture_y), NULL);
             }
         }
-        else if (!t.beingAnalyzed())
+        else
         {
-            warning("(izar) Decoding PRIOS data failed. Ignoring telegram.\n");
+            // Without the decoded payload, the ixml fields would read the encrypted bytes as values.
+            t.decryption_failed = true;
+            if (out_analyzed != NULL) *out_analyzed = t;
+            if (!t.beingAnalyzed()) warning("(izar) Decoding PRIOS data failed. Ignoring telegram.\n");
             return false;
         }
     }
