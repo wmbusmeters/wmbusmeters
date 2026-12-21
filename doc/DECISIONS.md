@@ -273,3 +273,9 @@ decoded. A meter with a wildcard id gets no warning, since it listens to many me
 Only identical mvts conflict when drivers are loaded, so an exact mvt (SEN,99,07) and an
 overlapping wildcard mvt (SEN,*,07) are both registered whatever the load order. On the same
 level (dll, then tpl) auto detection prefers the mvt with fewest wildcards, then alphabetically.
+
+## D54 2026-12-21 The field setting decimals limits the printed decimals
+
+A numeric field prints at most `decimals` decimals (0-15, default 6 as before), but never more than the
+15 significant digits a double keeps exactly. It is printed with %.*f and trailing zeros removed, not
+%.15g, which would print small values with an exponent.

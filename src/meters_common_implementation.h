@@ -235,6 +235,7 @@ protected:
     void setNumericValue(FieldInfo *fi, DVEntry *dve, Unit u, double v);
     double getNumericValue(std::string vname, Unit u);
     double getNumericValue(FieldInfo *fi, Unit u);
+    FieldInfo *getNumericFieldInfo(std::string vname, Unit u);
     void setStringValue(std::string vname, std::string v, DVEntry *dve = NULL);
     void setStringValue(FieldInfo *fi, std::string v, DVEntry *dve);
     std::string getStringValue(FieldInfo *fi);

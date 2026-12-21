@@ -213,6 +213,8 @@ driver {
             force_scale       = 0.001     // override the VIF-derived scale factor
             force_unit        = gcal      // override the VIF-derived unit
             null_value        = 0xffff    // treat this raw value as null in output
+            decimals          = 15        // print at most this many decimals, 0-15 (default 6), but never
+                                          // more than the 15 significant digits a double keeps exactly
             calculate         = 'expr'    // formula expression (see Formula System below)
             match_entire_payload = true   // rare: parse raw mfct payload as ixml
             attributes        = STATUS    // comma-separated PrintProperty flags:
@@ -292,6 +294,10 @@ driver {
 - The string "target" is used for the measurement at the end of the previous billing period. Typically
 the end of the previous month. So `total` `Volume` defaults to `total_m3` and means the instantaneous/current meter value, whereas the `target` `Volume` defaults to `target_m3` and means the meter measurement when the previous month switch the to the current month. The target is used for billing and can be collected at any time during the next month.
 - `force_scale` overrides the scale factor normally derived from the VIF byte. Use it when a meter encodes a value with a non-standard scale (e.g. `force_scale = 0.001` when the meter sends milliwatts but the VIF says watts).
+- `decimals` sets the maximum number of decimals printed for a numeric field, 0-15, default 6. A double keeps
+  15 significant digits exactly, so the decimals are cut further when the integer part is large: with
+  `decimals = 15` the value 63.8618038717 prints all its digits, 123456789.123456789 prints 123456789.123457.
+  Trailing zeros are never printed. Use it for meters that really measure with a high resolution.
 - `null_value` specifies a raw numeric value that should be treated as missing/null in output (e.g. `null_value = -327.68` for a sensor that uses that sentinel when disconnected).
 - `mfct_tpl_status_bits` decodes manufacturer-specific error flags in the transport-layer header byte. The result is automatically merged into any `STATUS`/`INCLUDE_TPL_STATUS` field.
 - `lookup { pre_shift_right = N }` right-shifts the raw value by `N` bits before `mask_bits`/`map` matching. Use it to reuse the same `map{}` table (eg. a duration-bucket encoding) at several different bit offsets within the same status word instead of duplicating the table once per offset.

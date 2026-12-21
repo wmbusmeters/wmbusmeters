@@ -1498,7 +1498,8 @@ static bool tryExpandedTemplateField(string *buf,
     }
     else
     {
-        *buf += valueToString(v, u);
+        FieldInfo *fi = m->getNumericFieldInfo(base, u);
+        *buf += valueToString(v, u, fi ? fi->decimals() : DEFAULT_DECIMALS);
         if (human_readable)
         {
             *buf += " ";
@@ -1576,7 +1577,7 @@ bool checkPrintableField(string *buf, string desired_field, Meter *m, Telegram *
             else
             {
                 // Default unit.
-                *buf += valueToString(m->getNumericValue(&fi, fi.displayUnit()), fi.displayUnit());
+                *buf += valueToString(m->getNumericValue(&fi, fi.displayUnit()), fi.displayUnit(), fi.decimals());
                 if (human_readable)
                 {
                     *buf += " ";
@@ -2348,6 +2349,14 @@ double MeterCommonImplementation::getNumericValue(string vname, Unit to)
     return convert(nf.value, nf.unit, to);
 }
 
+FieldInfo *MeterCommonImplementation::getNumericFieldInfo(string vname, Unit u)
+{
+    pair<string,Unit> key(vname,u);
+    auto it = numeric_values_.find(key);
+    if (it == numeric_values_.end()) return NULL;
+    return it->second.field_info;
+}
+
 void MeterCommonImplementation::setStringValue(FieldInfo *fi, string v, DVEntry *dve)
 {
     string field_name_no_unit;
@@ -2794,7 +2803,7 @@ string FieldInfo::renderJson(Meter *m, DVEntry *dve)
         else
         {
             // All numeric values.
-            s += key+valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit());
+            s += key+valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit(), decimals());
         }
     }
 
@@ -2851,7 +2860,7 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
         else
         {
             // All numeric values.
-            val = valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit());
+            val = valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit(), decimals());
         }
         xmqAddKeyValue(doc, telegram, key.c_str(), val.c_str(), NS_PARENT);
         if (deprecatedBy().length() > 0)
@@ -3046,7 +3055,7 @@ void MeterCommonImplementation::printMeter(Telegram *t,
         }
         else
         {
-            string envvar = "METER_"+var+"_"+display_unit_s+"="+valueToString(getNumericValue(&fi, fi.displayUnit()), fi.displayUnit());
+            string envvar = "METER_"+var+"_"+display_unit_s+"="+valueToString(getNumericValue(&fi, fi.displayUnit()), fi.displayUnit(), fi.decimals());
             envs->push_back(envvar);
         }
     }
@@ -3410,12 +3419,15 @@ bool FieldInfo::matches(DVEntry *dve)
 
 string FieldInfo::str()
 {
-    return tostrprintf("%d %s_%s (%s) %s [%s] \"%s\"",
+    string decimals;
+    if (decimals_ != DEFAULT_DECIMALS) decimals = tostrprintf(" decimals=%d", decimals_);
+    return tostrprintf("%d %s_%s (%s) %s%s [%s] \"%s\"",
                        index_,
                        vname_.c_str(),
                        unitToStringLowerCase(display_unit_).c_str(),
                        toString(xuantity_),
                        toString(vif_scaling_),
+                       decimals.c_str(),
                        matcher_.str().c_str(),
                        help_.c_str());
 }

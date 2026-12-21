@@ -56,6 +56,7 @@ string check_calculate(const char *formula, DriverDynamic *dd);
 Unit check_display_unit(const char *display_unit, DriverDynamic *dd);
 double check_force_scale(const char *force_scale, DriverDynamic *dd);
 Unit check_override_vif_unit(const char *override_vif_unit, DriverDynamic *dd);
+int check_decimals(const char *decimals_s, DriverDynamic *dd);
 
 bool checked_set_difvifkey(const char *difvifkey_s, FieldMatcher *fm, DriverDynamic *dd);
 void checked_set_measurement_type(const char *measurement_type_s, FieldMatcher *fm, DriverDynamic *dd);
@@ -516,6 +517,16 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
         has_null_value = true;
     }
 
+    // A field can print more (or fewer) than the default 6 decimals, at most 15 significant digits.
+    const char *decimals_s = xmqGetStringRel(doc, "decimals", field);
+    int decimals = check_decimals(decimals_s, dd);
+    if (decimals_s && !is_numeric)
+    {
+        warning("(driver) error in %s, decimals can only be set for a numeric field, not for %s.\n",
+                dd->fileName().c_str(), name.c_str());
+        throw 1;
+    }
+
     const char *transform_payload_s = xmqGetStringRel(doc, "transform_payload", field);
     bool use_tpl_aes_cbc_iv_payload_transform = false;
     int payload_offset = 0;
@@ -690,6 +701,7 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
             }
         }
         dd->lastAddedField()->setChange(change);
+        dd->lastAddedField()->setDecimals(decimals);
     }
     else
     {
@@ -1312,6 +1324,36 @@ ReadableString check_field_readable_string(const char *rs_s, DriverDynamic *dd)
     }
 
     return rs;
+}
+
+int check_decimals(const char *decimals_s, DriverDynamic *dd)
+{
+    if (!decimals_s)
+    {
+        return DEFAULT_DECIMALS;
+    }
+
+    int d = -1;
+    size_t len = strlen(decimals_s);
+    if (len >= 1 && len <= 2 && isdigit(decimals_s[0]) && (len == 1 || isdigit(decimals_s[1])))
+    {
+        d = atoi(decimals_s);
+    }
+    if (d < 0 || d > MAX_DECIMALS)
+    {
+        warning("(driver) error in %s, bad decimals: %s\n"
+                "%s\n"
+                "decimals must be an integer from 0 to %d, the default is %d.\n"
+                "%s\n",
+                dd->fileName().c_str(),
+                decimals_s,
+                line,
+                MAX_DECIMALS,
+                DEFAULT_DECIMALS,
+                line);
+        throw 1;
+    }
+    return d;
 }
 
 VifScaling check_vif_scaling(const char *vif_scaling_s, DriverDynamic *dd)

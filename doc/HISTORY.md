@@ -298,3 +298,9 @@ The Diehl Hydrus 2.0 can send a high resolution volume with vif 91 (10⁻⁵ m³
 the multiplicative correction factor 10^(nnn-6) of EN 13757-3, so the value came out 10⁵ too large (#2204).
 `DVEntry::extractDouble` now multiplies an auto scaled value with the factors of the combinables 70-77 and 7D,
 --analyze prints the factor, and hydrus has the new field total_hires_m3.
+
+## 2026-12: The field setting decimals
+
+Numeric values were always printed with at most 6 decimals, which cut the Hydrus 2.0 high resolution volume
+63.8618038717 m3 to 63.861804 (#2204). A driver field can now set `decimals = 0..15`; the default 6 prints as
+before. At most 15 significant digits are printed, so no float noise shows, and hydrus total_hires uses 15.

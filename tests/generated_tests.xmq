@@ -1153,7 +1153,7 @@ test {
     args     = 'HiRes hydrus 10057129 NOKEY'
     comment  = 'Hydrus 2.0 with high resolution volume scaled by combinable vif 71, issue #2204.'
     telegram = 5344A5112971051061078C809C900F002C259BE504004713A882B5A88AEB7A9B803107102F2F_0C148663000084046D3B375E3B8C041437610000426CFFFF4C14AAAAAAAA04FD17000008000E9171178703188663
-    json     = '{"_":"telegram","media":"water","driver":"hydrus","name":"HiRes","id":"10057129","at_date":null,"target_m3":61.37,"target_datetime":"2026-11-30 23:59","total_m3":63.86,"total_at_date_m3":null,"total_hires_m3":63.861804,"status":"TPL_STS_128","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"hydrus","name":"HiRes","id":"10057129","at_date":null,"target_m3":61.37,"target_datetime":"2026-11-30 23:59","total_m3":63.86,"total_at_date_m3":null,"total_hires_m3":63.8618038717,"status":"TPL_STS_128","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'HiRes;10057129;63.86;null;TPL_STS_128;1111-11-11 11:11.11'
 }
 test {

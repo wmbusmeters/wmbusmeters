@@ -422,6 +422,8 @@ struct FieldInfo
     void setNullValue(double nv) { has_null_value_ = true; null_value_ = nv; }
     bool hasNullValue() { return has_null_value_; }
     double nullValue() { return null_value_; }
+    void setDecimals(int d) { decimals_ = d; }
+    int decimals() { return decimals_; }
     void setChange(Change c) { change_ = c; }
     Change getChange() { return change_; }
     void setTPLAESCBCIVPayloadTransform(int payload_offset, int payload_length, int tpl_acc_offset)
@@ -486,6 +488,9 @@ private:
     bool has_null_value_ {};
     double null_value_ {};
 
+    // The maximum number of decimals printed, see valueToString.
+    int decimals_ { DEFAULT_DECIMALS };
+
     bool has_tpl_aes_cbc_iv_payload_transform_ {};
     int payload_offset_ {};
     int payload_length_ {};
@@ -532,6 +537,8 @@ struct Meter
     virtual void setNumericValue(FieldInfo *fi, DVEntry *dve, Unit u, double v) = 0;
     virtual double getNumericValue(std::string vname, Unit u) = 0;
     virtual double getNumericValue(FieldInfo *fi, Unit u) = 0;
+    // The field info of a numeric value with a generated name, eg target_h1, or NULL.
+    virtual FieldInfo *getNumericFieldInfo(std::string vname, Unit u) = 0;
     virtual void setStringValue(FieldInfo *fi, std::string v, DVEntry *dve) = 0;
     virtual void setStringValue(std::string vname, std::string v, DVEntry *dve = NULL) = 0;
     virtual std::string getStringValue(FieldInfo *fi) = 0;

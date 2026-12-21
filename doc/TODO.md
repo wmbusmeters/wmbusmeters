@@ -261,21 +261,6 @@ So `mkdate(...) + 12counter * 1h` fails with "Cannot add [ut|PointInTime|1ut] to
 [counter|Dimensionless|1]!". The apator162 driver works around it with parentheses. Check
 which existing driver formulas depend on the current behaviour before fixing the parser.
 
-## Numeric values are printed with at most 6 decimals
-
-`valueToString` in src/units.cc uses `std::to_string`, which rounds to 6 decimals. The Diehl
-Hydrus 2.0 high resolution volume (#2204) is 63.8618038717 m3, but it is printed as 63.861804:
-
-```sh
-build/wmbusmeters --format=json \
-    5344A5112971051061078C809C900F002C259BE504004713A882B5A88AEB7A9B803107102F2F_0C148663000084046D3B375E3B8C041437610000426CFFFF4C14AAAAAAAA04FD17000008000E9171178703188663 \
-    HiRes hydrus 10057129 NOKEY
-# prints "total_hires_m3":63.861804, expected 63.8618038717
-```
-
-Printing the shortest decimal string that gives back the double (eg `%.17g` and trimming) would
-fix it, but it changes many expected test outputs and can show float noise like 0.30000000000000004.
-
 ## Unknown parts of the apator162 telegram
 
 The apator162 grammar decodes the date time, the working days (43), the total (10) and the

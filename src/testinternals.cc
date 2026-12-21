@@ -71,6 +71,7 @@ bool verbose_ = false;
     X(lvar)           \
     X(type_m)         \
     X(combinable_scale) \
+    X(value_to_string) \
     X(ixmlparser)      \
     X(devices)        \
     X(linkmodes)      \
@@ -1054,6 +1055,40 @@ void test_combinable_scale()
     tst_combinable_scale("04937D0A000000", "04937D", 10.0, 2);
     // Without a combinable the vif scale alone is used.
     tst_combinable_scale("04130A000000", "0413", 0.01, 3);
+}
+
+void tst_value_to_string(double v, int decimals, const char *expected)
+{
+    string s = valueToString(v, Unit::M3, decimals);
+    if (s != expected)
+    {
+        printf("ERROR! valueToString(%.17g, %d) gave \"%s\" but expected \"%s\"\n", v, decimals, s.c_str(), expected);
+    }
+}
+
+void test_value_to_string()
+{
+    // The default 6 decimals, as std::to_string printed before.
+    tst_value_to_string(63.8618038717, 6, "63.861804");
+    tst_value_to_string(1.174, 6, "1.174");
+    tst_value_to_string(0, 6, "0");
+    tst_value_to_string(17, 6, "17");
+    tst_value_to_string(-0.002, 6, "-0.002");
+    tst_value_to_string(0.0000004, 6, "0");
+    tst_value_to_string(123456789.123456789, 6, "123456789.123457");
+    tst_value_to_string(std::nan(""), 6, "null");
+    // All digits of the Hydrus 2.0 high resolution volume, but no float noise.
+    tst_value_to_string(638618038717.0 / 1e10, 15, "63.8618038717");
+    tst_value_to_string(0.1 + 0.2, 15, "0.3");
+    tst_value_to_string(0.00001, 15, "0.00001");
+    // At most 15 significant digits: the decimals are cut when the integer part grows.
+    tst_value_to_string(12345678.1234567, 15, "12345678.1234567");
+    tst_value_to_string(123456789.1234567, 7, "123456789.123457");
+    tst_value_to_string(1e17, 15, "100000000000000000");
+    // Fewer decimals than the default.
+    tst_value_to_string(9.4170000001, 2, "9.42");
+    tst_value_to_string(2.4, 0, "2");
+    tst_value_to_string(2.6, 0, "3");
 }
 
 void test_type_m()

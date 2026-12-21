@@ -321,7 +321,11 @@ Unit defaultUnitForQuantity(Quantity q);
 std::string unitToStringHR(Unit u);
 std::string unitToStringLowerCase(Unit u);
 std::string unitToStringUpperCase(Unit u);
-std::string valueToString(double v, Unit u);
+// Print at most decimals decimals (0-15), but never more than the 15 significant
+// digits that a double keeps exactly. Trailing zeros are removed.
+#define DEFAULT_DECIMALS 6
+#define MAX_DECIMALS 15
+std::string valueToString(double v, Unit u, int decimals = DEFAULT_DECIMALS);
 
 bool extractUnit(const std::string &s, std::string *vname, Unit *u);
 

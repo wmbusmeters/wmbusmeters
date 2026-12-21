@@ -560,20 +560,37 @@ string strWithUnitLowerCase(double v, Unit u)
     return r;
 }
 
-string valueToString(double v, Unit u)
+string valueToString(double v, Unit u, int decimals)
 {
     if (::isnan(v))
     {
         return "null";
     }
-    // This rounds the double value to 6 decimal digits.
-    // TODO this should be changed to track all double digits available.
-    string s = to_string(v);
-    while (s.size() > 0 && s.back() == '0') s.pop_back();
-    if (s.back() == '.') {
-        s.pop_back();
-        if (s.length() == 0) return "0";
-        return s;
+    if (decimals < 0) decimals = 0;
+    if (decimals > MAX_DECIMALS) decimals = MAX_DECIMALS;
+
+    // A double keeps 15 significant digits exactly. The leading zeros of a value
+    // below 1 are not significant, so such a value can always have all decimals.
+    // %f is used instead of %.15g since %g prints small values with an exponent.
+    int int_digits = 0;
+    double a = floor(fabs(v));
+    while (a >= 1.0 && int_digits < MAX_DECIMALS)
+    {
+        a = floor(a / 10.0);
+        int_digits++;
+    }
+    int d = MAX_DECIMALS - int_digits;
+    if (d > decimals) d = decimals;
+
+    char buf[400];
+    snprintf(buf, sizeof(buf), "%.*f", d, v);
+    string s = buf;
+
+    // Print at most d decimals, remove trailing zeros.
+    if (s.find('.') != string::npos)
+    {
+        while (s.size() > 0 && s.back() == '0') s.pop_back();
+        if (s.size() > 0 && s.back() == '.') s.pop_back();
     }
     if (s.length() == 0) return "0";
     return s;

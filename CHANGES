@@ -4,6 +4,7 @@ Added the fmradio4 driver for Techem FM radio 4 water meters (version 0x52), wit
 amiplus and sanxing: added power_limiter_threshold_kw, absolute_max_power_consumption_kw is deprecated, update before 2027-06-01.
 Values with a combinable vif 70-77 or 7D (multiplicative correction factor) are now scaled by that factor, and --analyze shows the factor.
 The hydrus driver now decodes the high resolution volume total_hires_m3 of the Hydrus 2.0 (#2204).
+A driver field can set decimals = 0..15 to print more than the default 6 decimals, at most 15 significant digits. hydrus total_hires_m3 prints all its digits.
 
 ATTENTION! Driver mvt auto-lookup changed!
 
