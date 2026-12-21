@@ -113,7 +113,12 @@ int download(const char *suffix, const char *file, const char *local_file)
     std::string curl = "curl";
 
     std::string cmd = curl+" ";
-    for (auto a : args) cmd += a+" ";
+    for (size_t i = 0; i < args.size(); ++i)
+    {
+        // Do not print the basic auth credentials in the warning below.
+        if (i > 0 && args[i-1] == "-u") cmd += "<hidden> ";
+        else cmd += args[i]+" ";
+    }
 
     verbose("(driver) checking %s\n", url);
 
