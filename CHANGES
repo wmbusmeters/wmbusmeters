@@ -76,6 +76,42 @@ flags field; their output is unchanged.
 The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
 are created as rw-r--r-- instead of world writable rw-rw-rw-.
 
+A value decoded by an ixml grammar now keeps the combinable VIFs of its difvifkey,
+eg 8201EEFF77 is storage 2 HCA with the combinable Synthetic, so a driver can match
+it with add_combinable.
+
+The monthly history of qwaterv2 and qheatv2 and the consumption and ambient temperature
+history of hydroclimav2 are marked with the combinable Synthetic, like the points of a
+compact profile. Their output is unchanged.
+
+A driver field can mark a sentinel for "no data" via the null_raw_value. Unlike the
+existing null_value, the new feature matches against raw packet payload, so it is more
+robust against value scaling, interpretation, etc.
+
+qwaterv2 and qheatv2 print the months without data (0x8000) in the walk-by history
+as null instead of eg -32.768 m3, -32768 kWh or -910.222222 kWh.
+
+qcaloric, qwaterv2 and qheatv2 no longer lose the error date of the walk-by block,
+it is printed as error_date in qcaloric and as device_error_date in qwaterv2 and qheatv2.
+
+qwaterv2: the monthly volume_delta of the walk-by history was ten times too small,
+the meter counts it in steps of 10 l.
+
+qcaloric: decode the 12-month history from the Qundis walk-by block.
+Issues #894 and #2096.
+
+Adding months to a date in a formula no longer shifts the time by an hour
+when the result is on the other side of a DST change.
+
+Formulas can compare dates now, the comparisons used to convert both sides
+to a counter.
+
+A calculated field with a matcher can use the value of the matched DV entry
+as value_<unit>, e.g., value_hca, and null_raw_value works for such fields, too.
+
+qcaloric: the month after the set date in the walk-by history is fixed up, the
+meter sends it minus the value at the set date.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.

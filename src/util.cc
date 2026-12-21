@@ -569,6 +569,8 @@ double addMonths(double t, int months)
     struct tm time;
     localtime_r(&ut, &time);
     addMonths(&time, months);
+    // Keep the wall clock time, the result can be on the other side of a dst change.
+    time.tm_isdst = -1;
     return (double)mktime(&time);
 }
 

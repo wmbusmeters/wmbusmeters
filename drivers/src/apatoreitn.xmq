@@ -70,10 +70,10 @@ driver {
             }
         }
         field {
-            name       = esb_date_raw
-            quantity   = Dimensionless
-            attributes = HIDE
-            null_value = 0
+            name           = esb_date_raw
+            quantity       = Dimensionless
+            attributes     = HIDE
+            null_raw_value = 0
             match {
                 difvifkey = 8200FD3A
             }

@@ -28,6 +28,8 @@
 #include"utils/fs.h"
 
 #include<assert.h>
+#include<errno.h>
+#include<stdlib.h>
 #include<string.h>
 
 using namespace std;
@@ -517,6 +519,27 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
         has_null_value = true;
     }
 
+    // ...but a better alternative is matching the raw payload. This compares the raw data bytes interpreted
+    // as unsigned little-endian number, so it avoids troubles with value scaling, etc.
+    const char *null_raw_value_s = xmqGetStringRel(doc, "null_raw_value", field);
+    uint64_t null_raw_value = 0;
+    bool has_null_raw_value = false;
+    if (null_raw_value_s)
+    {
+        char *end = NULL;
+        errno = 0;
+        null_raw_value = strtoull(null_raw_value_s, &end, 0);
+        if (errno != 0 || end == null_raw_value_s || *end != 0 || null_raw_value_s[0] == '-')
+        {
+            warning("(driver) error in %s, bad null_raw_value: %s\n"
+                    "Expected an unsigned integer, eg 0x8000 or 32768.\n",
+                    dd->fileName().c_str(),
+                    null_raw_value_s);
+            throw 1;
+        }
+        has_null_raw_value = true;
+    }
+
     // A field can print more (or fewer) than the default 6 decimals, at most 15 significant digits.
     const char *decimals_s = xmqGetStringRel(doc, "decimals", field);
     int decimals = check_decimals(decimals_s, dd);
@@ -673,6 +696,10 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
             {
                 dd->lastAddedField()->setNullValue(null_value);
             }
+            if (has_null_raw_value)
+            {
+                dd->lastAddedField()->setNullRawValue(null_raw_value);
+            }
         }
         else
         {
@@ -698,6 +725,10 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
                     match,
                     display_unit
                     );
+                if (has_null_raw_value)
+                {
+                    dd->lastAddedField()->setNullRawValue(null_raw_value);
+                }
             }
         }
         dd->lastAddedField()->setChange(change);

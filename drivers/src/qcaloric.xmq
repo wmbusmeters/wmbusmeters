@@ -134,35 +134,66 @@ driver {
             // 9-byte proprietary header (skipped as quad, quad, byte):
             //   [0]   0x00     reserved
             //   [1]   0x82     wbdsId: Type 2 WalkByDataSet
-            //   [2]   counter  rolling transmission counter (increments each send)
+            //   [2]   counter  access number of the latest standard telegram
             //   [3]   0x00     reserved
             //   [4]   0x00     reserved
-            //   [5]   flags    device-specific status/flags (format unknown)
-            //   [6]   0x00/01  extra flag
+            //   [5]   seconds  countdown to the next standard telegram, low byte
+            //   [6]   seconds  ...high byte
             //   [7]   0x07     constant (possibly number of data records)
             //   [8]   0xB0     meter type: 0xB0=HCA, 0xC0=heat, 0xC1=warm/cold water
             // Byte [9] is the VIF (0x6E = HCA), which is matched below.
+            // After the last month-end value come 12 monthly deltas (int16, oldest first,
+            // storage 2..13) like in qwaterv2 and qheatv2. 0x8000 means no data. They are marked
+            // with the Synthetic combinable (EE FF77 instead of 6E), like the points of a compact
+            // profile, otherwise consumption_at_set_date_{storage_counter} would print them too.
             ixml = "decode = quad, quad, byte, hca.
 
-                    hca = '6E', error_date, current_hca, cutoff_date, cutoff_hca, last_date, last_hca, byte*.
+                    hca = '6E', error_date, current_hca, cutoff_date, cutoff_hca, last_date, last_hca,
+                          delta1, delta2, delta3, delta4, delta5, delta6, delta7, delta8, delta9, delta10, delta11, delta12, byte*.
 
-                    error_date  = word, @DV_426C.
+                    error_date  = word, @DV_326C.
                     current_hca = quad, @DV_0C6E.
                     cutoff_date = word, @DV_426C.
                     cutoff_hca  = quad, @DV_4C6E.
                     last_date   = word, @DV_C2086C.
                     last_hca    = quad, @DV_CC086E.
 
+                    delta1  = word, @DV_8201EEFF77.
+                    delta2  = word, @DV_C201EEFF77.
+                    delta3  = word, @DV_8202EEFF77.
+                    delta4  = word, @DV_C202EEFF77.
+                    delta5  = word, @DV_8203EEFF77.
+                    delta6  = word, @DV_C203EEFF77.
+                    delta7  = word, @DV_8204EEFF77.
+                    delta8  = word, @DV_C204EEFF77.
+                    delta9  = word, @DV_8205EEFF77.
+                    delta10 = word, @DV_C205EEFF77.
+                    delta11 = word, @DV_8206EEFF77.
+                    delta12 = word, @DV_C206EEFF77.
+
                     -hex  = ['A'-'F';'0'-'9'].
                     -byte = hex, hex.
                     -word = byte, byte.
                     -quad = byte, byte, byte, byte.
 
+                    DV_326C>dvk   = +'326C'.
                     DV_426C>dvk   = +'426C'.
                     DV_0C6E>dvk   = +'0C6E'.
                     DV_4C6E>dvk   = +'4C6E'.
                     DV_C2086C>dvk = +'C2086C'.
-                    DV_CC086E>dvk = +'CC086E'."
+                    DV_CC086E>dvk = +'CC086E'.
+                    DV_8201EEFF77>dvk = +'8201EEFF77'.
+                    DV_C201EEFF77>dvk = +'C201EEFF77'.
+                    DV_8202EEFF77>dvk = +'8202EEFF77'.
+                    DV_C202EEFF77>dvk = +'C202EEFF77'.
+                    DV_8203EEFF77>dvk = +'8203EEFF77'.
+                    DV_C203EEFF77>dvk = +'C203EEFF77'.
+                    DV_8204EEFF77>dvk = +'8204EEFF77'.
+                    DV_C204EEFF77>dvk = +'C204EEFF77'.
+                    DV_8205EEFF77>dvk = +'8205EEFF77'.
+                    DV_C205EEFF77>dvk = +'C205EEFF77'.
+                    DV_8206EEFF77>dvk = +'8206EEFF77'.
+                    DV_C206EEFF77>dvk = +'C206EEFF77'."
         }
         field {
             name         = device
@@ -185,6 +216,38 @@ driver {
                 vif_range        = FlowTemperature
             }
         }
+        field {
+            name         = last_month_end
+            quantity     = PointInTime
+            info         = 'End of the newest month of the history.'
+            display_unit = date
+            attributes   = HIDE
+            match {
+                measurement_type = Instantaneous
+                vif_range        = Date
+                storage_nr       = 17
+            }
+        }
+        // The meter starts from zero at the set date, so the month after it is sent minus the
+        // value at the set date; add it back. Storage 13 ends at the last month end, so the month
+        // before storage N ends at last_month_end - (14 - N) months. When the last month end is
+        // the set date, the oldest month would need the previous set date value which is not in
+        // the telegram, so it's null (0/0).
+        field {
+            name           = 'consumption_delta_{storage_counter}'
+            quantity       = HCA
+            info           = 'Monthly consumption delta.'
+            null_raw_value = 0x8000
+            calculate      = 'value_hca
+                              + (((last_month_end_date - ((14counter - storage_counter) * 1 month)) == set_date) * consumption_at_set_date_hca)
+                              + (0hca / (1counter - ((last_month_end_date == set_date) && (storage_counter == 2counter))))'
+            match {
+                measurement_type = Instantaneous
+                vif_range        = HeatCostAllocation
+                add_combinable   = Synthetic
+                storage_nr       = 2,13
+            }
+        }
     }
     tests {
         test {
@@ -197,7 +260,7 @@ driver {
             args     = 'MyElement2 qcaloric 90919293 NOKEY'
             comment  = 'Walkby telegram with WalkByDataSet manufacturer block (Type2, Bcd6, VIF=HCA).'
             telegram = 49449344939291903408780DFF5F350082180000800007B06EFFFF970000009F2C70020000BE26970000000000010018002E001F002E0023FF210008000500020000002F046D220FA227
-            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement2","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-07-02 15:34","timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement2","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-07-02 15:34","timestamp":"1111-11-11T11:11:11Z","error_date":"","consumption_delta_10_hca":8,"consumption_delta_11_hca":5,"consumption_delta_12_hca":2,"consumption_delta_13_hca":0,"consumption_delta_2_hca":0,"consumption_delta_3_hca":1,"consumption_delta_4_hca":24,"consumption_delta_5_hca":46,"consumption_delta_6_hca":31,"consumption_delta_7_hca":46,"consumption_delta_8_hca":49,"consumption_delta_9_hca":33}'
             fields   = 'MyElement2;90919293;97;2020-12-31;270;1111-11-11 11:11.11'
         }
         test {
@@ -217,7 +280,7 @@ driver {
             args     = 'MyElement4 qcaloric 90919293 NOKEY'
             comment  = 'Another mostly empty telegram, but values are now valid.'
             telegram = 49449344939291903408780DFF5F350082180000800007B06EFFFF970000009F2C70020000BE26970000000000010018002E001F002E0023FF210008000500020000002F046D220FA228
-            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement4","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-08-02 15:34","timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"MyElement4","id":"90919293","status":"OK","current_consumption_hca":97,"set_date":"2020-12-31","consumption_at_set_date_hca":270,"set_date_1":"2020-12-31","consumption_at_set_date_1_hca":270,"set_date_17":"2021-06-30","consumption_at_set_date_17_hca":97,"device_datetime":"2021-08-02 15:34","timestamp":"1111-11-11T11:11:11Z","error_date":"","consumption_delta_10_hca":8,"consumption_delta_11_hca":5,"consumption_delta_12_hca":2,"consumption_delta_13_hca":0,"consumption_delta_2_hca":0,"consumption_delta_3_hca":1,"consumption_delta_4_hca":24,"consumption_delta_5_hca":46,"consumption_delta_6_hca":31,"consumption_delta_7_hca":46,"consumption_delta_8_hca":49,"consumption_delta_9_hca":33}'
             fields   = 'MyElement4;90919293;97;2020-12-31;270;1111-11-11 11:11.11'
         }
         test {
@@ -251,14 +314,14 @@ driver {
             args     = 'HCA5_3a qcaloric 41195571 NOKEY'
             comment  = 'Another version 3a.'
             telegram = 38449344715519413A087A7A0020252F2F_0B6E2201004B6E000000426CFFFFCB086E070100C2086C5E392F2F2F2F2F326CFFFF046D160B533A
-            json     = '{"_": "telegram","consumption_at_set_date_17_hca": 107,"consumption_at_set_date_1_hca": 0,"consumption_at_set_date_hca": 0,"current_consumption_hca": 122,"device_datetime": "2026-10-19 11:22","driver": "qcaloric","error_date": "","id": "41195571","media": "heat cost allocation","name": "HCA5_3a","set_date": null,"set_date_1": "","set_date_17": "2026-09-30","status": "OK","timestamp": "1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","consumption_at_set_date_17_hca":107,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_hca":0,"current_consumption_hca":122,"device_datetime":"2026-10-19 11:22","driver":"qcaloric","error_date":"","id":"41195571","media":"heat cost allocation","name":"HCA5_3a","set_date":null,"set_date_1":"","set_date_17":"2026-09-30","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'HCA5_3a;41195571;122;null;0;1111-11-11 11:11.11'
         }
         test {
             args     = 'Caloric55 qcaloric 90500467 NOKEY'
             comment  = 'Qundis Caloric 5.5 QDS,33,08'
             telegram = 49449344670450903308780dff5f350082041800f00007b06eb82b02000000fe29000000001f35000000000000000000000000000000000000000000000000000000002f046d04111836
-            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Caloric55","id":"90500467","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"current_consumption_hca":2,"device_datetime":"2024-06-24 17:04","set_date":"2023-09-30","set_date_1":"2023-09-30","set_date_17":"2024-05-31","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Caloric55","id":"90500467","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"current_consumption_hca":2,"device_datetime":"2024-06-24 17:04","set_date":"2023-09-30","set_date_1":"2023-09-30","set_date_17":"2024-05-31","status":"OK","timestamp":"1111-11-11T11:11:11Z","error_date":"2021-11-24","consumption_delta_10_hca":0,"consumption_delta_11_hca":0,"consumption_delta_12_hca":0,"consumption_delta_13_hca":0,"consumption_delta_2_hca":0,"consumption_delta_3_hca":0,"consumption_delta_4_hca":0,"consumption_delta_5_hca":0,"consumption_delta_6_hca":0,"consumption_delta_7_hca":0,"consumption_delta_8_hca":0,"consumption_delta_9_hca":0}'
             fields   = 'Caloric55;90500467;2;2023-09-30;0;1111-11-11 11:11.11'
         }
         test {
@@ -267,6 +330,48 @@ driver {
             telegram = 48446532700742792c08780b6e0000000dff5f2f00019888012708b06e3326fe29000000001f3100000000000000000000000000000000000000000000000000000000046d2e121032
             json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Honeywell205W","id":"79420770","current_consumption_hca":0,"device_datetime":"2024-02-16 18:46","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Honeywell205W;79420770;0;null;null;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HCAErrorDate qcaloric 28220771 NOKEY'
+            comment  = 'Walk-by of a meter with the error date 2021-07-12 (AC27), the same as in its standard telegrams.'
+            telegram = 49449344710722283508780DFF5F350082E918007F0007B06EAC27000000003F3C000000005E3B000000000000000000000000000000000000000000000000000000002F046D060B4E3C
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"HCAErrorDate","id":"28220771","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"current_consumption_hca":0,"device_datetime":"2026-12-14 11:06","set_date":"2025-12-31","error_date":"2021-07-12","set_date_1":"2025-12-31","set_date_17":"2026-11-30","status":"OK","timestamp":"1111-11-11T11:11:11Z","consumption_delta_10_hca":0,"consumption_delta_11_hca":0,"consumption_delta_12_hca":0,"consumption_delta_13_hca":0,"consumption_delta_2_hca":0,"consumption_delta_3_hca":0,"consumption_delta_4_hca":0,"consumption_delta_5_hca":0,"consumption_delta_6_hca":0,"consumption_delta_7_hca":0,"consumption_delta_8_hca":0,"consumption_delta_9_hca":0}'
+            fields   = 'HCAErrorDate;28220771;0;2025-12-31;0;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HCAResetAug qcaloric 82377843 NOKEY'
+            comment  = 'Walk-by from #894, set date 2022-07-31. August is sent as -1219, which is 0 after adding the set date value.'
+            telegram = 49449344437837823408780DFF5F350082470000EE0007B06EFFFF19010000DF2719120000DF2C84000000E500B2007B0053000800020000003DFB0D000100460000002F046D0712FF21
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"HCAResetAug","id":"82377843","consumption_at_set_date_hca":1219,"consumption_at_set_date_1_hca":1219,"consumption_at_set_date_17_hca":84,"current_consumption_hca":119,"device_datetime":"2023-01-31 18:07","set_date":"2022-07-31","error_date":"","set_date_1":"2022-07-31","set_date_17":"2022-12-31","status":"OK","timestamp":"1111-11-11T11:11:11Z","consumption_delta_10_hca":13,"consumption_delta_11_hca":1,"consumption_delta_12_hca":70,"consumption_delta_13_hca":0,"consumption_delta_2_hca":229,"consumption_delta_3_hca":178,"consumption_delta_4_hca":123,"consumption_delta_5_hca":83,"consumption_delta_6_hca":8,"consumption_delta_7_hca":2,"consumption_delta_8_hca":0,"consumption_delta_9_hca":0}'
+            fields   = 'HCAResetAug;82377843;119;2022-07-31;1219;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HCAResetSep qcaloric 95729389 NOKEY'
+            comment  = 'Walk-by from #1003, set date 2022-08-31. September is sent as -267, which is 0 after adding the set date value.'
+            telegram = 49449344899372953508780DFF5F350082230000600107B06EFFFF18000000DF2867020000FF2518000000000000000000F5FE000006000000000000000C00000000002F046D350EE126
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"HCAResetSep","id":"95729389","consumption_at_set_date_hca":267,"consumption_at_set_date_1_hca":267,"consumption_at_set_date_17_hca":18,"current_consumption_hca":18,"device_datetime":"2023-06-01 14:53","set_date":"2022-08-31","error_date":"","set_date_1":"2022-08-31","set_date_17":"2023-05-31","status":"OK","timestamp":"1111-11-11T11:11:11Z","consumption_delta_10_hca":0,"consumption_delta_11_hca":12,"consumption_delta_12_hca":0,"consumption_delta_13_hca":0,"consumption_delta_2_hca":0,"consumption_delta_3_hca":0,"consumption_delta_4_hca":0,"consumption_delta_5_hca":0,"consumption_delta_6_hca":0,"consumption_delta_7_hca":6,"consumption_delta_8_hca":0,"consumption_delta_9_hca":0}'
+            fields   = 'HCAResetSep;95729389;18;2022-08-31;267;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HCAResetJan qcaloric 32229002 NOKEY'
+            comment  = 'Walk-by from #2096, set date 2025-12-31. January is sent as -631, which is 146 after adding the 777 from the set date.'
+            telegram = 49449344029022323608780DFF5F350082ED00000F0007B06EFFFF300500003F3C770700005F3830050000030041006E007C0089FD8B008200610012000000000000002F046D20085439
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"HCAResetJan","id":"32229002","consumption_at_set_date_hca":777,"consumption_at_set_date_1_hca":777,"consumption_at_set_date_17_hca":530,"current_consumption_hca":530,"device_datetime":"2026-09-20 08:32","set_date":"2025-12-31","error_date":"","set_date_1":"2025-12-31","set_date_17":"2026-08-31","status":"OK","timestamp":"1111-11-11T11:11:11Z","consumption_delta_10_hca":18,"consumption_delta_11_hca":0,"consumption_delta_12_hca":0,"consumption_delta_13_hca":0,"consumption_delta_2_hca":3,"consumption_delta_3_hca":65,"consumption_delta_4_hca":110,"consumption_delta_5_hca":124,"consumption_delta_6_hca":146,"consumption_delta_7_hca":139,"consumption_delta_8_hca":130,"consumption_delta_9_hca":97}'
+            fields   = 'HCAResetJan;32229002;530;2025-12-31;777;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HCANoData qcaloric 30004255 NOKEY'
+            comment  = 'Walk-by from #894, a meter installed in 2022. The older months are 0x8000, i.e., null.'
+            telegram = 49449344554200303608780DFF5F350082C20000800007B06EFFFF09100000FFFF00000000DF2C490600000080008000800080008000000000000027005400BC0052012F046D1010FF21
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"HCANoData","id":"30004255","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":649,"current_consumption_hca":1009,"device_datetime":"2023-01-31 16:16","set_date":null,"error_date":"","set_date_1":"","set_date_17":"2022-12-31","status":"OK","timestamp":"1111-11-11T11:11:11Z","consumption_delta_10_hca":39,"consumption_delta_11_hca":84,"consumption_delta_12_hca":188,"consumption_delta_13_hca":338,"consumption_delta_2_hca":null,"consumption_delta_3_hca":null,"consumption_delta_4_hca":null,"consumption_delta_5_hca":null,"consumption_delta_6_hca":null,"consumption_delta_7_hca":0,"consumption_delta_8_hca":0,"consumption_delta_9_hca":0}'
+            fields   = 'HCANoData;30004255;1009;null;0;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HCAResetJul qcaloric 25034959 NOKEY'
+            comment  = 'Walk-by from #894 (frame CRCs removed), set date 2025-06-30, sent in July. The oldest month would need the value at the previous set date, so it is null.'
+            telegram = 49449344594903253508780DFF5F3500825318007F0007B06EF929000000003E36000000003E3600000000FDFF000000000000000000000000000000000000000000002F046D0A0D3537
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"HCAResetJul","id":"25034959","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"consumption_delta_10_hca":0,"consumption_delta_11_hca":0,"consumption_delta_12_hca":0,"consumption_delta_13_hca":0,"consumption_delta_2_hca":null,"consumption_delta_3_hca":0,"consumption_delta_4_hca":0,"consumption_delta_5_hca":0,"consumption_delta_6_hca":0,"consumption_delta_7_hca":0,"consumption_delta_8_hca":0,"consumption_delta_9_hca":0,"current_consumption_hca":0,"device_datetime":"2025-07-21 13:10","set_date":"2025-06-30","error_date":"2023-09-25","set_date_1":"2025-06-30","set_date_17":"2025-06-30","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'HCAResetJul;25034959;0;2025-06-30;0;1111-11-11 11:11.11'
         }
     }
 }
