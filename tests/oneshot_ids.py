@@ -1,5 +1,6 @@
 """Exercise oneshot with a live input stream, rather than simulation EOF."""
 import json
+import os
 from pathlib import Path
 import select
 import subprocess
@@ -11,8 +12,34 @@ frames = [line.split('|')[1] for line in
           if line.startswith('telegram=')]
 ids = ['78563412', '78563413', '88563414']
 
+# The same green OK and red ERROR as printOK and printERROR in tests/include.sh.
+GREEN = '\033[37;1;42m'
+RED = '\033[1;37;41m'
+NC = '\033[0m'
+failed = False
+
+
+def print_ok(msg):
+    print(GREEN + ' OK ' + NC + ' ' + msg, flush=True)
+
+
+def print_error(msg):
+    global failed
+    failed = True
+    print(RED + ' ERROR ' + NC + ' [' + os.path.basename(__file__) + '] ' + msg, flush=True)
+
 
 def check(label, meters, sequence, useconfig=False, oneshot=True):
+    try:
+        run(label, meters, sequence, useconfig, oneshot)
+    except Exception as e:
+        msg = str(e) or type(e).__name__
+        print_error(msg if msg.startswith(label) else label + ': ' + msg)
+    else:
+        print_ok(label)
+
+
+def run(label, meters, sequence, useconfig, oneshot):
     with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryFile() as errors:
         options = ['--oneshot'] if oneshot else []
         if useconfig:
@@ -55,7 +82,6 @@ def check(label, meters, sequence, useconfig=False, oneshot=True):
                 if process.poll() is None:
                     process.kill()
                     process.wait()
-        print('OK', label)
 
 
 check('comma-separated IDs', ['78563412,78563413'], [0, 1], useconfig=True)
@@ -66,3 +92,5 @@ check('single wildcard', ['*'], [0])
 check('excluded ID is not required', ['78563412,!88563414'], [0])
 check('qualified addresses', ['78563412.M=QDS,78563413.M=QDS'], [0, 1])
 check('continuous collection remains active', ['78563412,78563413'], [0, 1], oneshot=False)
+
+sys.exit(1 if failed else 0)

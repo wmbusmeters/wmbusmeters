@@ -8,6 +8,23 @@ import subprocess
 import sys
 import tempfile
 
+# The same green OK and red ERROR as printOK and printERROR in tests/include.sh.
+GREEN = '\033[37;1;42m'
+RED = '\033[1;37;41m'
+NC = '\033[0m'
+failed = False
+
+
+def print_ok(msg):
+    print(GREEN + ' OK ' + NC + ' ' + msg, flush=True)
+
+
+def print_error(msg):
+    global failed
+    failed = True
+    print(RED + ' ERROR ' + NC + ' [' + os.path.basename(__file__) + '] ' + msg, flush=True)
+
+
 with tempfile.TemporaryDirectory(prefix="wmbus-autodetect-") as directory:
     root = Path(directory)
     source = root / "dongle.c"
@@ -68,7 +85,14 @@ exec sleep 20
             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, timeout=30)
         started = (root / "started").read_text().splitlines()
-        assert result.returncode == 0, result.stdout
-        assert started.count("command") == 1, (device, started, result.stdout)
-        assert started.count("dongle") == 1, (device, started, result.stdout)
-        print("OK independent command and auto-detected dongle:", device)
+        label = "independent command and auto-detected dongle: " + device
+        if result.returncode != 0:
+            print_error("%s: wmbusmeters returned %d" % (label, result.returncode))
+        elif started.count("command") != 1 or started.count("dongle") != 1:
+            print_error("%s: expected one command and one dongle, started %s" % (label, started))
+        else:
+            print_ok(label)
+            continue
+        print(result.stdout)
+
+sys.exit(1 if failed else 0)
