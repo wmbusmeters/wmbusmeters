@@ -31,10 +31,7 @@ METERS="MyWarmWater supercom587 12345678 NOKEY
       Dooro       lansendw    00010205 NOKEY
       Countero    lansenpu    00010206 NOKEY
       Rummet      rfmamb      11772288 NOKEY
-      IzarWater   izar        21242472 NOKEY
-      IzarWater2  izar        66290778 NOKEY
-      IzarWater3  izar        19790778 NOKEY
-      IzarWater4  izar        18001698 NOKEY
+      IzarWater4  izarv2      18001698 NOKEY
       HydrusWater hydrus      64646464 NOKEY
       HydrusVater hydrus      65656565 NOKEY
       HydrusAES   hydrus      64745666 NOKEY
@@ -47,7 +44,7 @@ METERS="MyWarmWater supercom587 12345678 NOKEY
       Elen1       ebzwmbe     22992299 NOKEY
       Elen2       esyswm      77997799 NOKEY
       Elen3       ehzp        55995599 NOKEY
-      Uater       ultrimis    95969798 NOKEY
+      Uater       ultrimisv2  95969798 NOKEY
       Vatten      apator08    004444dd NOKEY
       Wasser      rfmtx1      74737271 NOKEY
       Woter       waterstarm  20096221 BEDB81B52C29B5C143388CBB0D15A051
@@ -66,7 +63,7 @@ METERS="MyWarmWater supercom587 12345678 NOKEY
       GasMeter    unismart    00043094 00000000000000000000000000000000
       HeatCool    hydrocalm3  71727374 NOKEY
       TempoHygro  munia       00013482 NOKEY
-      QHeato      qheat       67228058 NOKEY
+      QHeato      qheatv2     67228058 NOKEY
       QSmokeo     qsmoke      45797086 NOKEY
       QSmokep     qsmoke      48128850 NOKEY"
 

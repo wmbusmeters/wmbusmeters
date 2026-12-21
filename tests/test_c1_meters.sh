@@ -13,18 +13,18 @@ TESTRESULT="ERROR"
 
 cat simulations/simulation_c1.txt | grep '^{' | jq --sort-keys . > $TEST/test_expected.txt
 $PROG --format=json simulations/simulation_c1.txt \
-      MyHeater multical302 67676767 NOKEY \
-      MyHeaterMj multical302 46464646 NOKEY \
-      MyTapWater multical21 76348799 NOKEY \
-      MyWater flowiq2200 52525252 NOKEY \
-      Vadden multical21 44556677 NOKEY \
+      MyHeater kamheat 67676767 NOKEY \
+      MyHeaterMj kamheat 46464646 NOKEY \
+      MyTapWater kamwater 76348799 NOKEY \
+      MyWater kamwater 52525252 NOKEY \
+      Vadden kamwater 44556677 NOKEY \
       MyElement qcaloric 78563412 NOKEY \
       MyElement2 qcaloric 90919293 NOKEY \
       Rum cma12w 66666666 NOKEY \
-      My403Cooling multical403 78780102 NOKEY \
-      Heato multical602 78152801 NOKEY \
-      Heat multical603 36363636 NOKEY \
-      Heater multical803 80808081 NOKEY \
+      My403Cooling kamheat 78780102 NOKEY \
+      Heato kamheat 78152801 NOKEY \
+      Heat kamheat 36363636 NOKEY \
+      Heater kamheat 80808081 NOKEY \
       myomnipower omnipower 32666857 NOKEY \
       Smokey ei6500 00012811 NOKEY \
       Vatten weh_07 86868686 NOKEY \
