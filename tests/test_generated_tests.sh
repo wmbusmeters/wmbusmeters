@@ -46,7 +46,7 @@ export TESTIT_FAILURES="$DIR/failures.txt"
 : > "$TESTIT_FAILURES"
 
 for i in "$DIR"/*.xmq ; do echo "$i" ; done | \
-    xargs -P "$JOBS" -n 1 -I{} \
+    xargs -P "$JOBS" -I{} \
     $XMQ {} for-each /test --shell='./tests/testit.sh '$PROG' "${args}" "${telegram}" "${json}" "${fields}" "${auto_detect}"'
 RC=$?
 
