@@ -73,6 +73,9 @@ flags field; their output is unchanged.
 The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
 are created as rw-r--r-- instead of world writable rw-rw-rw-.
 
+A failed driver download no longer prints the --basicauth user and password
+in its warning, it prints -u <hidden> instead.
+
 Version 3.1.1 2026-10-31
 
 Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.

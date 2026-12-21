@@ -281,4 +281,17 @@ else
     fail_case "Failed basicauth passthrough check!"
 fi
 
+rm -f "$CACHEDIR/iporl.xmq"
+FAKE_CURL_MODE=fail
+export FAKE_CURL_MODE
+run_basicauth
+if assert_exit_nonzero &&
+   grep -F 'failed to fetch .xmq using this command' "$OUTFILE" > /dev/null &&
+   ! grep -F 'user:pass' "$OUTFILE" > /dev/null
+then
+    printOK "Test basicauth is not printed when the download fails"
+else
+    fail_case "Failed basicauth hidden on download failure check!"
+fi
+
 exit $RC
