@@ -1,3 +1,4 @@
+qwaterv2: volume_delta_2_m3 to volume_delta_13_m3 were 10 times too small, the month deltas count decalitres.
 Added support for the Würth Elektronik Metis-e wmbus module (metise).
 The apator162 driver now decodes meter_datetime, operating_time_d, target_m3 and the older month end values target_h1_m3 etc.
 Added the fmradio4 driver for Techem FM radio 4 water meters (version 0x52), with total_m3, target_m3, target_date and meter_date.
