@@ -304,3 +304,10 @@ the multiplicative correction factor 10^(nnn-6) of EN 13757-3, so the value came
 Numeric values were always printed with at most 6 decimals, which cut the Hydrus 2.0 high resolution volume
 63.8618038717 m3 to 63.861804 (#2204). A driver field can now set `decimals = 0..15`; the default 6 prints as
 before. At most 15 significant digits are printed, so no float noise shows, and hydrus total_hires uses 15.
+
+## 2026-12: Match upper case ids and manufacturers with the top bit set
+
+A meter id with upper case hex digits, eg 004444DD, was accepted but never matched a telegram and gave no warning,
+since the ids of the telegrams are written in lower case; `AddressExpression::parse` now stores the id in lower case.
+The driver detection already ignores the top bit of the manufacturer field, which eg apator08 sets, but `M=APT` in an
+address did not match such a telegram; now it does, while an explicit `M=1486` still requires the top bit.

@@ -205,7 +205,9 @@ bool hasWildCard(const string& mes)
 
 bool AddressExpression::match(const std::string &i, uint16_t m, uchar v, uchar t)
 {
-    if (!(mfct == 0xffff || mfct == m)) return false;
+    // Some meters set the top bit of the manufacturer field, eg 0x8614 instead of 0x0614 for APT.
+    // M=APT must match both, in the same way as the drivers are detected.
+    if (!(mfct == 0xffff || mfct == m || mfct == (m & 0x7fff))) return false;
     if (!(version == 0xff || version == v)) return false;
     if (!(type == 0xff || type == t)) return false;
     if (!doesIdMatchExpression(i, id)) return false;
@@ -294,6 +296,9 @@ bool AddressExpression::parse(const string &in)
         // It is 0-250 which means it is an mbus primary address.
         mbus_primary = true;
     }
+
+    // The ids of the received telegrams are written with lower case hex digits.
+    transform(id.begin(), id.end(), id.begin(), ::tolower);
 
     if (parts.size() == 1 && id.length() == 16)
     {
