@@ -1485,8 +1485,18 @@ bool parseDV(Telegram *t,
 
                         if (data_has_difvifs)
                         {
-                            t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
-                                                             "%02X combinable vif (%s)", vife, toString(vc));
+                            int exp = 0;
+                            if (combinableScaleExponent(combinable_full_vif, &exp))
+                            {
+                                t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
+                                                                 "%02X combinable vif (%s scale 10%s)", vife, toString(vc),
+                                                                 to_superscript((int8_t)exp).c_str());
+                            }
+                            else
+                            {
+                                t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
+                                                                 "%02X combinable vif (%s)", vife, toString(vc));
+                            }
                         }
                     }
                 }
@@ -2024,6 +2034,32 @@ bool is_all_F(string &v)
     return true;
 }
 
+bool combinableScaleExponent(uint16_t raw_combinable, int *exp)
+{
+    if (raw_combinable >= 0x70 && raw_combinable <= 0x77)
+    {
+        *exp = (int)(raw_combinable & 0x07) - 6;
+        return true;
+    }
+    if (raw_combinable == 0x7d)
+    {
+        *exp = 3;
+        return true;
+    }
+    return false;
+}
+
+double DVEntry::combinableScale()
+{
+    double scale = 1.0;
+    for (uint16_t raw : combinable_vifs_raw)
+    {
+        int exp = 0;
+        if (combinableScaleExponent(raw, &exp)) scale *= pow(10.0, exp);
+    }
+    return scale;
+}
+
 bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
 {
     int t = dif_vif_key.dif() & 0xf;
@@ -2109,7 +2145,7 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
             draw = (double)((int64_t)(negate_mask | raw));
         }
         // Convert the value to wmbusmeters standardized unit for the vif.
-        if (auto_scale) scale = vifScale(dif_vif_key.vif());
+        if (auto_scale) scale = vifScale(dif_vif_key.vif()) / combinableScale();
         *out = (draw) / scale;
     }
     else
@@ -2178,7 +2214,7 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
         {
             draw = (double)draw * -1;
         }
-        if (auto_scale) scale = vifScale(dif_vif_key.vif());
+        if (auto_scale) scale = vifScale(dif_vif_key.vif()) / combinableScale();
         *out = (draw) / scale;
     }
     else
@@ -2197,7 +2233,7 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
         // other platsforms with different byte ordering?
         double draw = rc.f;
         double scale = 1.0;
-        if (auto_scale) scale = vifScale(dif_vif_key.vif());
+        if (auto_scale) scale = vifScale(dif_vif_key.vif()) / combinableScale();
         *out = (draw) / scale;
     }
     else

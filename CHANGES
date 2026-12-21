@@ -2,6 +2,8 @@ Added support for the Würth Elektronik Metis-e wmbus module (metise).
 The apator162 driver now decodes meter_datetime, operating_time_d, target_m3 and the older month end values target_h1_m3 etc.
 Added the fmradio4 driver for Techem FM radio 4 water meters (version 0x52), with total_m3, target_m3, target_date and meter_date.
 amiplus and sanxing: added power_limiter_threshold_kw, absolute_max_power_consumption_kw is deprecated, update before 2027-06-01.
+Values with a combinable vif 70-77 or 7D (multiplicative correction factor) are now scaled by that factor, and --analyze shows the factor.
+The hydrus driver now decodes the high resolution volume total_hires_m3 of the Hydrus 2.0 (#2204).
 
 ATTENTION! Driver mvt auto-lookup changed!
 

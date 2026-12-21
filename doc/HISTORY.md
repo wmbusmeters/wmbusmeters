@@ -291,3 +291,10 @@ Techem's "FM radio 4" water meters (`TCH,52,62` and `TCH,52,72`) send a Techem s
 that no driver detected (#1609, #2184). PR #2199 added the fmradio4 driver with the total in 0.1 m3.
 The driver now also decodes the target value, the target date and the meter date, using the same date
 layouts as other Techem meters; the target date carries the year, which matches the logged telegrams.
+
+## 2026-12: Scale values by the multiplicative correction factor of a combinable vif
+
+The Diehl Hydrus 2.0 can send a high resolution volume with vif 91 (10⁻⁵ m³) and the combinable vif 71,
+the multiplicative correction factor 10^(nnn-6) of EN 13757-3, so the value came out 10⁵ too large (#2204).
+`DVEntry::extractDouble` now multiplies an auto scaled value with the factors of the combinables 70-77 and 7D,
+--analyze prints the factor, and hydrus has the new field total_hires_m3.

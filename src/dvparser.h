@@ -233,6 +233,11 @@ VIFCombinable toVIFCombinable(const char *s);
 VIFCombinable toVIFCombinable(int i);
 const char *toString(VIFCombinable v);
 
+// A combinable vif 0x70-0x77 (MultiplicativeCorrectionFactorForValue) scales the value
+// with 10^(nnn-6) and 0x7d (MultiplicativeCorrectionFactorForValue103) with 10^3.
+// Returns true and sets exp for these, false for any other combinable vif.
+bool combinableScaleExponent(uint16_t raw_combinable, int *exp);
+
 enum class MeasurementType
 {
     Any,
@@ -424,6 +429,8 @@ struct DVEntry
     }
 
     bool extractDouble(double *out, bool auto_scale, bool force_unsigned);
+    // The product of the multiplicative correction factors of the combinable vifs, normally 1.0.
+    double combinableScale();
     bool extractLong(uint64_t *out);
     bool extractDate(struct tm *out);
     // A variable length date/time with LVAR E2h-EAh is Type M.

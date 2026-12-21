@@ -70,6 +70,7 @@ bool verbose_ = false;
     X(bcd_measurements) \
     X(lvar)           \
     X(type_m)         \
+    X(combinable_scale) \
     X(ixmlparser)      \
     X(devices)        \
     X(linkmodes)      \
@@ -1022,6 +1023,37 @@ void tst_type_m(const char *hex, bool ok_expected, double seconds_expected)
         printf("ERROR! type m %s expected ok=%d %g s but got ok=%d %g s\n",
                hex, ok_expected, seconds_expected, ok, seconds);
     }
+}
+
+void tst_combinable_scale(const char *data, const char *key, double expected, int testnr)
+{
+    unordered_map<string,pair<int,DVEntry>> dv_entries;
+    tst_parse(data, &dv_entries, testnr);
+    int offset;
+    double value = 0;
+    bool ok = extractDVdouble(&dv_entries, key, &offset, &value);
+    if (!ok || fabs(value - expected) > fabs(expected) * 1e-12)
+    {
+        printf("ERROR! combinable scale test %d: got %.12g but expected %.12g for key %s\n", testnr, value, expected, key);
+    }
+}
+
+void test_combinable_scale()
+{
+    int exp = 0;
+    if (!combinableScaleExponent(0x70, &exp) || exp != -6) printf("ERROR! combinable 70 should scale 10^-6\n");
+    if (!combinableScaleExponent(0x77, &exp) || exp != 1) printf("ERROR! combinable 77 should scale 10^1\n");
+    if (!combinableScaleExponent(0x7d, &exp) || exp != 3) printf("ERROR! combinable 7d should scale 10^3\n");
+    if (combinableScaleExponent(0x78, &exp)) printf("ERROR! combinable 78 is an additive constant, not a scale\n");
+    if (combinableScaleExponent(0x3b, &exp)) printf("ERROR! combinable 3b (ForwardFlow) is not a scale\n");
+
+    // The Diehl Hydrus 2.0 high resolution volume, issue #2204: vif 91 is 10^-5 m3
+    // and the combinable 71 multiplies with 10^-5, 638618038717 gives 63.8618038717 m3.
+    tst_combinable_scale("0E9171178703188663", "0E9171", 63.8618038717, 1);
+    // The same value with a binary integer and the factor 10^3 (7d).
+    tst_combinable_scale("04937D0A000000", "04937D", 10.0, 2);
+    // Without a combinable the vif scale alone is used.
+    tst_combinable_scale("04130A000000", "0413", 0.01, 3);
 }
 
 void test_type_m()

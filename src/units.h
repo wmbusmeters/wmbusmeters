@@ -374,4 +374,7 @@ Change defaultChangeForQuantity(Quantity q);
 
 bool nonNumericQuantity(Quantity q);
 
+// Return the number as superscript digits, eg -5 gives ⁻⁵.
+std::string to_superscript(int8_t n);
+
 #endif
