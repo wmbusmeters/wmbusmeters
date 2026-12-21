@@ -261,6 +261,22 @@ So `mkdate(...) + 12counter * 1h` fails with "Cannot add [ut|PointInTime|1ut] to
 [counter|Dimensionless|1]!". The apator162 driver works around it with parentheses. Check
 which existing driver formulas depend on the current behaviour before fixing the parser.
 
+## Command sockets are inherited by later commands
+
+`invokeBidirBackgroundShell` in src/shell.cc creates the socketpair of a CMD device without
+`SOCK_CLOEXEC`/`FD_CLOEXEC`. Every command started later inherits wmbusmeters' end of the sockets
+of the commands that are still open. A command that keeps such a copy also keeps the first
+command's socket alive, so wmbusmeters does not see a hangup when the first command exits.
+
+```sh
+build/wmbusmeters --exitafter=6s 'cul[a]:t1:CMD(sh tests/cmd_cul.sh)' 'cul[b]:t1:CMD(sh tests/cmd_cul.sh)' &
+sleep 3; for p in $(pgrep -x cat); do ls -l /proc/$p/fd; done
+# the second cat has an extra fd 5 -> socket, wmbusmeters' end of the first command's socketpair
+```
+
+Mark both ends close-on-exec when they are created (the child's end is dup2:ed to stdin and stdout,
+which clears the flag on the duplicates). macOS has no `SOCK_CLOEXEC`, so use `fcntl(F_SETFD)`.
+
 ## Unknown parts of the apator162 telegram
 
 The apator162 grammar decodes the date time, the working days (43), the total (10) and the
