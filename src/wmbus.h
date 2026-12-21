@@ -648,6 +648,9 @@ struct BusDevice
     // Set a regular interval for resetting the wmbus device.
     // Default is once ever 24 hours.
     virtual void setResetInterval(int seconds) = 0;
+    // How long a reset waits for the closed device to shut down before reopening it.
+    // Default 3000 ms for a real dongle, the tests set it to 0.
+    virtual void setResetShutdownDelay(int milliseconds) = 0;
     // Close this device.
     virtual void close() = 0;
     // Remember how this device was detected.

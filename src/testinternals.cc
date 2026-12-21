@@ -428,8 +428,15 @@ void test_serial_command()
                  {"-c", "printf x"}, {}, "test", true);
     assert(dead->open(false));
     // Let the child exit without consuming stdout, then test the send path.
-    sleep(2);
-    // This is unstable.
+    // Wait until the peer has hung up, a fixed sleep is cut short by any SIGCHLD.
+    // No events are requested, since the unread x would make POLLIN return at once,
+    // POLLHUP is always reported. Retry when a signal interrupts the poll.
+    for (int tries = 0; tries < 50; tries++)
+    {
+        struct pollfd pfd = { dead->fd(), 0, 0 };
+        int ready = poll(&pfd, 1, 100);
+        if (ready > 0 && (pfd.revents & (POLLHUP | POLLERR))) break;
+    }
     bool send_ok = dead->send(bytes);
     if (send_ok) fprintf(stderr, "should send fail?\n");
     assert(!send_ok);
@@ -477,6 +484,7 @@ void test_serial_settings_restart()
     int logfd = mkstemp(logfile);
     assert(logfd >= 0);
     close(logfd);
+    string completefile = string(logfile) + ".complete";
     auto manager = createSerialCommunicationManager(0, true);
     auto serial = manager->createSerialDeviceCommand("test_restart", "/bin/sh",
                  {"-c", "exec sh tests/cmd_cul.sh"}, {string("CMD_TEST_LOG=") + logfile}, "test", true);
@@ -485,6 +493,8 @@ void test_serial_settings_restart()
     lms.addLinkMode(LinkMode::T1);
     detected.setAsFound("", DEVICE_CUL, 38400, false, lms);
     auto bus = openCUL(detected, manager, serial);
+    // The command is a script, there is no dongle that needs time to shut down.
+    bus->setResetShutdownDelay(0);
     manager->startEventLoop();
     bus->setLinkModes(lms);
     // Each command invocation logs its serial settings as the very first
@@ -508,8 +518,23 @@ void test_serial_settings_restart()
             usleep(50 * 1000);
         }
     };
+    // A session that received the expected CUL commands (brt and X21) logs its pid
+    // to the complete file, this verifies the CUL command exchange.
+    auto session_pid = [](const string &line) { return line.substr(line.rfind('/')+1); };
+    auto wait_for_complete = [&](const string &pid) {
+        time_t deadline = time(NULL) + 5;
+        for (;;)
+        {
+            ifstream input(completefile);
+            string line;
+            while (getline(input, line)) if (line == pid) return true;
+            if (time(NULL) >= deadline) return false;
+            usleep(50 * 1000);
+        }
+    };
     auto initial = wait_for_lines(1);
     assert(initial.size() == 1 && initial[0].find("38400/n/") == 0);
+    assert(wait_for_complete(session_pid(initial[0])));
     assert(bus->serial()->setSerialSettings(38400, PARITY::NONE));
     assert(wait_for_lines(1).size() == 1); // Same settings must not restart.
     assert(bus->serial()->setSerialSettings(9600, PARITY::EVEN));
@@ -526,10 +551,13 @@ void test_serial_settings_restart()
     assert(sessions[2].find("9600/e/") == 0);
     assert(sessions[0].substr(sessions[0].rfind('/')) != sessions[1].substr(sessions[1].rfind('/')));
     assert(sessions[1].substr(sessions[1].rfind('/')) != sessions[2].substr(sessions[2].rfind('/')));
+    // The link modes are set again after the reset.
+    assert(wait_for_complete(session_pid(sessions[2])));
     bus->close();
     manager->stop();
     manager->waitForStop();
     unlink(logfile);
+    unlink(completefile.c_str());
 }
 
 // Pretend to be a wmbus-efr32 dongle on a pty: answer ID? (after an RX line,

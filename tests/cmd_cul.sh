@@ -9,6 +9,8 @@
 # When run by the testinternals test_serial_settings_restart test the
 # SERIAL_BPS/SERIAL_PARITY (and $$ as a session id) are logged to
 # $CMD_TEST_LOG so restarts with new serial settings can be checked.
+# A session that completes the command exchange adds its $$ to
+# $CMD_TEST_LOG.complete.
 if [ -n "$CMD_TEST_LOG" ]; then
     printf '%s/%s/%s\n' "$SERIAL_BPS" "$SERIAL_PARITY" "$$" >>"$CMD_TEST_LOG"
 fi
@@ -25,4 +27,7 @@ printf 'TMODE\r\n'
 IFS= read -r start || exit 3
 [ "$start" = "$(printf 'X21\r')" ] || exit 4
 printf 'cmd_cul.sh command exchange complete\n' >&2
+if [ -n "$CMD_TEST_LOG" ]; then
+    printf '%s\n' "$$" >>"$CMD_TEST_LOG.complete"
+fi
 exec cat >/dev/null

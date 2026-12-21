@@ -42,6 +42,7 @@ struct BusDeviceCommonImplementation : public BusDevice
     DeviceMode deviceMode();
     void setTimeout(int seconds, std::string expected_activity);
     void setResetInterval(int seconds);
+    void setResetShutdownDelay(int milliseconds) { reset_shutdown_delay_ms_ = milliseconds; }
     void setLinkModes(LinkModeSet lms);
     void setDeviceMode(DeviceMode mode);
     virtual void processSerialData() = 0;
@@ -95,6 +96,7 @@ struct BusDeviceCommonImplementation : public BusDevice
     time_t last_received_ {}; // When as the last telegram reception?
     time_t last_reset_ {}; // When did we last attempt a reset of the dongle?
     int reset_timeout_ {}; // When set to 23*3600 reset the device once every 23 hours.
+    int reset_shutdown_delay_ms_ { 3000 }; // Time for the device to shut down properly during a reset.
     bool link_modes_configured_ {};
     DeviceMode device_mode_ { DeviceMode::OTHER }; // Other or meter.
     LinkModeSet link_modes_ {};

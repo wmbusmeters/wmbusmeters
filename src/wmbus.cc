@@ -4833,8 +4833,8 @@ bool BusDeviceCommonImplementation::reset()
             serial()->close();
             notice_timestamp("(wmbus) resetting %s\n", hr().c_str());
 
-            // Give the device 3 seconds to shut down properly.
-            usleep(3000*1000);
+            // Give the device time (3 seconds) to shut down properly.
+            if (reset_shutdown_delay_ms_ > 0) usleep(reset_shutdown_delay_ms_*1000);
         }
 
         bool ok = serial()->open(false);
