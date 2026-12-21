@@ -1,10 +1,24 @@
 Added support for the Würth Elektronik Metis-e wmbus module (metise).
-The apator162 driver now decodes meter_datetime, operating_time_d, target_m3 and the older month end values target_h1_m3 etc.
-Added the fmradio4 driver for Techem FM radio 4 water meters (version 0x52), with total_m3, target_m3, target_date and meter_date.
-amiplus and sanxing: added power_limiter_threshold_kw, absolute_max_power_consumption_kw is deprecated, update before 2027-06-01.
-Values with a combinable vif 70-77 or 7D (multiplicative correction factor) are now scaled by that factor, and --analyze shows the factor.
-The hydrus driver now decodes the high resolution volume total_hires_m3 of the Hydrus 2.0 (#2204).
-A driver field can set decimals = 0..15 to print more than the default 6 decimals, at most 15 significant digits. hydrus total_hires_m3 prints all its digits.
+
+The apator162 driver now decodes meter_datetime, operating_time_d,
+target_m3 and the older month end values target_h1_m3 etc.
+
+Added the fmradio4 driver for Techem FM radio 4 water meters (version
+0x52), with total_m3, target_m3, target_date and meter_date.
+
+amiplus and sanxing: added power_limiter_threshold_kw,
+absolute_max_power_consumption_kw is deprecated, update before
+2027-06-01.
+
+Values with a combinable vif 70-77 or 7D (multiplicative correction
+factor) are now scaled by that factor, and --analyze shows the factor.
+
+The hydrus driver now decodes the high resolution volume
+total_hires_m3 of the Hydrus 2.0.
+
+A driver field can set decimals = 0..15 to print more than the default
+6 decimals, at most 15 significant digits. hydrus total_hires_m3
+prints all its digits.
 
 ATTENTION! Driver mvt auto-lookup changed!
 
@@ -39,10 +53,10 @@ make test                          # Test the release build
 make testd                         # Test the debug build
 make testa                         # Test the asan build
 
---oneshot now waits for every meter id in a comma-separated list (#1344).
+--oneshot now waits for every meter id in a comma-separated list.
 
 Fixed a crash when wired M-Bus meters were polled at the same time as a
-wireless meter was created from a template, issue #2201. Thanks BeamerE32!
+wireless meter was created from a template. Thanks BeamerE32!
 
 Fixed a race when polling wired M-Bus meters, where a fast response could be
 missed, which gave a false "did not send a response!" warning and stopped the
@@ -75,6 +89,45 @@ flags field; their output is unchanged.
 
 The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
 are created as rw-r--r-- instead of world writable rw-rw-rw-.
+
+Steven Cooreman added support for the efr32 dongle (eg a Z-Wave stick
+with the wmbus-efr32 firmware). Thanks Steven!
+
+Andrew Jessop made CMD receivers independent of auto-detected dongles,
+rejected invalid BCD readings, added the DME-07 transport alarms to the
+status, added the fmradio4 driver, made --oneshot wait for every id in
+a list and made efr32 listen to s1m as S1. Thanks Andrew!
+
+kzajac83 added pollonstart, added config and customer numbers and
+WRONG_FLOW_DIRECTION to kamheat, fixed fhkvdataiii mixing the 0x94 and
+0x08 telegrams, and fixed --listdrivers and --addtelegramdetails. Thanks kzajac83!
+
+copystring fixed bidirectional CMD serial devices, with locking and
+tests for CUL over CMD. Thanks copystring!
+
+Michal Strnad added stateless decode requests. Thanks Michal!
+
+killzoner made a wrong key for an izarv2 telegram give an error instead
+of wrong values, and fixed a crash in allDrivers(). Thanks killzoner!
+
+Jan Kundrát added the CRC check of compact frames. Thanks Jan!
+
+Igor K added the kayonwater driver and a new qheatv2 mvt. Thanks Igor!
+
+Kuba Sawulski and witoldo7 added phase currents to the amiplus driver.
+Thanks Kuba and witoldo7!
+
+Kustonium and pelik911 added the hydroclimav34 driver. Thanks Kustonium and pelik911!
+
+rorar added the Techem fhkvdataiv version 0x6a. Thanks rorar!
+
+Mitch E stopped the daemon from creating world writable files. Thanks Mitch!
+
+dkadioglu fixed an index error in the iu891a id assignment and improved
+its verbose messages. Thanks dkadioglu!
+
+Martin Klein added actuality_duration to the c5isf, minomess and
+omnipower drivers. Thanks Martin!
 
 Version 3.1.1 2026-10-31
 
