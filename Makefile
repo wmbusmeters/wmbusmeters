@@ -383,6 +383,10 @@ $(BUILD)/fuzz: $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/fuzz.o
 $(BUILD)/fuzztelegram: $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/fuzz_telegram.o
 	$(CXX) $(DEBUG_FLAGS) -o $(BUILD)/fuzztelegram $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/fuzz_telegram.o $(LDFLAGS) -lpthread
 
+# Clang + libFuzzer harness over the meter decode path (see src/fuzz_meter.cc).
+$(BUILD)/fuzzmeter: $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/fuzz_meter.o
+	$(CXX) $(DEBUG_FLAGS) -o $(BUILD)/fuzzmeter $(PROG_OBJS) $(DRIVER_OBJS) $(BUILD)/fuzz_meter.o $(LDFLAGS) -lpthread
+
 # Micro benchmarks for individual functions, one case per benchmarks/<name>.benchmark.cc
 # Usage: make benchmark <name>     e.g. make benchmark char2int
 #        make benchmark            lists the available cases
@@ -510,11 +514,12 @@ build_fuzz: afl_prepared
 # above (AFL_HARDEN is not a sanitizer and counts exit() as a clean exit).
 #   make build_fuzz_clang
 #   build/<conf>/fuzz_clang/fuzztelegram fuzz_testcases/telegrams_clang
+#   build/<conf>/fuzz_clang/fuzzmeter fuzz_testcases/telegrams_clang
 build_fuzz_clang:
 	$(MAKE) TYPE=fuzz_clang CXX=clang++ FUZZFLAGS=-DFUZZING=true EXTRA_CXXFLAGS="-g" \
 	  DEBUG_FLAGS="-O1 -g -fno-omit-frame-pointer -fno-pie -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined" \
 	  DEBUG_LDFLAGS="-fsanitize=fuzzer,address,undefined -no-pie" \
-	  $(FUZZ_CLANG_BUILD)/fuzztelegram
+	  $(FUZZ_CLANG_BUILD)/fuzztelegram $(FUZZ_CLANG_BUILD)/fuzzmeter
 
 run_fuzz_difvifparser:
 	${AFL_HOME}/afl-fuzz -i fuzz_testcases/difvifparser -o fuzz_findings_difvifparser/ $(FUZZ_BUILD)/fuzz
