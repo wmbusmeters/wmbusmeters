@@ -20,7 +20,6 @@
 #include"util.h"
 #include"dvparser.h"
 #include"wmbus.h"
-#include"xmq_foreach.h"
 
 #include "crypto/crc16.h"
 #include "utils/fs.h"
@@ -1692,47 +1691,38 @@ struct OffsetEntries {
 };
 typedef OffsetEntries OffsetEntries;
 
-XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
+void add_value(XMQQuery *q, XMQNode *node, OffsetEntries *oe)
 {
     Telegram *t = oe->telegram;
     int offset = oe->offset;
     unordered_map<string,pair<int,DVEntry>> *dv_entries = oe->dv_entries;
 
-    XMQQuery *q = NULL;
-    XMQStatus rc = xmqNewQuery(doc, node, &q);
-    assert(rc == XMQ_OK);
-
     const char *difvifkey_s = NULL;
-    rc = xmqGetString(q, "@dvk", &difvifkey_s);
+    XMQStatus rc = xmqGetStringRel(q, "@dvk", node, &difvifkey_s);
     if (rc != XMQ_OK)
     {
         warning("(ixml) cannot read the dvk: %s", xmqQueryError(q));
-        xmqFreeQuery(q);
-        return XMQ_CONTINUE;
+        return;
     }
     string difvifkey = difvifkey_s;
 
     const char *hex = NULL;
-    rc = xmqGetString(q, ".", &hex);
+    rc = xmqGetStringRel(q, ".", node, &hex);
     if (rc != XMQ_OK)
     {
         warning("(ixml) cannot read the value of dvk %s: %s", difvifkey.c_str(), xmqQueryError(q));
-        xmqFreeQuery(q);
-        return XMQ_CONTINUE;
+        return;
     }
     string value = hex;
 
     // The offset is only used for the explanations, it is 0 when missing.
     int32_t o = 0;
-    rc = xmqGetInt(q, "@off", &o);
+    rc = xmqGetIntRel(q, "@off", node, &o);
     if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND)
     {
         warning("(ixml) cannot read the offset of dvk %s: %s", difvifkey.c_str(), xmqQueryError(q));
     }
     o = o/2;
-
-    // The strings have been copied, the query is no longer needed.
-    xmqFreeQuery(q);
 
     DifVifKey dvk(difvifkey);
 
@@ -1748,23 +1738,16 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
                                                value) };
 
     t->addSpecialExplanation(offset+o, value.length()/2, KindOfData::CONTENT, Understanding::FULL, "*** %s", value.c_str());
-
-    return XMQ_CONTINUE;
 }
 
-XMQProceed update_offset(XMQDoc *doc, XMQNode *node, void *user_data)
+void update_offset(XMQQuery *q, XMQNode *node)
 {
-    XMQQuery *q = NULL;
-    XMQStatus rc = xmqNewQuery(doc, node, &q);
     XMQNode *o = NULL;
-    if (rc == XMQ_OK) rc = xmqGetNode(q, "@off", &o);
-    xmqFreeQuery(q);
-    if (rc != XMQ_OK) return XMQ_CONTINUE;
+    XMQStatus rc = xmqGetNodeRel(q, "@off", node, &o);
+    if (rc != XMQ_OK) return;
     const char *c = xmqGetContent(o);
     fprintf(stderr, "UPDATTO %s\n", c);
     xmqSetContent(o, c);
-
-    return XMQ_CONTINUE;
 }
 
 bool parseWithIXML(Telegram *t,
@@ -1803,8 +1786,24 @@ bool parseWithIXML(Telegram *t,
 
     OffsetEntries oe { t, offset, dv_entries };
 
-    xmq_foreach(decode, "//*[@dvk]", add_value, &oe);
+    // The query keeps the strings read by add_value, they are copied before it is freed.
+    XMQQuery *q = NULL;
+    XMQSelection *sel = NULL;
+    rc = xmqNewQuery(decode, NULL, &q);
+    if (rc == XMQ_OK) rc = xmqSelect(decode, "//*[@dvk]", &sel);
+    if (rc == XMQ_OK)
+    {
+        XMQNode *node = NULL;
+        while (xmqSelectionNext(sel, &node)) add_value(q, node, &oe);
+    }
+    else
+    {
+        const char *err = sel ? xmqSelectionError(sel) : NULL;
+        warning("(ixml) cannot select the dvk values: %s\n", err ? err : "out of memory");
+    }
 
+    xmqFreeSelection(sel);
+    xmqFreeQuery(q);
     xmqFreeDoc(decode);
 
     return b;

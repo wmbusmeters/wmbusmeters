@@ -20,7 +20,6 @@
 #include"meters.h"
 #include"units.h"
 #include"xmq.h"
-#include"xmq_foreach.h"
 
 #include"utils/fs.h"
 
@@ -266,33 +265,21 @@ static bool handleMeterConfigKey(MeterConfigParsing &m, string key, string value
     return true;
 }
 
-struct MeterConfigEach
+// Handle one key = value node of the meter config, returns false if the meter should be skipped.
+static bool handleMeterConfigNode(MeterConfigParsing &m, XMQNode *node)
 {
-    MeterConfigParsing *m;
-    bool keep_going;
-};
-
-static XMQProceed meterConfigEach(XMQDoc *doc, XMQNode *node, MeterConfigEach *each)
-{
-
     const char *key_c = xmqGetName(node);
-    if (!key_c) return each->keep_going ? XMQ_CONTINUE : XMQ_STOP;
+    if (!key_c) return true;
 
     string key = key_c;
 
     // Comment lines are stored as nodes with names //..., ignore them.
-    if (key.length() > 1 && key[0] == '/' && key[1] == '/') return XMQ_CONTINUE;
+    if (key.length() > 1 && key[0] == '/' && key[1] == '/') return true;
 
     const char *value_c = xmqGetContent(node);
     string value = value_c ? value_c : "";
 
-    if (!handleMeterConfigKey(*each->m, key, value))
-    {
-        each->keep_going = false;
-        return XMQ_STOP;
-    }
-
-    return XMQ_CONTINUE;
+    return handleMeterConfigKey(m, key, value);
 }
 
 void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
@@ -315,24 +302,28 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
             XMQStatus rc = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0);
             XMQNode *mn = NULL;
             XMQQuery *q = NULL;
+            XMQSelection *sel = NULL;
             if (rc == XMQ_OK) rc = xmqNewQuery(doc, NULL, &q);
             if (rc == XMQ_OK) rc = xmqGetNode(q, "/meter", &mn);
             if (rc == XMQ_OK)
             {
-                MeterConfigEach each;
-                each.m = &m;
-                each.keep_going = true;
-                xmq_foreach(doc, "*", meterConfigEach, &each, mn);
-                abort_meter = !each.keep_going;
+                rc = xmqSelectRel(doc, "*", mn, &sel);
+                XMQNode *node = NULL;
+                while (rc == XMQ_OK && !abort_meter && xmqSelectionNext(sel, &node))
+                {
+                    abort_meter = !handleMeterConfigNode(m, node);
+                }
             }
-            else if (rc != XMQ_ERROR_NOT_FOUND)
+            if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND)
             {
-                // A parse error is stored in the doc, a lookup error in the query.
-                const char *err = q ? xmqQueryError(q) : xmqDocError(doc);
+                // A parse error is stored in the doc, a lookup error in the query
+                // and an xpath error in the selection.
+                const char *err = sel ? xmqSelectionError(sel) : q ? xmqQueryError(q) : xmqDocError(doc);
                 warning("Failed to parse meter config file \"%s\" as xmq: %s\n",
                         file.c_str(),
                         err ? err : "");
             }
+            xmqFreeSelection(sel);
             xmqFreeQuery(q);
             xmqFreeDoc(doc);
         }
@@ -1017,28 +1008,21 @@ static void handleGlobalConfigKey(Configuration *c, string key, string value)
     }
 }
 
-struct GlobalConfigEach
+// Handle one key = value node of the global config.
+static void handleGlobalConfigNode(Configuration *c, XMQNode *node)
 {
-    Configuration *c;
-};
-
-static XMQProceed wmbusMetersConfigEach(XMQDoc *doc, XMQNode *node, GlobalConfigEach *each)
-{
-
     const char *key_c = xmqGetName(node);
-    if (!key_c) return XMQ_CONTINUE;
+    if (!key_c) return;
 
     string key = key_c;
 
     // Comment lines are stored as nodes with names //..., ignore them.
-    if (key.length() > 1 && key[0] == '/' && key[1] == '/') return XMQ_CONTINUE;
+    if (key.length() > 1 && key[0] == '/' && key[1] == '/') return;
 
     const char *value_c = xmqGetContent(node);
     string value = value_c ? value_c : "";
 
-    handleGlobalConfigKey(each->c, key, value);
-
-    return XMQ_CONTINUE;
+    handleGlobalConfigKey(c, key, value);
 }
 
 shared_ptr<Configuration> loadConfiguration(string root, ConfigOverrides overrides)
@@ -1081,30 +1065,33 @@ shared_ptr<Configuration> loadConfiguration(string root, ConfigOverrides overrid
     if (isWMBusMetersConfigXMQ(global_conf))
     {
         // The config file is an xmq file with a wmbusmeters { ... } node,
-        // load the values using xmqGetString and xmqForEach.
+        // load the values with a selection of its child nodes.
         XMQDoc *doc = NULL;
         if (xmqNewDoc(&doc) == XMQ_OK)
         {
             XMQStatus rc = xmqParseBuffer(doc, global_conf.data(), global_conf.data()+global_conf.size(), NULL, 0);
             XMQNode *root = NULL;
             XMQQuery *q = NULL;
+            XMQSelection *sel = NULL;
             if (rc == XMQ_OK) rc = xmqNewQuery(doc, NULL, &q);
             if (rc == XMQ_OK) rc = xmqGetNode(q, "/wmbusmeters", &root);
+            if (rc == XMQ_OK) rc = xmqSelectRel(doc, "*", root, &sel);
             if (rc == XMQ_OK)
             {
-                GlobalConfigEach each;
-                each.c = c;
-                xmq_foreach(doc, "*", wmbusMetersConfigEach, &each, root);
+                XMQNode *node = NULL;
+                while (xmqSelectionNext(sel, &node)) handleGlobalConfigNode(c, node);
                 xmq_ok = true;
             }
             else if (rc != XMQ_ERROR_NOT_FOUND)
             {
-                // A parse error is stored in the doc, a lookup error in the query.
-                const char *err = q ? xmqQueryError(q) : xmqDocError(doc);
+                // A parse error is stored in the doc, a lookup error in the query
+                // and an xpath error in the selection.
+                const char *err = sel ? xmqSelectionError(sel) : q ? xmqQueryError(q) : xmqDocError(doc);
                 warning("Failed to parse config file \"%s\" as xmq: %s\n",
                         conf_file.c_str(),
                         err ? err : "");
             }
+            xmqFreeSelection(sel);
             xmqFreeQuery(q);
             xmqFreeDoc(doc);
         }

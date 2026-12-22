@@ -235,54 +235,6 @@ bool staticRegisterDriver(function<void(DriverInfo&)> setup)
     return true;
 }
 
-static XMQProceed collect_mvt_cb(XMQDoc *doc, XMQNode *node, vector<MVT> *mvts)
-{
-    XMQQuery *q = NULL;
-    XMQStatus rc = xmqNewQuery(doc, node, &q);
-    const char *content = NULL;
-    if (rc == XMQ_OK) rc = xmqGetString(q, ".", &content);
-    string mvt_s = rc == XMQ_OK ? content : "";
-    xmqFreeQuery(q);
-    if (rc != XMQ_OK) return XMQ_CONTINUE;
-    auto fields = splitString(mvt_s, ',');
-    if (fields.size() != 3) return XMQ_CONTINUE;
-    uint16_t mfct = 0;
-    if (fields[0].length() == 3)
-    {
-        mfct = toMfctCode(fields[0][0], fields[0][1], fields[0][2]);
-    }
-    else
-    {
-        char *eptr;
-        mfct = (uint16_t)strtol(fields[0].c_str(), &eptr, 16);
-        if (*eptr) return XMQ_CONTINUE;
-    }
-    uchar version = (uchar)strtol(fields[1].c_str(), NULL, 16);
-    uchar type    = (uchar)strtol(fields[2].c_str(), NULL, 16);
-    mvts->push_back({ mfct, version, type });
-    return XMQ_CONTINUE;
-}
-
-struct RegisterCFFContext { vector<MVT> *mvts; };
-
-static XMQProceed register_compact_frame_format_cb(XMQDoc *doc, XMQNode *node, RegisterCFFContext *ctx)
-{
-    XMQQuery *q = NULL;
-    XMQStatus rc = xmqNewQuery(doc, node, &q);
-    const char *difvif_s = NULL;
-    if (rc == XMQ_OK) rc = xmqGetString(q, ".", &difvif_s);
-    vector<uchar> difvif;
-    if (rc == XMQ_OK) hex2bin(difvif_s, &difvif);
-    xmqFreeQuery(q);
-    if (rc != XMQ_OK) return XMQ_CONTINUE;
-    uint16_t sig = crc16_EN13757(difvif.data(), difvif.size());
-    for (auto &mvt : *ctx->mvts)
-    {
-        registerCompactFormatForMVT(mvt, sig, difvif);
-    }
-    return XMQ_CONTINUE;
-}
-
 string loadDriver(const string &file, const char *content)
 {
     bool loading_builtin = false;

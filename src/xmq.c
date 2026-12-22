@@ -15429,29 +15429,6 @@ char *xmq_comment(int indent, const char *start, const char *stop, XMQQuoteSetti
 
 static XMQSelection *xmq_select_rel(XMQDoc *doc, const char *xpath, XMQNode *relative);
 
-int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data)
-{
-    return xmqForeachRel(doq, xpath, cb, user_data, NULL);
-}
-
-int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative)
-{
-    // Built on the selection, the nodes are taken one at a time and handed to the callback.
-    XMQSelection *sel = xmq_select_rel(doq, xpath, relative);
-    if (!sel) return 0;
-    int size = (int)xmqSelectionCount(sel);
-    if (cb)
-    {
-        XMQNode *node;
-        while (xmqSelectionNext(sel, &node))
-        {
-            if (cb(doq, node, user_data) == XMQ_STOP) break;
-        }
-    }
-    xmqFreeSelection(sel);
-    return size;
-}
-
 struct XMQSelection
 {
     /** The xpath result, it also owns the namespace nodes it contains, so it is kept. NULL when the xpath failed. */
@@ -16708,8 +16685,8 @@ XMQNode* parse_doctype_raw(XMQDoc *doq, const char *start, const char *stop)
    builds the xmq document from the parse tree of library/core/xmq.ixml) can
    instead output marker elements in the namespace XMQ_MARKERS_NS
    (https://libxmq.org/ns), these are replaced after the transform. The older namespace
-   XMQ_MARKERS_NS_OLD (https://libxmq.org/xmq/markers), used by the library
-   transforms up to xmq_v2b.xslq, is also accepted:
+   XMQ_MARKERS_NS_OLD (https://libxmq.org/xmq/markers), used by older
+   library transforms, is also accepted:
 
      xmq:entity(name = nbsp)        the entity reference &nbsp;
      xmq:entity(name = #10)         the character (merged into the text)

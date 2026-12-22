@@ -328,26 +328,6 @@ struct XMQWriter
 typedef struct XMQWriter XMQWriter;
 
 /**
-    The XMQProceed is used to proceed or stop when iterating over xmq nodes.
-*/
-typedef enum
-{
-    /** Return XMQ_CONTINUE to continue iterating over xmq nodes. */
-    XMQ_CONTINUE,
-    /** Return XMQ_STOP to stop iterating. */
-    XMQ_STOP,
-} XMQProceed;
-
-/**
-    The function type which is called by foreach functions.
-
-    @param doc The document being processed.
-    @param node The node triggering the callback.
-    @param user_data The user data supplied to for_each.
-*/
-typedef XMQProceed (*XMQNodeCallback)(XMQDoc *doc, XMQNode *node, void *user_data);
-
-/**
     The xmq functions return OK or error values using the XMQStatus.
 */
 typedef enum
@@ -771,7 +751,7 @@ size_t xmqGetOriginalSize(XMQDoc *doq);
 void xmqSetOriginalSize(XMQDoc *doq, size_t size);
 
 /**
-   Get the root node, suitable as the relative node for xmqForeachRel.
+   Get the root node, suitable as the relative node for xmqSelectRel.
 
    @param doq The document.
    @return The root node.
@@ -1913,44 +1893,18 @@ XMQStatus xmqGetDouble(XMQQuery *q, const char *xpath, double *value);
 */
 XMQStatus xmqGetDoubleRel(XMQQuery *q, const char *xpath, XMQNode *relative, double *value);
 
-/**
-   Call a function for each node that matches the xpath.
-
-   The callback runs inside libxmq, so it must return normally: a C++ exception (or a
-   longjmp) out of the callback skips the cleanup of libxmq and leaks the xpath result.
-   Use xmqSelect instead when the code that handles the nodes can throw.
-
-   @param doq The document.
-   @param xpath The xpath.
-   @param cb The function to call for each node, or NULL to only count.
-   @param user_data The user data passed to the function.
-   @return The number of matching nodes, also when the callback stopped early.
-*/
-int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data);
-
-/**
-   Call a function for each node that matches the xpath, evaluated relative to a node.
-   The callback must not throw, see xmqForeach.
-
-   @param doq The document.
-   @param xpath The xpath.
-   @param cb The function to call for each node, or NULL to only count.
-   @param user_data The user data passed to the function.
-   @param relative The node the xpath is evaluated from.
-   @return The number of matching nodes, also when the callback stopped early.
-*/
-int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative);
 
 /**
    The nodes selected by an xpath, created by xmqSelect and freed with xmqFreeSelection.
 
    The xpath is evaluated once, when the selection is created, and the nodes are then
-   taken one at a time with xmqSelectionNext. Unlike xmqForeach no code of the caller runs
-   inside libxmq, so a C++ wrapper can free the selection in a destructor (RAII) and an
-   exception thrown while handling a node cannot leak it:
+   taken one at a time with xmqSelectionNext. No code of the caller runs inside libxmq,
+   so a C++ wrapper can free the selection in a destructor (RAII) and an exception thrown
+   while handling a node cannot leak it:
 
    @code
-   XMQSelection *sel = xmqSelect(doc, "//book");
+   XMQSelection *sel = NULL;
+   if (xmqSelect(doc, "//book", &sel) == XMQ_ERROR_OOM) return;
    XMQNode *node;
    while (xmqSelectionNext(sel, &node))
    {
@@ -1967,7 +1921,7 @@ typedef struct XMQSelection XMQSelection;
 
 /**
    Select the nodes that match the xpath. The xpath is evaluated without a context node,
-   like xmqForeach, so a relative path selects nothing.
+   so a relative path selects nothing.
 
    @param doc The document.
    @param xpath The xpath.
@@ -2481,7 +2435,7 @@ XMQ_NODISCARD XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *sett
    @param name The parameter name.
    @param value The value.
    A name in a namespace is written {uri}local.
-   @param is_xpath If true the value is an xpath expression (like --param), otherwise a string (like --stringparam).
+   @param is_xpath If true the value is an xpath expression (like NAME:=VALUE on the command line), otherwise a string (like NAME=VALUE).
 */
 void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath);
 
