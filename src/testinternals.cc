@@ -4159,6 +4159,29 @@ void test_formulas_datetimes()
     test_datetime(f.get(), "'2001-02-28' -12month", 2000, 2, 29);
     // 2100 is not a leap year since %100=0 and not overriden %400 != 0.
     test_datetime(f.get(), "'2000-02-29' +(12month * 100counter)", 2100,2,28);
+
+    // A month or year shift that does not fit an int, or a timestamp too far away, is a missing
+    // value. The fuzzer fed such a corrupt date register to the month formula of mkradio3.
+    const char *too_far[] = {
+        "'2000-01-01' + ((1000000counter * 1000000counter * 1000000counter) * 1month)",
+        "'2000-01-01' - ((1000000counter * 1000000counter * 1000000counter) * 1month)",
+        "'2000-01-01' + ((1000000counter * 1000000counter) * 1y)",
+        "('2000-01-01' + ((1000000counter * 1000000counter * 1000000counter) * 1s)) + 1month",
+    };
+    for (const char *formula : too_far)
+    {
+        f->clear();
+        f->parse(NULL, formula);
+        if (!f->valid())
+        {
+            printf("ERROR formula \"%s\" is not valid: %s\n", formula, f->errors().c_str());
+        }
+        double v = f->calculate(Unit::UnixTimestamp);
+        if (!std::isnan(v))
+        {
+            printf("ERROR expected a missing value (nan) but got %.17g when testing \"%s\"\n", v, formula);
+        }
+    }
 }
 
 void test_formulas_parsing_1()

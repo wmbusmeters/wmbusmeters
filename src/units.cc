@@ -20,6 +20,7 @@
 #include"units.h"
 #include"util.h"
 #include<assert.h>
+#include<climits>
 #include<math.h>
 #include<string.h>
 #include<limits>
@@ -325,6 +326,16 @@ double do_op(MathOp op, double left, double right)
     assert(0);
 }
 
+// Add months to a unix timestamp. A missing value (nan) stays missing. So does a number of
+// months that does not fit the int of addMonths, or a timestamp too large for localtime,
+// eg when a formula is fed a corrupt telegram value.
+static double addMonthsOrNan(double t, double months)
+{
+    // The comparisons are false for nan.
+    if (!(fabs(months) <= INT_MAX) || !(fabs(t) <= 1e15)) return std::numeric_limits<double>::quiet_NaN();
+    return addMonths(t, (int)months);
+}
+
 bool SIUnit::mathOpTo(MathOp op, double left, double right, const SIUnit &right_siunit, SIUnit *out_siunit, double *out) const
 {
     // Adding all values with the same units.
@@ -381,8 +392,7 @@ bool SIUnit::mathOpTo(MathOp op, double left, double right, const SIUnit &right_
         {
             if (op == MathOp::SUB) right = -right;
             // We must use the addMonths function since months have different lengths.
-            // A missing value (nan) stays missing, it cannot be converted to a number of months.
-            double result = (::isnan(left) || ::isnan(right)) ? std::numeric_limits<double>::quiet_NaN() : addMonths(left, right);
+            double result = addMonthsOrNan(left, right);
             if (out_siunit != NULL) *out_siunit = SI_UnixTimestamp;
             if (out != NULL) *out = result;
             return true;
@@ -390,9 +400,8 @@ bool SIUnit::mathOpTo(MathOp op, double left, double right, const SIUnit &right_
         if (right_siunit.exp() == SI_Year.exp())
         {
             if (op == MathOp::SUB) right = -right;
-            // We must use the addYears function since years have different lengths (leap years).
-            // A missing value (nan) stays missing, it cannot be converted to a number of years.
-            double result = (::isnan(left) || ::isnan(right)) ? std::numeric_limits<double>::quiet_NaN() : addYears(left, right);
+            // A year is 12 months, also for leap years.
+            double result = addMonthsOrNan(left, right*12);
             if (out_siunit != NULL) *out_siunit = SI_UnixTimestamp;
             if (out != NULL) *out = result;
             return true;
