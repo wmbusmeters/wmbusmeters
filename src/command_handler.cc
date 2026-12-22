@@ -30,13 +30,18 @@ string CommandHandler::processRequest(const std::string &line)
     // Parse JSON input: {"_": "decode", "telegram": "HEX", "key": "HEX", "driver": "auto", "format": "wmbus"}
     // Parse XMQ  input: decode{telegram=HEX key=HEX driver=auto format=wmbus}
     // Parse XML  input: <decode><telegram>HEX</telegram><key>HEX</key><driver>auto</driver><format>wmbus</format></decode>
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *req = rd.doc;
+    XMQDoc *req = NULL;
+    XMQStatus rc = xmqNewDoc(&req);
+    assert(rc == XMQ_OK);
 
-    bool ok = xmqParseBufferWithType(req, line.c_str(), line.c_str()+line.length(), NULL, XMQ_CONTENT_DETECT, 0);
+    rc = xmqParseBufferWithType(req, line.c_str(), line.c_str()+line.length(), NULL, XMQ_CONTENT_DETECT, 0);
 
-    if (!ok) return xmqDocError(req);
+    if (rc != XMQ_OK)
+    {
+        string err = xmqDocError(req);
+        xmqFreeDoc(req);
+        return err;
+    }
 
     string s = handle(req);
 
@@ -221,9 +226,9 @@ string CommandHandler::handleDecode(XMQDoc *req)
     string hr, fields;
     vector<string> envs, more_json, selected_fields;
 
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *rsp = rd.doc;
+    XMQDoc *rsp = NULL;
+    XMQStatus rc = xmqNewDoc(&rsp);
+    assert(rc == XMQ_OK);
 
     meter->printMeter(&out_telegram, &hr, &fields, '\t', &envs, &more_json, &selected_fields, rsp);
 
@@ -236,23 +241,23 @@ string CommandHandler::handleDecode(XMQDoc *req)
         // Add error info to JSON
         if (out_telegram.decryption_failed)
         {
-            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decryption failed, please check key", NS_PARENT);
+            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decryption failed, please check key", NS_PARENT, NULL);
         }
         else
         {
             string analyze_output = out_telegram.analyzeParse(OutputFormat::PLAIN, &content_bytes, &understood_bytes);
-            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decoding failed", NS_PARENT);
-            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error_analyze", analyze_output.c_str(), NS_PARENT);
+            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decoding failed", NS_PARENT, NULL);
+            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error_analyze", analyze_output.c_str(), NS_PARENT, NULL);
         }
 
-        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT);
+        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT, NULL);
     }
     else if (content_bytes > 0 && understood_bytes < content_bytes)
     {
         // Telegram was handled but not fully understood - add warning with byte counts
         string info = "telegram only partially decoded ("+to_string(understood_bytes)+" of "+to_string(content_bytes)+" bytes)";
-        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "warning", info.c_str(), NS_PARENT);
-        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT);
+        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "warning", info.c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT, NULL);
     }
 
     string json = docToString(rsp, XMQ_CONTENT_JSON, false);
@@ -293,15 +298,17 @@ shared_ptr<Meter> CommandHandler::createMeterForTelegram(Telegram &t, const stri
 
 string CommandHandler::generateError(const string &error_msg, const string &telegram_hex)
 {
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *rsp = rd.doc;
+    XMQDoc *rsp = NULL;
+    XMQStatus rc = xmqNewDoc(&rsp);
+    assert(rc == XMQ_OK);
 
-    auto rn = xmqAddRootElement(rsp, "response", NS_NONE);
-    xmqAddKeyValue(rsp, rn.node, "error", error_msg.c_str(), NS_PARENT);
+    XMQNode *response = NULL;
+    rc = xmqAddRootElement(rsp, "response", NS_NONE, &response);
+    assert(rc == XMQ_OK);
+    xmqAddKeyValue(rsp, response, "error", error_msg.c_str(), NS_PARENT, NULL);
     if (!telegram_hex.empty())
     {
-        xmqAddKeyValue(rsp, rn.node, "telegram", telegram_hex.c_str(), NS_PARENT);
+        xmqAddKeyValue(rsp, response, "telegram", telegram_hex.c_str(), NS_PARENT, NULL);
     }
 
     return docToString(rsp, XMQ_CONTENT_JSON, false);
@@ -309,37 +316,37 @@ string CommandHandler::generateError(const string &error_msg, const string &tele
 
 string CommandHandler::handleListDrivers()
 {
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *rsp = rd.doc;
+    XMQDoc *rsp = NULL;
+    XMQStatus rc = xmqNewDoc(&rsp);
+    assert(rc == XMQ_OK);
 
-    auto rn = xmqAddRootElement(rsp, "response", NS_NONE);
-    assert(rd.status == XMQ_OK);
-    XMQNode *response = rn.node;
+    XMQNode *response = NULL;
+    rc = xmqAddRootElement(rsp, "response", NS_NONE, &response);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElementWithAttrs(rsp, response, "drivers", NS_PARENT, XMQ_ATTRS( { "A", "" } )); // A means that this will be a json array.
-    assert(rd.status == XMQ_OK);
-    XMQNode *drivers = rn.node;
+    XMQNode *drivers = NULL;
+    rc = xmqAddElementWithAttrs(rsp, response, "drivers", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &drivers); // A means that this will be a json array.
+    assert(rc == XMQ_OK);
 
     for (DriverInfo *di : allDrivers())
     {
-        rn = xmqAddElement(rsp, drivers, "_", NS_PARENT);
-        assert(rn.status == XMQ_OK);
-        XMQNode *driver = rn.node;
-        xmqAddKeyValue(rsp, driver, "name", di->name().str().c_str(), NS_PARENT);
-        xmqAddKeyValue(rsp, driver, "type", toString(di->type()), NS_PARENT);
+        XMQNode *driver = NULL;
+        rc = xmqAddElement(rsp, drivers, "_", NS_PARENT, &driver);
+        assert(rc == XMQ_OK);
+        xmqAddKeyValue(rsp, driver, "name", di->name().str().c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(rsp, driver, "type", toString(di->type()), NS_PARENT, NULL);
 
         vector<DriverName> &aliases_list = di->nameAliases();
 
         if (!aliases_list.empty())
         {
-            rn = xmqAddElementWithAttrs(rsp, driver, "aliases", NS_PARENT, XMQ_ATTRS({"A",""}));
-            assert(rn.status == XMQ_OK);
-            XMQNode *aliases = rn.node;
+            XMQNode *aliases = NULL;
+            rc = xmqAddElementWithAttrs(rsp, driver, "aliases", NS_PARENT, XMQ_ATTRS({"A",""}), &aliases);
+            assert(rc == XMQ_OK);
 
             for (size_t i = 0; i < aliases_list.size(); ++i)
             {
-                xmqAddKeyValue(rsp, aliases, "_", aliases_list[i].str().c_str(), NS_PARENT);
+                xmqAddKeyValue(rsp, aliases, "_", aliases_list[i].str().c_str(), NS_PARENT, NULL);
             }
         }
     }

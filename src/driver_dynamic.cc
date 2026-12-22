@@ -84,9 +84,9 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
     }
 
     string file = file_name;
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
     bool ok = false;
 
@@ -101,13 +101,13 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
             return false;
         }
 
-        ok = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0);
+        ok = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0) == XMQ_OK;
         di->setDynamicSource(string(buf.begin(), buf.end()));
     }
     else
     {
         file = "builtin";
-        ok = xmqParseBuffer(doc, content, content+strlen(content), NULL, 0);
+        ok = xmqParseBuffer(doc, content, content+strlen(content), NULL, 0) == XMQ_OK;
         di->setDynamicSource(content);
     }
 

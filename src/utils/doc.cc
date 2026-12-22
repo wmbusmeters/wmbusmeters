@@ -17,10 +17,14 @@
 
 #include "doc.h"
 
+#include<cassert>
+
 
 std::string docToString(XMQDoc *doc, XMQContentType format, bool pretty_print)
 {
-    XMQOutputSettings *os = xmqNewOutputSettings();
+    XMQOutputSettings *os = NULL;
+    XMQStatus rc = xmqNewOutputSettings(&os);
+    assert(rc == XMQ_OK);
 
     xmqSetCompact(os, !pretty_print);
     xmqSetColorMode(os, XMQ_MONO);

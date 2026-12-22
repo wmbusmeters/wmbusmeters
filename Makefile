@@ -198,8 +198,11 @@ LDFLAGS  += $(LIBRTLSDR_LIBS) $(LIBUSB_LIBS)
 $(BUILD)/%.o: src/%.cc $(wildcard src/%.h) $(SPEC)
 	$(CXX) $(CXXFLAGS) $< -MMD -c -o $@
 
+# The parts of libxmq that wmbusmeters does not use are left out.
+XMQ_DEFINES:=-DXMQ_NO_YAML -DXMQ_NO_LIBXSLT -DXMQ_NO_XSD -DXMQ_NO_HTML -DXMQ_NO_XPATH31 -DXMQ_NO_XSLT30
+
 $(BUILD)/%.o: src/%.c $(wildcard src/%.h) $(SPEC)
-	$(CXX) -fpermissive $(CXXFLAGS) $< -MMD -c -o $@
+	$(CXX) -fpermissive $(CXXFLAGS) $(XMQ_DEFINES) $< -MMD -c -o $@
 
 $(BUILD)/%.o: src/utils/%.cc $(wildcard src/utils/%.h) $(SPEC)
 	$(CXX) $(CXXFLAGS) $< -MMD -c -o $@

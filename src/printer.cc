@@ -62,9 +62,9 @@ void Printer::print(Telegram *t,
     vector<string> envs;
     bool printed = false;
 
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
     meter->printMeter(t, &human_readable, &fields, separator_, &envs, more_json, selected_fields, doc);
 

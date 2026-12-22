@@ -2691,32 +2691,32 @@ string renderAnalysisAsText(vector<Explanation> &explanations, OutputFormat of)
 
 string renderAnalysisAsJson(vector<Explanation> &explanations)
 {
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *doc = rd.doc;
+    XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
 
-    auto rn = xmqAddRootElement(doc, "analysis", NS_NONE);
-    assert(rn.status == XMQ_OK);
-    XMQNode *analysis = rn.node;
+    XMQNode *analysis = NULL;
+    rc = xmqAddRootElement(doc, "analysis", NS_NONE, &analysis);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElementWithAttrs(doc, analysis, "explanations", NS_PARENT, XMQ_ATTRS( { "A", "" } ));
-    assert(rn.status == XMQ_OK);
-    XMQNode *items = rn.node;
+    XMQNode *items = NULL;
+    rc = xmqAddElementWithAttrs(doc, analysis, "explanations", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &items);
+    assert(rc == XMQ_OK);
 
     for (auto &p : explanations)
     {
-        rn = xmqAddElement(doc, items, "range", NS_PARENT);
-        assert(rn.status == XMQ_OK);
-        XMQNode *item = rn.node;
+        XMQNode *item = NULL;
+        rc = xmqAddElement(doc, items, "range", NS_PARENT, &item);
+        assert(rc == XMQ_OK);
 
-        xmqAddKeyValue(doc, item, "pos", to_string(p.pos).c_str(), NS_PARENT);
-        xmqAddKeyValue(doc, item, "len", to_string(p.len).c_str(), NS_PARENT);
-        xmqAddKeyValue(doc, item, "info", p.info.c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, item, "pos", to_string(p.pos).c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(doc, item, "len", to_string(p.len).c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(doc, item, "info", p.info.c_str(), NS_PARENT, NULL);
         if (p.ixml_parse.length() > 0)
         {
-            xmqAddKeyValue(doc, item, "ixml_parse", p.ixml_parse.c_str(), NS_PARENT);
+            xmqAddKeyValue(doc, item, "ixml_parse", p.ixml_parse.c_str(), NS_PARENT, NULL);
         }
-        xmqAddKeyValue(doc, item, "kind", p.kind == KindOfData::PROTOCOL ? "PROTOCOL" : "CONTENT", NS_PARENT);
+        xmqAddKeyValue(doc, item, "kind", p.kind == KindOfData::PROTOCOL ? "PROTOCOL" : "CONTENT", NS_PARENT, NULL);
 
         const char *u;
         switch (p.understanding)
@@ -2728,7 +2728,7 @@ string renderAnalysisAsJson(vector<Explanation> &explanations)
             case Understanding::NONE:      u = "NONE"; break;
             default:                       u = "NONE"; break;
         }
-        xmqAddKeyValue(doc, item, "understanding", u, NS_PARENT);
+        xmqAddKeyValue(doc, item, "understanding", u, NS_PARENT, NULL);
     }
 
     string result = docToString(doc, XMQ_CONTENT_JSON, false);

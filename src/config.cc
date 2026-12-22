@@ -308,12 +308,11 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
     {
         // The meter config file is an xmq file with a meter { ... } node,
         // extract the keys and values with the xmq api.
-        XMQReturnDoc rd = xmqNewDoc();
-        bool ok = rd.status == XMQ_OK;
+        XMQDoc *doc = NULL;
+        bool ok = xmqNewDoc(&doc) == XMQ_OK;
         if (ok)
         {
-            XMQDoc *doc = rd.doc;
-            bool pok = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0);
+            bool pok = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0) == XMQ_OK;
             XMQNode *mn = pok ? xmqGetNode(doc, "/meter") : NULL;
             if (pok && mn)
             {
@@ -1077,11 +1076,10 @@ shared_ptr<Configuration> loadConfiguration(string root, ConfigOverrides overrid
     {
         // The config file is an xmq file with a wmbusmeters { ... } node,
         // load the values using xmqGetString and xmqForEach.
-        XMQReturnDoc rd = xmqNewDoc();
-        if (rd.status == XMQ_OK)
+        XMQDoc *doc = NULL;
+        if (xmqNewDoc(&doc) == XMQ_OK)
         {
-            XMQDoc *doc = rd.doc;
-            bool pok = xmqParseBuffer(doc, global_conf.data(), global_conf.data()+global_conf.size(), NULL, 0);
+            bool pok = xmqParseBuffer(doc, global_conf.data(), global_conf.data()+global_conf.size(), NULL, 0) == XMQ_OK;
             XMQNode *rpok = pok ? xmqGetNode(doc, "/wmbusmeters") : NULL;
             if (pok && rpok)
             {

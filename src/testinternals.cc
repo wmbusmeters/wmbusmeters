@@ -626,10 +626,10 @@ bool tst_ixmlparse(const char *hex, const char *grammar, std::unordered_map<std:
 {
     debug("\n\nTest ixml parse nr %d......\n\n", testnr);
     bool b;
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *ixml = rd.doc;
-    b = xmqParseBufferWithType(ixml, grammar, NULL, NULL, XMQ_CONTENT_IXML, 0);
+    XMQDoc *ixml = NULL;
+    XMQStatus rc = xmqNewDoc(&ixml);
+    assert(rc == XMQ_OK);
+    b = xmqParseBufferWithType(ixml, grammar, NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
     if (!b) {
         fprintf(stderr, "Failed to parse IXML grammar: %s\n", grammar);
         return false;

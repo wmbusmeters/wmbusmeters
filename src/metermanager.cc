@@ -550,9 +550,9 @@ public:
                 string hr, fields, json;
                 vector<string> envs, more_json, selected_fields;
 
-                auto rd = xmqNewDoc();
-                assert(rd.status == XMQ_OK);
-                XMQDoc *doc = rd.doc;
+                XMQDoc *doc = NULL;
+                XMQStatus rc = xmqNewDoc(&doc);
+                assert(rc == XMQ_OK);
                 meter->printMeter(&t, &hr, &fields, '\t', &envs, &more_json, &selected_fields, doc);
                 json = docToString(doc, XMQ_CONTENT_JSON, true);
                 xmqFreeDoc(doc);
@@ -587,9 +587,9 @@ public:
 
         string hr, fields, json;
         vector<string> envs, more_json, selected_fields;
-        auto rd = xmqNewDoc();
-        assert(rd.status == XMQ_OK);
-        XMQDoc *doc = rd.doc;
+        XMQDoc *doc = NULL;
+        XMQStatus rc = xmqNewDoc(&doc);
+        assert(rc == XMQ_OK);
         meter->printMeter(&t, &hr, &fields, '\t', &envs, &more_json, &selected_fields, doc);
         json = docToString(doc, XMQ_CONTENT_JSON, true);
         xmqFreeDoc(doc);

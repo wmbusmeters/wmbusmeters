@@ -1664,27 +1664,27 @@ void MeterCommonImplementation::buildOutputDoc(XMQDoc *doc,
                                                vector<string> *extra_constant_fields,
                                                bool fields_added)
 {
-    XMQReturnNode rn = xmqAddRootElement(doc, "telegram", NS_NONE);
-    assert(rn.status == XMQ_OK);
-    XMQNode *telegram = rn.node;
+    XMQNode *telegram = NULL;
+    XMQStatus rc = xmqAddRootElement(doc, "telegram", NS_NONE, &telegram);
+    assert(rc == XMQ_OK);
 
     if (driverInfo()->hasError())
     {
         string e = driverInfo()->errorInDriverMsg();
         trimWhitespace(&e);
-        xmqAddKeyValue(doc, telegram, "driver_error", e.c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, telegram, "driver_error", e.c_str(), NS_PARENT, NULL);
     }
 
-    xmqAddKeyValue(doc, telegram, "media", media.c_str(), NS_PARENT);
-    xmqAddKeyValue(doc, telegram, "driver", driverName().str().c_str(), NS_PARENT);
+    xmqAddKeyValue(doc, telegram, "media", media.c_str(), NS_PARENT, NULL);
+    xmqAddKeyValue(doc, telegram, "driver", driverName().str().c_str(), NS_PARENT, NULL);
     if (driverInfo()->deprecatedBy().length() > 0)
     {
-        xmqAddKeyValue(doc, telegram, "driver_deprecated_by", driverInfo()->deprecatedBy().c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, telegram, "driver_deprecated_by", driverInfo()->deprecatedBy().c_str(), NS_PARENT, NULL);
     }
 
-    xmqAddKeyValue(doc, telegram, "name", name().c_str(), NS_PARENT);
+    xmqAddKeyValue(doc, telegram, "name", name().c_str(), NS_PARENT, NULL);
     xmqAddKeyValueWithAttrs(doc, telegram, "id", id.c_str(), NS_PARENT,
-                            XMQ_ATTRS( {"S", "" }) ); // S means id will be a string in json, even though
+                            XMQ_ATTRS( {"S", "" }), NULL); // S means id will be a string in json, even though
                                                       // it looks like a number.
 
     // /details hold meta-data about the telegram
@@ -1697,43 +1697,39 @@ void MeterCommonImplementation::buildOutputDoc(XMQDoc *doc,
     if (getTelegramDetails() == TelegramDetails::ALWAYS ||
         (fields_added && getTelegramDetails() == TelegramDetails::ONCHANGE))
     {
-        rn = xmqAddElement(doc, telegram, "details", NS_PARENT);
-        details = rn.node;
-
-        rn = xmqAddElement(doc, details, "fields", NS_PARENT);
-        details_fields = rn.node;
+        xmqAddElement(doc, telegram, "details", NS_PARENT, &details);
+        xmqAddElement(doc, details, "fields", NS_PARENT, &details_fields);
 
         string mvts = extractMVTs(t);
-        xmqAddKeyValue(doc, details, "mvt", mvts.c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, details, "mvt", mvts.c_str(), NS_PARENT, NULL);
 
         string info = t->meter->driverInfo()->getInfo();
         if (info == "") {
             info = defaultMeterTypeText(t->meter->driverInfo()->getMeterType());
         }
-        xmqAddKeyValue(doc, details, "info", info.c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, details, "info", info.c_str(), NS_PARENT, NULL);
 
-        rn = xmqAddElement(doc, details, "flags", NS_PARENT);
-        assert(rn.status == XMQ_OK);
+        XMQNode *flags = NULL;
+        rc = xmqAddElement(doc, details, "flags", NS_PARENT, &flags);
+        assert(rc == XMQ_OK);
 
-        XMQNode *flags = rn.node;
         vector<string> sorted_flags = driverInfo()->sortedFlags();
         for (string s : sorted_flags)
         {
             string info = driverInfo()->getFlagInfo(s);
-            xmqAddKeyValue(doc, flags, s.c_str(), info.c_str(), NS_PARENT);
+            xmqAddKeyValue(doc, flags, s.c_str(), info.c_str(), NS_PARENT, NULL);
         }
     }
 
     if (getAddTelegramStructured())
     {
-        rn = xmqAddElement(doc, telegram, "structured", NS_PARENT);
-        structured = rn.node;
+        xmqAddElement(doc, telegram, "structured", NS_PARENT, &structured);
     }
 
     if (getAddTelegramHex())
     {
         string hex = bin2hex(t->frame);
-        xmqAddKeyValue(doc, telegram, "hex", hex.c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, telegram, "hex", hex.c_str(), NS_PARENT, NULL);
     }
 
     // Iterate over the meter field infos...
@@ -1758,26 +1754,26 @@ void MeterCommonImplementation::buildOutputDoc(XMQDoc *doc,
 
         sf.field_info->insertStringValueIntoDoc(vname, sf.value, this, t, &sf.dv_entry, doc, telegram, details_fields, structured);
     }
-    xmqAddKeyValue(doc, telegram, "timestamp", datetimeOfUpdateRobot().c_str(), NS_PARENT);
+    xmqAddKeyValue(doc, telegram, "timestamp", datetimeOfUpdateRobot().c_str(), NS_PARENT, NULL);
 
     if (t->about.device != "")
     {
-        xmqAddKeyValue(doc, telegram, "device", t->about.device.c_str(), NS_PARENT);
-        xmqAddKeyValue(doc, telegram, "rssi_dbm", to_string(t->about.rssi_dbm).c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, telegram, "device", t->about.device.c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(doc, telegram, "rssi_dbm", to_string(t->about.rssi_dbm).c_str(), NS_PARENT, NULL);
     }
     for (string extra_field : meterExtraConstantFields())
     {
         string k, v;
         extractKeyValue(extra_field, &k, &v);
         xmqAddKeyValueWithAttrs(doc, telegram, k.c_str(), v.c_str(), NS_PARENT,
-                                XMQ_ATTRS( { "S", "" } )); // S marks this as a json string.
+                                XMQ_ATTRS( { "S", "" } ), NULL); // S marks this as a json string.
     }
     for (string extra_field : *extra_constant_fields)
     {
         string k, v;
         extractKeyValue(extra_field, &k, &v);
         xmqAddKeyValueWithAttrs(doc, telegram, k.c_str(), v.c_str(), NS_PARENT,
-                                XMQ_ATTRS( { "S", "" } )); // S marks this as a json string.
+                                XMQ_ATTRS( { "S", "" } ), NULL); // S marks this as a json string.
     }
 
     if (structured)
@@ -2825,13 +2821,13 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
             // be translated into "something":null in the json, indicating that there is no value.
             // This should not be a problem for now. Lets deal with it when a meter decides to send "null"
             // as its version string for example.
-            xmqAddKeyValue(doc, telegram, field_name.c_str(), "null", NS_PARENT);
+            xmqAddKeyValue(doc, telegram, field_name.c_str(), "null", NS_PARENT, NULL);
         }
         else
         {
             // Normally the string values are quoted in json. TODO quote the value properly.
             // A well crafted meter could send a version string with " and break the json format.
-            xmqAddKeyValue(doc, telegram, field_name.c_str(), v.c_str(), NS_PARENT);
+            xmqAddKeyValue(doc, telegram, field_name.c_str(), v.c_str(), NS_PARENT, NULL);
         }
     }
     else
@@ -2862,23 +2858,23 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
             // All numeric values.
             val = valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit(), decimals());
         }
-        xmqAddKeyValue(doc, telegram, key.c_str(), val.c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, telegram, key.c_str(), val.c_str(), NS_PARENT, NULL);
         if (deprecatedBy().length() > 0)
         {
             string k = key+"_deprecated_by";
-            xmqAddKeyValue(doc, telegram, k.c_str(), deprecatedBy().c_str(), NS_PARENT);
+            xmqAddKeyValue(doc, telegram, k.c_str(), deprecatedBy().c_str(), NS_PARENT, NULL);
         }
         if (details_fields)
         {
-            auto rn = xmqAddElement(doc, details_fields, key.c_str(), NS_PARENT);
-            XMQNode *info = rn.node;
-            xmqAddKeyValue(doc, info, "quantity", toString(xuantity()), NS_PARENT);
-            xmqAddKeyValue(doc, info, "unit", display_unit_s.c_str(), NS_PARENT);
-            xmqAddKeyValue(doc, info, "change", toString(getChange()), NS_PARENT);
-            xmqAddKeyValue(doc, info, "info", help().c_str(), NS_PARENT);
+            XMQNode *info = NULL;
+            xmqAddElement(doc, details_fields, key.c_str(), NS_PARENT, &info);
+            xmqAddKeyValue(doc, info, "quantity", toString(xuantity()), NS_PARENT, NULL);
+            xmqAddKeyValue(doc, info, "unit", display_unit_s.c_str(), NS_PARENT, NULL);
+            xmqAddKeyValue(doc, info, "change", toString(getChange()), NS_PARENT, NULL);
+            xmqAddKeyValue(doc, info, "info", help().c_str(), NS_PARENT, NULL);
             if (deprecatedBy().length() > 0)
             {
-                xmqAddKeyValue(doc, info, "deprecated_by", deprecatedBy().c_str(), NS_PARENT);
+                xmqAddKeyValue(doc, info, "deprecated_by", deprecatedBy().c_str(), NS_PARENT, NULL);
             }
         }
     }
@@ -2894,57 +2890,57 @@ void FieldInfo::insertStringValueIntoDoc(const string &vname, const string &valu
             in = joinStatusOKStrings(in, t->decoding_errors);
         }
         xmqAddKeyValueWithAttrs(doc, telegram, vname.c_str(), in.c_str(), NS_PARENT,
-                                XMQ_ATTRS( { "S", "" } )); // S marks this as a json string.
+                                XMQ_ATTRS( { "S", "" } ), NULL); // S marks this as a json string.
     }
     else
     {
         if (value == "null")
         {
             // The string "null" translates to actual json null.
-            xmqAddKeyValue(doc, telegram, vname.c_str(), "null", NS_PARENT);
+            xmqAddKeyValue(doc, telegram, vname.c_str(), "null", NS_PARENT, NULL);
         }
         else
         {
             xmqAddKeyValueWithAttrs(doc, telegram, vname.c_str(), value.c_str(), NS_PARENT,
-                                    XMQ_ATTRS( { "S", "" } )); // S marks this as a json string.
+                                    XMQ_ATTRS( { "S", "" } ), NULL); // S marks this as a json string.
         }
     }
 
     if (this->xuantity() == Quantity::Flags && structured)
     {
         string vname_flags = vname+"_flags";
-        auto rn = xmqAddElement(doc, structured, vname_flags.c_str(), NS_PARENT);
-        XMQNode *status_object = rn.node;
+        XMQNode *status_object = NULL;
+        xmqAddElement(doc, structured, vname_flags.c_str(), NS_PARENT, &status_object);
         for (auto &member : m->getStatusObjectMembers(this, t))
         {
-            xmqAddKeyValue(doc, status_object, member.first.c_str(), member.second ? "true" : "false", NS_PARENT);
+            xmqAddKeyValue(doc, status_object, member.first.c_str(), member.second ? "true" : "false", NS_PARENT, NULL);
         }
 
         // Sibling to status_flags: the bits that were set in the input value but have no
         // map entry, per BitToString lookup rule name. Always present; a rule reports 0
         // when all of its set bits are mapped.
         string vname_unknowns = vname+"_lookups_unknowns";
-        auto rn_u = xmqAddElement(doc, structured, vname_unknowns.c_str(), NS_PARENT);
-        XMQNode *unknowns_object = rn_u.node;
+        XMQNode *unknowns_object = NULL;
+        xmqAddElement(doc, structured, vname_unknowns.c_str(), NS_PARENT, &unknowns_object);
         for (auto &kv : m->getStatusLookupUnknowns(this, t))
         {
-            xmqAddKeyValue(doc, unknowns_object, kv.first.c_str(), to_string(kv.second).c_str(), NS_PARENT);
+            xmqAddKeyValue(doc, unknowns_object, kv.first.c_str(), to_string(kv.second).c_str(), NS_PARENT, NULL);
         }
     }
     if (deprecatedBy().length() > 0)
     {
         string k = vname+"_deprecated_by";
-        xmqAddKeyValue(doc, telegram, k.c_str(), deprecatedBy().c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, telegram, k.c_str(), deprecatedBy().c_str(), NS_PARENT, NULL);
     }
     if (details_fields)
     {
-        auto rn = xmqAddElement(doc, details_fields, vname.c_str(), NS_PARENT);
-        XMQNode *info = rn.node;
-        xmqAddKeyValue(doc, info, "quantity", toString(xuantity()), NS_PARENT);
-        xmqAddKeyValue(doc, info, "info", this->help().c_str(), NS_PARENT);
+        XMQNode *info = NULL;
+        xmqAddElement(doc, details_fields, vname.c_str(), NS_PARENT, &info);
+        xmqAddKeyValue(doc, info, "quantity", toString(xuantity()), NS_PARENT, NULL);
+        xmqAddKeyValue(doc, info, "info", this->help().c_str(), NS_PARENT, NULL);
         if (deprecatedBy().length() > 0)
         {
-            xmqAddKeyValue(doc, info, "deprecated_by", deprecatedBy().c_str(), NS_PARENT);
+            xmqAddKeyValue(doc, info, "deprecated_by", deprecatedBy().c_str(), NS_PARENT, NULL);
         }
         // For Flags quantity fields (STATUS and INJECT_INTO_STATUS) list all the
         // possible flag names. Only reported when non-empty.
@@ -2953,12 +2949,12 @@ void FieldInfo::insertStringValueIntoDoc(const string &vname, const string &valu
             auto fl = m->getFieldFlags(this);
             if (fl.size() > 0)
             {
-                auto rn_f = xmqAddElementWithAttrs(doc, info, "flags", NS_PARENT,
-                                                   XMQ_ATTRS( { "A", "" } ));
-                XMQNode *flags_array = rn_f.node;
+                XMQNode *flags_array = NULL;
+                xmqAddElementWithAttrs(doc, info, "flags", NS_PARENT,
+                                       XMQ_ATTRS( { "A", "" } ), &flags_array);
                 for (string s : fl)
                 {
-                    xmqAddKeyValue(doc, flags_array, "", s.c_str(), NS_PARENT);
+                    xmqAddKeyValue(doc, flags_array, "", s.c_str(), NS_PARENT, NULL);
                 }
             }
         }
@@ -3434,10 +3430,10 @@ string FieldInfo::str()
 
 void FieldInfo::useIXML(const string& ixml)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *g = rd.doc;
-    bool b = xmqParseBufferWithType(g, ixml.c_str(), NULL, NULL, XMQ_CONTENT_IXML, 0);
+    XMQDoc *g = NULL;
+    XMQStatus rc = xmqNewDoc(&g);
+    assert(rc == XMQ_OK);
+    bool b = xmqParseBufferWithType(g, ixml.c_str(), NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
     if (!b) {
         warning("(field) field %s failed to parse ixml grammar:\n--------------\n %s\n--------------\n", vname().c_str(), ixml.c_str());
         xmqFreeDoc(g);

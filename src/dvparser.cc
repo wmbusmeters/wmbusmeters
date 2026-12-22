@@ -1740,14 +1740,14 @@ bool parseWithIXML(Telegram *t,
                    XMQDoc *ixml_grammar,
                    std::unordered_map<std::string,std::pair<int,DVEntry>> *dv_entries)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *decode = rd.doc;
+    XMQDoc *decode = NULL;
+    XMQStatus rc = xmqNewDoc(&decode);
+    assert(rc == XMQ_OK);
     bool b = xmqParseBufferWithIXML(decode,
                                     hex.c_str(),
                                     NULL,
                                     ixml_grammar,
-                                    0);
+                                    0) == XMQ_OK;
 
     // Add off=12 attributes so that we can print
     // explanations that map to the original telegram.
@@ -1755,7 +1755,9 @@ bool parseWithIXML(Telegram *t,
 
     if (isDebugEnabled() || t->beingAnalyzed())
     {
-        XMQOutputSettings *os = xmqNewOutputSettings();
+        XMQOutputSettings *os = NULL;
+        rc = xmqNewOutputSettings(&os);
+        assert(rc == XMQ_OK);
         char *start;
         char *stop;
         xmqSetupPrintMemory(os, &start, &stop);
