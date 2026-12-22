@@ -23,7 +23,6 @@ driver {
             }
             lookup {
                 name            = ERROR_FLAGS
-                name            = ERROR_FLAGS
                 map_type        = BitToString
                 mask_bits       = 0xffff
                 default_message = OK
