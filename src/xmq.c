@@ -15713,38 +15713,100 @@ void xmqSetContent(XMQNode *node, const char *raw_content)
     xml_node_set_content(node, raw_content);
 }
 
-/** Store the status and the message of a failed getter in the document. */
-static XMQStatus xmq_get_set_error(XMQDoc *doq, XMQStatus rc, const char *msg)
+/** The query of the getters (D150): the strings it joined, the message of the last failed
+    getter and the first error other than XMQ_ERROR_NOT_FOUND. */
+struct XMQQuery
 {
-    doq->errno_ = rc;
-    free((void*)doq->error_);
-    doq->error_ = msg;
+    XMQDoc *doc;
+    /** The node the xpaths start at, NULL for the document. */
+    XMQNode *base;
+    /** The joined strings, freed with the query. */
+    char **strings;
+    size_t num_strings;
+    size_t max_strings;
+    /** The message of the last failed getter, allocated, or NULL. */
+    char *error;
+    /** The first error other than XMQ_ERROR_NOT_FOUND. */
+    XMQStatus status;
+};
+
+XMQStatus xmqNewQuery(XMQDoc *doc, XMQNode *base, XMQQuery **query)
+{
+    if (!query) return XMQ_ERROR_BAD_VALUE;
+    *query = NULL;
+    if (!doc) return XMQ_ERROR_BAD_VALUE;
+    XMQQuery *q = (XMQQuery*)calloc(1, sizeof(XMQQuery));
+    if (!q) return XMQ_ERROR_OOM;
+    q->doc = doc;
+    q->base = base;
+    q->status = XMQ_OK;
+    *query = q;
+    return XMQ_OK;
+}
+
+void xmqFreeQuery(XMQQuery *query)
+{
+    if (!query) return;
+    for (size_t i = 0; i < query->num_strings; ++i) free(query->strings[i]);
+    free(query->strings);
+    free(query->error);
+    free(query);
+}
+
+const char *xmqQueryError(XMQQuery *query)
+{
+    if (!query) return "out of memory";
+    return query->error;
+}
+
+XMQStatus xmqQueryStatus(XMQQuery *query)
+{
+    if (!query) return XMQ_ERROR_OOM;
+    return query->status;
+}
+
+/** Store the status and the message (allocated, may be NULL) of a failed getter in the query. */
+static XMQStatus xmq_query_fail(XMQQuery *q, XMQStatus rc, const char *msg)
+{
+    free(q->error);
+    q->error = (char*)msg;
+    if (q->status == XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) q->status = rc;
     return rc;
 }
 
-/** Find the single node that matches the xpath, the common part of the getters (D148). */
-static XMQStatus xmq_get_single(XMQDoc *doq, const char *xpath, XMQNode *relative, XMQNode **out)
+/** Check the arguments of a getter, a failure is remembered by the query. */
+static XMQStatus xmq_query_check(XMQQuery *q, const char *xpath, const void *value, const char *getter)
 {
-    XMQSelection *sel = xmq_select_rel(doq, xpath, relative);
+    if (!q) return XMQ_ERROR_BAD_VALUE;
+    if (!xpath || !value)
+    {
+        return xmq_query_fail(q, XMQ_ERROR_BAD_VALUE, build_error_message("xmq: %s with a NULL %s\n",
+                                                                          getter, xpath ? "value" : "xpath"));
+    }
+    return XMQ_OK;
+}
+
+/** Find the single node that matches the xpath, the common part of the getters (D148). */
+static XMQStatus xmq_get_single(XMQQuery *q, const char *xpath, XMQNode *relative, XMQNode **out)
+{
+    XMQSelection *sel = xmq_select_rel(q->doc, xpath, relative ? relative : q->base);
     if (!sel)
     {
-        return xmq_get_set_error(doq, XMQ_ERROR_OOM, NULL);
+        return xmq_query_fail(q, XMQ_ERROR_OOM, NULL);
     }
     XMQStatus rc = XMQ_OK;
     if (sel->status != XMQ_OK)
     {
-        rc = xmq_get_set_error(doq, sel->status,
-                               build_error_message("%s\n", sel->error ? sel->error : "XPath error"));
+        rc = xmq_query_fail(q, sel->status, build_error_message("%s\n", sel->error ? sel->error : "XPath error"));
     }
     else if (sel->count == 0)
     {
-        rc = xmq_get_set_error(doq, XMQ_ERROR_NOT_FOUND,
-                               build_error_message("xmq: Could not find %s\n", xpath));
+        rc = xmq_query_fail(q, XMQ_ERROR_NOT_FOUND, build_error_message("xmq: Could not find %s\n", xpath));
     }
     else if (sel->count > 1)
     {
-        rc = xmq_get_set_error(doq, XMQ_ERROR_TOO_MANY,
-                               build_error_message("xmq: Found %zu matches for %s\n", sel->count, xpath));
+        rc = xmq_query_fail(q, XMQ_ERROR_TOO_MANY,
+                            build_error_message("xmq: Found %zu matches for %s\n", sel->count, xpath));
     }
     else
     {
@@ -15754,30 +15816,83 @@ static XMQStatus xmq_get_single(XMQDoc *doq, const char *xpath, XMQNode *relativ
     return rc;
 }
 
-/** The content of a node found by a getter: the first child of an element or attribute,
-    the node itself for a text, cdata, comment or processing instruction. */
-static const char *xmq_get_node_content(XMQNode *node)
+/** Keep a joined string in the query, it is freed with the query. */
+static bool xmq_query_keep(XMQQuery *q, char *s)
 {
-    const char *content = NULL;
-    if (xml_node_kind(node) == XML_DOM_ELEMENT || xml_node_kind(node) == XML_DOM_ATTRIBUTE)
+    if (q->num_strings == q->max_strings)
     {
-        XMQNode *child = xml_node_first_child(node);
-        if (child) content = xml_node_content(child);
+        size_t n = q->max_strings ? q->max_strings * 2 : 8;
+        char **a = (char**)realloc(q->strings, n * sizeof(char*));
+        if (!a) return false;
+        q->strings = a;
+        q->max_strings = n;
     }
-    else
+    q->strings[q->num_strings++] = s;
+    return true;
+}
+
+static bool xmq_is_text_kind(XMQNode *n)
+{
+    return xml_node_kind(n) == XML_DOM_TEXT || xml_node_kind(n) == XML_DOM_CDATA;
+}
+
+/** The content of a node found by a getter, like getString in Java: the text and cdata children of
+    an element joined, the value of an attribute, the content of any other node. A single child is
+    returned without a copy, a joined string is kept in the query. */
+static XMQStatus xmq_get_node_content(XMQQuery *q, XMQNode *node, const char **content)
+{
+    int kind = xml_node_kind(node);
+    if (kind != XML_DOM_ELEMENT && kind != XML_DOM_ATTRIBUTE)
     {
-        content = xml_node_content(node);
+        const char *c = xml_node_content(node);
+        *content = c ? c : "";
+        return XMQ_OK;
     }
-    return content ? content : "";
+    size_t count = 0, len = 0;
+    XMQNode *single = NULL;
+    for (XMQNode *c = xml_node_first_child(node); c; c = xml_node_next(c))
+    {
+        if (!xmq_is_text_kind(c) || !xml_node_content(c)) continue;
+        count++;
+        single = c;
+        len += strlen(xml_node_content(c));
+    }
+    if (count == 0)
+    {
+        *content = "";
+        return XMQ_OK;
+    }
+    if (count == 1)
+    {
+        *content = xml_node_content(single);
+        return XMQ_OK;
+    }
+    char *joined = (char*)malloc(len + 1);
+    if (!joined || !xmq_query_keep(q, joined))
+    {
+        free(joined);
+        return xmq_query_fail(q, XMQ_ERROR_OOM, NULL);
+    }
+    char *p = joined;
+    for (XMQNode *c = xml_node_first_child(node); c; c = xml_node_next(c))
+    {
+        if (!xmq_is_text_kind(c) || !xml_node_content(c)) continue;
+        size_t n = strlen(xml_node_content(c));
+        memcpy(p, xml_node_content(c), n);
+        p += n;
+    }
+    *p = 0;
+    *content = joined;
+    return XMQ_OK;
 }
 
 /** Find the content of the single node that matches the xpath. */
-static XMQStatus xmq_get_content(XMQDoc *doq, const char *xpath, XMQNode *relative, const char **content)
+static XMQStatus xmq_get_content(XMQQuery *q, const char *xpath, XMQNode *relative, const char **content)
 {
     XMQNode *node = NULL;
-    XMQStatus rc = xmq_get_single(doq, xpath, relative, &node);
-    if (rc == XMQ_OK) *content = xmq_get_node_content(node);
-    return rc;
+    XMQStatus rc = xmq_get_single(q, xpath, relative, &node);
+    if (rc != XMQ_OK) return rc;
+    return xmq_get_node_content(q, node, content);
 }
 
 /** True if only whitespace follows p. */
@@ -15787,27 +15902,27 @@ static bool xmq_get_only_space(const char *p)
     return *p == 0;
 }
 
-static XMQStatus xmq_get_decoding_error(XMQDoc *doq, const char *type, const char *xpath, const char *content)
+static XMQStatus xmq_get_decoding_error(XMQQuery *q, const char *type, const char *xpath, const char *content)
 {
-    return xmq_get_set_error(doq, XMQ_ERROR_DECODING,
-                             build_error_message("xmq: Could not decode a [%s] from the value [%s] of %s\n",
-                                                 type, content, xpath));
+    return xmq_query_fail(q, XMQ_ERROR_DECODING,
+                          build_error_message("xmq: Could not decode a [%s] from the value [%s] of %s\n",
+                                              type, content, xpath));
 }
 
-static XMQStatus xmq_get_range_error(XMQDoc *doq, const char *type, const char *xpath, const char *content)
+static XMQStatus xmq_get_range_error(XMQQuery *q, const char *type, const char *xpath, const char *content)
 {
-    return xmq_get_set_error(doq, XMQ_ERROR_BAD_RANGE,
-                             build_error_message("xmq: The value [%s] of %s does not fit in a [%s]\n",
-                                                 content, xpath, type));
+    return xmq_query_fail(q, XMQ_ERROR_BAD_RANGE,
+                          build_error_message("xmq: The value [%s] of %s does not fit in a [%s]\n",
+                                              content, xpath, type));
 }
 
 /** Decode the content of the single node as an integer between min and max, base 0 of
     strtoll: a leading 0x is hex and a leading 0 octal. */
-static XMQStatus xmq_get_integer(XMQDoc *doq, const char *xpath, XMQNode *relative, const char *type,
+static XMQStatus xmq_get_integer(XMQQuery *q, const char *xpath, XMQNode *relative, const char *type,
                                  long long min, long long max, long long *value)
 {
     const char *content = NULL;
-    XMQStatus rc = xmq_get_content(doq, xpath, relative, &content);
+    XMQStatus rc = xmq_get_content(q, xpath, relative, &content);
     if (rc != XMQ_OK) return rc;
 
     char *end = NULL;
@@ -15815,76 +15930,81 @@ static XMQStatus xmq_get_integer(XMQDoc *doq, const char *xpath, XMQNode *relati
     long long v = strtoll(content, &end, 0);
     if (end == content || !xmq_get_only_space(end))
     {
-        return xmq_get_decoding_error(doq, type, xpath, content);
+        return xmq_get_decoding_error(q, type, xpath, content);
     }
     if (errno == ERANGE || v < min || v > max)
     {
-        return xmq_get_range_error(doq, type, xpath, content);
+        return xmq_get_range_error(q, type, xpath, content);
     }
     *value = v;
     return XMQ_OK;
 }
 
-XMQStatus xmqGetNode(XMQDoc *doq, const char *xpath, XMQNode **node)
+XMQStatus xmqGetNode(XMQQuery *q, const char *xpath, XMQNode **node)
 {
-    return xmqGetNodeRel(doq, xpath, NULL, node);
+    return xmqGetNodeRel(q, xpath, NULL, node);
 }
 
-XMQStatus xmqGetNodeRel(XMQDoc *doq, const char *xpath, XMQNode *relative, XMQNode **node)
+XMQStatus xmqGetNodeRel(XMQQuery *q, const char *xpath, XMQNode *relative, XMQNode **node)
 {
-    if (!doq || !xpath || !node) return XMQ_ERROR_BAD_VALUE;
-    return xmq_get_single(doq, xpath, relative, node);
+    XMQStatus rc = xmq_query_check(q, xpath, node, "xmqGetNode");
+    if (rc != XMQ_OK) return rc;
+    return xmq_get_single(q, xpath, relative, node);
 }
 
-XMQStatus xmqGetInt(XMQDoc *doq, const char *xpath, int32_t *value)
+XMQStatus xmqGetInt(XMQQuery *q, const char *xpath, int32_t *value)
 {
-    return xmqGetIntRel(doq, xpath, NULL, value);
+    return xmqGetIntRel(q, xpath, NULL, value);
 }
 
-XMQStatus xmqGetIntRel(XMQDoc *doq, const char *xpath, XMQNode *relative, int32_t *value)
+XMQStatus xmqGetIntRel(XMQQuery *q, const char *xpath, XMQNode *relative, int32_t *value)
 {
-    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
+    XMQStatus rc = xmq_query_check(q, xpath, value, "xmqGetInt");
+    if (rc != XMQ_OK) return rc;
     long long v = 0;
-    XMQStatus rc = xmq_get_integer(doq, xpath, relative, "int", INT32_MIN, INT32_MAX, &v);
+    rc = xmq_get_integer(q, xpath, relative, "int", INT32_MIN, INT32_MAX, &v);
     if (rc == XMQ_OK) *value = (int32_t)v;
     return rc;
 }
 
-XMQStatus xmqGetLong(XMQDoc *doq, const char *xpath, int64_t *value)
+XMQStatus xmqGetLong(XMQQuery *q, const char *xpath, int64_t *value)
 {
-    return xmqGetLongRel(doq, xpath, NULL, value);
+    return xmqGetLongRel(q, xpath, NULL, value);
 }
 
-XMQStatus xmqGetLongRel(XMQDoc *doq, const char *xpath, XMQNode *relative, int64_t *value)
+XMQStatus xmqGetLongRel(XMQQuery *q, const char *xpath, XMQNode *relative, int64_t *value)
 {
-    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
+    XMQStatus rc = xmq_query_check(q, xpath, value, "xmqGetLong");
+    if (rc != XMQ_OK) return rc;
     long long v = 0;
-    XMQStatus rc = xmq_get_integer(doq, xpath, relative, "long", INT64_MIN, INT64_MAX, &v);
+    rc = xmq_get_integer(q, xpath, relative, "long", INT64_MIN, INT64_MAX, &v);
     if (rc == XMQ_OK) *value = (int64_t)v;
     return rc;
 }
 
-XMQStatus xmqGetString(XMQDoc *doq, const char *xpath, const char **value)
+XMQStatus xmqGetString(XMQQuery *q, const char *xpath, const char **value)
 {
-    return xmqGetStringRel(doq, xpath, NULL, value);
+    return xmqGetStringRel(q, xpath, NULL, value);
 }
 
-XMQStatus xmqGetStringRel(XMQDoc *doq, const char *xpath, XMQNode *relative, const char **value)
+XMQStatus xmqGetStringRel(XMQQuery *q, const char *xpath, XMQNode *relative, const char **value)
 {
-    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
-    return xmq_get_content(doq, xpath, relative, value);
+    XMQStatus rc = xmq_query_check(q, xpath, value, "xmqGetString");
+    if (rc != XMQ_OK) return rc;
+    return xmq_get_content(q, xpath, relative, value);
 }
 
-XMQStatus xmqGetDouble(XMQDoc *doq, const char *xpath, double *value)
+XMQStatus xmqGetDouble(XMQQuery *q, const char *xpath, double *value)
 {
-    return xmqGetDoubleRel(doq, xpath, NULL, value);
+    return xmqGetDoubleRel(q, xpath, NULL, value);
 }
 
-XMQStatus xmqGetDoubleRel(XMQDoc *doq, const char *xpath, XMQNode *relative, double *value)
+XMQStatus xmqGetDoubleRel(XMQQuery *q, const char *xpath, XMQNode *relative, double *value)
 {
-    if (!doq || !xpath || !value) return XMQ_ERROR_BAD_VALUE;
+    XMQStatus rc = xmq_query_check(q, xpath, value, "xmqGetDouble");
+    if (rc != XMQ_OK) return rc;
     const char *content = NULL;
-    XMQStatus rc = xmq_get_content(doq, xpath, relative, &content);
+    rc = xmq_get_content(q, xpath, relative, &content);
     if (rc != XMQ_OK) return rc;
 
     char *end = NULL;
@@ -15892,12 +16012,12 @@ XMQStatus xmqGetDoubleRel(XMQDoc *doq, const char *xpath, XMQNode *relative, dou
     double v = strtod(content, &end);
     if (end == content || !xmq_get_only_space(end))
     {
-        return xmq_get_decoding_error(doq, "double", xpath, content);
+        return xmq_get_decoding_error(q, "double", xpath, content);
     }
     // An underflow gives a number close to zero, which is fine, an overflow does not fit.
     if (errno == ERANGE && (v == HUGE_VAL || v == -HUGE_VAL))
     {
-        return xmq_get_range_error(doq, "double", xpath, content);
+        return xmq_get_range_error(q, "double", xpath, content);
     }
     *value = v;
     return XMQ_OK;

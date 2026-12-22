@@ -1724,141 +1724,194 @@ XMQNode *xmqGetAttrOwner(XMQAttr *attr);
 void xmqSetContent(XMQNode *node, const char *raw_content);
 
 /**
-   Get the content of the single node that matches the xpath as a string,
-   eg the value of a key=value. The other getters (xmqGetNode, xmqGetInt, xmqGetLong,
-   xmqGetDouble and their Rel forms) work the same way.
-   Exactly one node must match. The out-parameter is written only when XMQ_OK is
-   returned, so it can be initialized with a default value for XMQ_ERROR_NOT_FOUND:
+   A query reads values from a document with the getters (xmqGetString, xmqGetInt, xmqGetLong,
+   xmqGetDouble, xmqGetNode and their Rel forms), like the Query class of Java (D150).
+   It is created by xmqNewQuery and freed with xmqFreeQuery.
+
+   The query keeps the strings that the getters join, so the caller frees nothing a getter
+   returns, only the query. It also keeps the message of the last failed getter
+   (xmqQueryError) and the first error other than XMQ_ERROR_NOT_FOUND (xmqQueryStatus), so
+   the getters never change the document and many getters can be checked once at the end.
 
    @code
+   XMQQuery *q = NULL;
+   const char *model = NULL, *color = "black";   // A default that nobody frees.
    int32_t wheels = 4;
-   XMQStatus rc = xmqGetInt(doc, "/car/num_wheels", &wheels);
-   if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) fprintf(stderr, "%s", xmqDocError(doc));
+   if (xmqNewQuery(doc, NULL, &q) != XMQ_OK) return 1;
+   xmqGetString(q, "/car/model", &model);
+   xmqGetString(q, "/car/color", &color);         // XMQ_ERROR_NOT_FOUND keeps "black".
+   xmqGetInt(q, "/car/num_wheels", &wheels);
+   if (xmqQueryStatus(q) != XMQ_OK) fprintf(stderr, "%s", xmqQueryError(q));
+   else printf("%s %s %d\n", model, color, wheels);
+   xmqFreeQuery(q);
    @endcode
 
-   The content of a matched element or attribute is the content of its first child node,
-   "" when it has no child or the first child is an element. The content of a matched text,
-   cdata, comment or processing instruction is its own content.
+   The strings are valid until the query is freed and the document is not changed. Free the
+   query before the document.
+*/
+typedef struct XMQQuery XMQQuery;
 
-   Every failure except XMQ_ERROR_BAD_VALUE stores the status and a message in the document,
-   read them with xmqDocErrno and xmqDocError.
-
-   The statuses of the getters are XMQ_OK, XMQ_ERROR_NOT_FOUND (nothing matches, also for an
-   xpath that is not a node set, eg count(//a)), XMQ_ERROR_TOO_MANY (more than one node
-   matches), XMQ_ERROR_XPATH (the xpath cannot be compiled or evaluated), XMQ_ERROR_OOM and
-   XMQ_ERROR_BAD_VALUE (doc, xpath or the out-parameter is NULL). The number getters also
-   return XMQ_ERROR_DECODING when the content is not a number and XMQ_ERROR_BAD_RANGE when
-   the number does not fit the type.
+/**
+   Create a query of a document.
 
    @param doc The document.
-   @param xpath The xpath to search for.
-   @param value Receives the content, owned by the document, "" for an empty element.
+   @param base The node the xpaths start at, NULL for the document (no context node).
+   @param query Receives the query, free it with xmqFreeQuery.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if doc or query is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqNewQuery(XMQDoc *doc, XMQNode *base, XMQQuery **query);
+
+/**
+   Free the query and every string its getters joined.
+
+   @param query The query, may be NULL.
+*/
+void xmqFreeQuery(XMQQuery *query);
+
+/**
+   The message of the last failed getter of the query, eg "xmq: Could not find /car/model".
+
+   @param query The query, may be NULL.
+   @return The message, owned by the query, NULL if no getter failed, "out of memory" for NULL.
+*/
+const char *xmqQueryError(XMQQuery *query);
+
+/**
+   The first error of the getters of the query, other than XMQ_ERROR_NOT_FOUND.
+
+   @param query The query, may be NULL.
+   @return XMQ_OK if no getter failed (or only with XMQ_ERROR_NOT_FOUND), else the first error,
+           XMQ_ERROR_OOM for NULL.
+*/
+XMQStatus xmqQueryStatus(XMQQuery *query);
+
+/**
+   Get the content of the single node that matches the xpath as a string,
+   eg the value of a key=value. The other getters work the same way.
+
+   Exactly one node must match. The out-parameter is written only when XMQ_OK is
+   returned, so it can be initialized with a default value for XMQ_ERROR_NOT_FOUND.
+
+   The content of an element is its text and cdata children joined (other children are
+   skipped), "" when there are none. The content of an attribute is its value, of a text,
+   cdata, comment or processing instruction its own content.
+
+   The statuses are XMQ_OK, XMQ_ERROR_NOT_FOUND (nothing matches, also for an xpath that is
+   not a node set, eg count(//a)), XMQ_ERROR_TOO_MANY (more than one node matches),
+   XMQ_ERROR_XPATH (the xpath cannot be compiled or evaluated), XMQ_ERROR_OOM and
+   XMQ_ERROR_BAD_VALUE (an argument is NULL). The number getters also return
+   XMQ_ERROR_DECODING when the content is not a number and XMQ_ERROR_BAD_RANGE when the
+   number does not fit the type. Every failure is also remembered by the query, see
+   xmqQueryError and xmqQueryStatus.
+
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
+   @param value Receives the content, owned by the document or the query.
    @return The status, see above.
 */
-XMQStatus xmqGetString(XMQDoc *doc, const char *xpath, const char **value);
+XMQStatus xmqGetString(XMQQuery *q, const char *xpath, const char **value);
 
 /**
    Get the content of the single node that matches the xpath, evaluated relative to a node,
-   as a string, eg the value of a key=value.
+   as a string, see xmqGetString.
 
-   @param doc The document.
+   @param q The query.
    @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from, NULL for no context node.
-   @param value Receives the content, owned by the document, "" for an empty element.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
+   @param value Receives the content, owned by the document or the query.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetStringRel(XMQDoc *doc, const char *xpath, XMQNode *relative, const char **value);
+XMQStatus xmqGetStringRel(XMQQuery *q, const char *xpath, XMQNode *relative, const char **value);
 
 /**
    Get the single node that matches the xpath.
 
-   @param doc The document.
-   @param xpath The xpath to search for.
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
    @param node Receives the node, owned by the document.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetNode(XMQDoc *doc, const char *xpath, XMQNode **node);
+XMQStatus xmqGetNode(XMQQuery *q, const char *xpath, XMQNode **node);
 
 /**
    Get the single node that matches the xpath, evaluated relative to a node.
 
-   @param doc The document.
+   @param q The query.
    @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
    @param node Receives the node, owned by the document.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetNodeRel(XMQDoc *doc, const char *xpath, XMQNode *relative, XMQNode **node);
+XMQStatus xmqGetNodeRel(XMQQuery *q, const char *xpath, XMQNode *relative, XMQNode **node);
 
 /**
    Get the content of the single node that matches the xpath as a 32 bit signed integer.
    Surrounding whitespace is allowed, a leading 0x is parsed as hex and a leading 0 as octal.
 
-   @param doc The document.
-   @param xpath The xpath to search for.
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
    @param value Receives the integer.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetInt(XMQDoc *doc, const char *xpath, int32_t *value);
+XMQStatus xmqGetInt(XMQQuery *q, const char *xpath, int32_t *value);
 
 /**
    Get the content of the single node that matches the xpath, evaluated relative to a node,
    as a 32 bit signed integer, see xmqGetInt.
 
-   @param doc The document.
+   @param q The query.
    @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
    @param value Receives the integer.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetIntRel(XMQDoc *doc, const char *xpath, XMQNode *relative, int32_t *value);
+XMQStatus xmqGetIntRel(XMQQuery *q, const char *xpath, XMQNode *relative, int32_t *value);
 
 /**
    Get the content of the single node that matches the xpath as a 64 bit signed integer.
    Surrounding whitespace is allowed, a leading 0x is parsed as hex and a leading 0 as octal.
 
-   @param doc The document.
-   @param xpath The xpath to search for.
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
    @param value Receives the integer.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetLong(XMQDoc *doc, const char *xpath, int64_t *value);
+XMQStatus xmqGetLong(XMQQuery *q, const char *xpath, int64_t *value);
 
 /**
    Get the content of the single node that matches the xpath, evaluated relative to a node,
    as a 64 bit signed integer, see xmqGetLong.
 
-   @param doc The document.
+   @param q The query.
    @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
    @param value Receives the integer.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetLongRel(XMQDoc *doc, const char *xpath, XMQNode *relative, int64_t *value);
+XMQStatus xmqGetLongRel(XMQQuery *q, const char *xpath, XMQNode *relative, int64_t *value);
 
 /**
    Get the content of the single node that matches the xpath as a double, as read by strtod.
    Surrounding whitespace is allowed.
 
-   @param doc The document.
-   @param xpath The xpath to search for.
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
    @param value Receives the double.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetDouble(XMQDoc *doc, const char *xpath, double *value);
+XMQStatus xmqGetDouble(XMQQuery *q, const char *xpath, double *value);
 
 /**
    Get the content of the single node that matches the xpath, evaluated relative to a node,
    as a double, see xmqGetDouble.
 
-   @param doc The document.
+   @param q The query.
    @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
    @param value Receives the double.
    @return The status, see xmqGetString.
 */
-XMQStatus xmqGetDoubleRel(XMQDoc *doc, const char *xpath, XMQNode *relative, double *value);
-
+XMQStatus xmqGetDoubleRel(XMQQuery *q, const char *xpath, XMQNode *relative, double *value);
 
 /**
    Call a function for each node that matches the xpath.

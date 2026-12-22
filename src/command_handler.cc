@@ -75,30 +75,35 @@ string CommandHandler::handleDecode(XMQDoc *req)
     string telegram_hex, key_hex, driver_name, format_str;
     bool stateless = false;
 
-    // A field given more than once is an error (XMQ_ERROR_TOO_MANY).
+    // The query is freed on every return. A field given more than once is an error (XMQ_ERROR_TOO_MANY).
+    XMQQuery *q = NULL;
+    XMQStatus rc = xmqNewQuery(req, NULL, &q);
+    assert(rc == XMQ_OK);
+    unique_ptr<XMQQuery, void(*)(XMQQuery*)> q_owner(q, xmqFreeQuery);
+
     const char *telegram_hex_s = NULL;
-    XMQStatus rc = xmqGetString(req, "/decode/telegram", &telegram_hex_s);
+    rc = xmqGetString(q, "/decode/telegram", &telegram_hex_s);
     if (rc == XMQ_ERROR_NOT_FOUND) return generateError("missing 'telegram' field in JSON input", "");
     if (rc != XMQ_OK) return generateError(string("invalid 'telegram' field, ")+xmqParseErrorToString(rc), "");
     telegram_hex = telegram_hex_s;
 
     // Key is optional - can be empty or "NOKEY"
     const char *key_hex_s = NULL;
-    rc = xmqGetString(req, "/decode/key", &key_hex_s);
+    rc = xmqGetString(q, "/decode/key", &key_hex_s);
     if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'key' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (key_hex_s == NULL || !strcmp(key_hex_s, "NOKEY")) key_hex = "";
     else key_hex = key_hex_s;
 
     // Driver is optional - defaults to "auto"
     const char *driver_name_s = NULL;
-    rc = xmqGetString(req, "/decode/driver", &driver_name_s);
+    rc = xmqGetString(q, "/decode/driver", &driver_name_s);
     if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'driver' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (driver_name_s == NULL) driver_name = "auto";
     else driver_name = driver_name_s;
 
     // Format is optional - "wmbus", "mbus", or auto-detect if not specified
     const char *format_s = NULL;
-    rc = xmqGetString(req, "/decode/format", &format_s);
+    rc = xmqGetString(q, "/decode/format", &format_s);
     if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'format' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (format_s == NULL) format_str = "";
     else format_str = format_s;
@@ -109,7 +114,7 @@ string CommandHandler::handleDecode(XMQDoc *req)
     // taken from nor stored in the cache, so no values are carried over from
     // earlier requests.
     const char *stateless_s = NULL;
-    rc = xmqGetString(req, "/decode/stateless", &stateless_s);
+    rc = xmqGetString(q, "/decode/stateless", &stateless_s);
     if (rc == XMQ_OK)
     {
         if (!strcmp(stateless_s, "true")) stateless = true;

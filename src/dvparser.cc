@@ -1698,32 +1698,43 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
     int offset = oe->offset;
     unordered_map<string,pair<int,DVEntry>> *dv_entries = oe->dv_entries;
 
-    const char *difvifkey = NULL;
-    XMQStatus rc = xmqGetStringRel(doc, "@dvk", node, &difvifkey);
+    XMQQuery *q = NULL;
+    XMQStatus rc = xmqNewQuery(doc, node, &q);
+    assert(rc == XMQ_OK);
+
+    const char *difvifkey_s = NULL;
+    rc = xmqGetString(q, "@dvk", &difvifkey_s);
     if (rc != XMQ_OK)
     {
-        warning("(ixml) cannot read the dvk: %s", xmqDocError(doc));
+        warning("(ixml) cannot read the dvk: %s", xmqQueryError(q));
+        xmqFreeQuery(q);
         return XMQ_CONTINUE;
     }
+    string difvifkey = difvifkey_s;
 
-    DifVifKey dvk(difvifkey);
     const char *hex = NULL;
-    rc = xmqGetStringRel(doc, ".", node, &hex);
+    rc = xmqGetString(q, ".", &hex);
     if (rc != XMQ_OK)
     {
-        warning("(ixml) cannot read the value of dvk %s: %s", difvifkey, xmqDocError(doc));
+        warning("(ixml) cannot read the value of dvk %s: %s", difvifkey.c_str(), xmqQueryError(q));
+        xmqFreeQuery(q);
         return XMQ_CONTINUE;
     }
     string value = hex;
 
     // The offset is only used for the explanations, it is 0 when missing.
     int32_t o = 0;
-    rc = xmqGetIntRel(doc, "@off", node, &o);
+    rc = xmqGetInt(q, "@off", &o);
     if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND)
     {
-        warning("(ixml) cannot read the offset of dvk %s: %s", difvifkey, xmqDocError(doc));
+        warning("(ixml) cannot read the offset of dvk %s: %s", difvifkey.c_str(), xmqQueryError(q));
     }
     o = o/2;
+
+    // The strings have been copied, the query is no longer needed.
+    xmqFreeQuery(q);
+
+    DifVifKey dvk(difvifkey);
 
     (*dv_entries)[difvifkey] = { offset+o, DVEntry(offset+o,
                                                dvk.str(),
@@ -1743,8 +1754,11 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
 
 XMQProceed update_offset(XMQDoc *doc, XMQNode *node, void *user_data)
 {
+    XMQQuery *q = NULL;
+    XMQStatus rc = xmqNewQuery(doc, node, &q);
     XMQNode *o = NULL;
-    XMQStatus rc = xmqGetNodeRel(doc, "@off", node, &o);
+    if (rc == XMQ_OK) rc = xmqGetNode(q, "@off", &o);
+    xmqFreeQuery(q);
     if (rc != XMQ_OK) return XMQ_CONTINUE;
     const char *c = xmqGetContent(o);
     fprintf(stderr, "UPDATTO %s\n", c);

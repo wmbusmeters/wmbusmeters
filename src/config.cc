@@ -314,7 +314,9 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
         {
             XMQStatus rc = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0);
             XMQNode *mn = NULL;
-            if (rc == XMQ_OK) rc = xmqGetNode(doc, "/meter", &mn);
+            XMQQuery *q = NULL;
+            if (rc == XMQ_OK) rc = xmqNewQuery(doc, NULL, &q);
+            if (rc == XMQ_OK) rc = xmqGetNode(q, "/meter", &mn);
             if (rc == XMQ_OK)
             {
                 MeterConfigEach each;
@@ -325,10 +327,13 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
             }
             else if (rc != XMQ_ERROR_NOT_FOUND)
             {
+                // A parse error is stored in the doc, a lookup error in the query.
+                const char *err = q ? xmqQueryError(q) : xmqDocError(doc);
                 warning("Failed to parse meter config file \"%s\" as xmq: %s\n",
                         file.c_str(),
-                        xmqDocError(doc) ? xmqDocError(doc) : "");
+                        err ? err : "");
             }
+            xmqFreeQuery(q);
             xmqFreeDoc(doc);
         }
     }
@@ -1082,7 +1087,9 @@ shared_ptr<Configuration> loadConfiguration(string root, ConfigOverrides overrid
         {
             XMQStatus rc = xmqParseBuffer(doc, global_conf.data(), global_conf.data()+global_conf.size(), NULL, 0);
             XMQNode *root = NULL;
-            if (rc == XMQ_OK) rc = xmqGetNode(doc, "/wmbusmeters", &root);
+            XMQQuery *q = NULL;
+            if (rc == XMQ_OK) rc = xmqNewQuery(doc, NULL, &q);
+            if (rc == XMQ_OK) rc = xmqGetNode(q, "/wmbusmeters", &root);
             if (rc == XMQ_OK)
             {
                 GlobalConfigEach each;
@@ -1092,10 +1099,13 @@ shared_ptr<Configuration> loadConfiguration(string root, ConfigOverrides overrid
             }
             else if (rc != XMQ_ERROR_NOT_FOUND)
             {
+                // A parse error is stored in the doc, a lookup error in the query.
+                const char *err = q ? xmqQueryError(q) : xmqDocError(doc);
                 warning("Failed to parse config file \"%s\" as xmq: %s\n",
                         conf_file.c_str(),
-                        xmqDocError(doc) ? xmqDocError(doc) : "");
+                        err ? err : "");
             }
+            xmqFreeQuery(q);
             xmqFreeDoc(doc);
         }
     }

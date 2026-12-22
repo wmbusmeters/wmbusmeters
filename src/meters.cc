@@ -237,10 +237,13 @@ bool staticRegisterDriver(function<void(DriverInfo&)> setup)
 
 static XMQProceed collect_mvt_cb(XMQDoc *doc, XMQNode *node, vector<MVT> *mvts)
 {
+    XMQQuery *q = NULL;
+    XMQStatus rc = xmqNewQuery(doc, node, &q);
     const char *content = NULL;
-    XMQStatus rc = xmqGetStringRel(doc, ".", node, &content);
+    if (rc == XMQ_OK) rc = xmqGetString(q, ".", &content);
+    string mvt_s = rc == XMQ_OK ? content : "";
+    xmqFreeQuery(q);
     if (rc != XMQ_OK) return XMQ_CONTINUE;
-    string mvt_s = content;
     auto fields = splitString(mvt_s, ',');
     if (fields.size() != 3) return XMQ_CONTINUE;
     uint16_t mfct = 0;
@@ -264,11 +267,14 @@ struct RegisterCFFContext { vector<MVT> *mvts; };
 
 static XMQProceed register_compact_frame_format_cb(XMQDoc *doc, XMQNode *node, RegisterCFFContext *ctx)
 {
+    XMQQuery *q = NULL;
+    XMQStatus rc = xmqNewQuery(doc, node, &q);
     const char *difvif_s = NULL;
-    XMQStatus rc = xmqGetStringRel(doc, ".", node, &difvif_s);
-    if (rc != XMQ_OK) return XMQ_CONTINUE;
+    if (rc == XMQ_OK) rc = xmqGetString(q, ".", &difvif_s);
     vector<uchar> difvif;
-    hex2bin(difvif_s, &difvif);
+    if (rc == XMQ_OK) hex2bin(difvif_s, &difvif);
+    xmqFreeQuery(q);
+    if (rc != XMQ_OK) return XMQ_CONTINUE;
     uint16_t sig = crc16_EN13757(difvif.data(), difvif.size());
     for (auto &mvt : *ctx->mvts)
     {
