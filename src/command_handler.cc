@@ -311,7 +311,10 @@ string CommandHandler::generateError(const string &error_msg, const string &tele
         xmqAddKeyValue(rsp, response, "telegram", telegram_hex.c_str(), NS_PARENT, NULL);
     }
 
-    return docToString(rsp, XMQ_CONTENT_JSON, false);
+    string json = docToString(rsp, XMQ_CONTENT_JSON, false);
+    xmqFreeDoc(rsp);
+
+    return json;
 }
 
 string CommandHandler::handleListDrivers()
@@ -351,5 +354,8 @@ string CommandHandler::handleListDrivers()
         }
     }
 
-    return docToString(rsp, XMQ_CONTENT_JSON, false);
+    string json = docToString(rsp, XMQ_CONTENT_JSON, false);
+    xmqFreeDoc(rsp);
+
+    return json;
 }

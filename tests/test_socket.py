@@ -538,18 +538,35 @@ def main():
             print_error("%s - exception: %s" % (description, e))
             failed += 1
 
+    # --- Clean exit test ---
+    # Stop wmbusmeters and check that it exits cleanly. A binary built with make asan
+    # reports the memory leaked by the commands above (eg a response document that
+    # was never freed) when it exits, and then exits with an error code.
+    print()
+    print("Clean exit test:")
+    os.kill(proc.pid, signal.SIGTERM)
+    try:
+        output, _ = proc.communicate(timeout=60)
+        output = output.decode(errors="replace")
+        if proc.returncode == 0 and "Sanitizer" not in output:
+            print_ok("wmbusmeters exits cleanly without leaks")
+            passed += 1
+        else:
+            print_error("wmbusmeters exit code %d" % proc.returncode)
+            print(output)
+            failed += 1
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        print_error("wmbusmeters did not exit within 60 seconds after SIGTERM")
+        failed += 1
+
     # --- Summary ---
     print()
     total = passed + failed
     print("%d/%d tests passed" % (passed, total))
 
     # Cleanup
-    os.kill(proc.pid, signal.SIGTERM)
-    try:
-        proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
     if os.path.exists(SOCKET_PATH):
         os.unlink(SOCKET_PATH)
     if SOCKET_DIR and os.path.isdir(SOCKET_DIR):
