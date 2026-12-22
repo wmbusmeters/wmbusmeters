@@ -73,6 +73,15 @@ TestBit checked_test_type(const char *test_s, DriverDynamic *dd);
 void checked_add_vif_combinable(const char *vif_range_s, FieldMatcher *fm, DriverDynamic *dd);
 void checked_add_vif_combinable_raw(const char *vif_combinable_raw_s, FieldMatcher *fm, DriverDynamic *dd);
 
+// A lookup in the driver failed for another reason than a missing key,
+// eg the key is given twice. The doc carries the file name as its source name.
+static void throw_driver_lookup_error(XMQDoc *doc)
+{
+    const char *file = xmqGetDocSourceName(doc);
+    warning("(driver) error in %s, %s", file ? file : "", xmqDocError(doc));
+    throw 1;
+}
+
 const char *line = "-------------------------------------------------------------------------------";
 
 bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *content)
@@ -120,37 +129,58 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
         return false;
     }
 
+    // The file name is used in the error messages of the lookups.
+    xmqSetDocSourceName(doc, file.c_str());
+
     // Add the TPL flags and others declared in library.xmq
     di->addDefaultFlags();
 
     try
     {
-        string name = check_driver_name(xmqGetString(doc, "/driver/name"), file);
+        const char *name_s = NULL;
+        rc = xmqGetString(doc, "/driver/name", &name_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+        string name = check_driver_name(name_s, file);
         di->setName(name);
 
-        const char *deprecated_by = xmqGetString(doc, "/driver/deprecated_by");
+        const char *deprecated_by = NULL;
+        rc = xmqGetString(doc, "/driver/deprecated_by", &deprecated_by);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
         if (deprecated_by)
         {
             // This driver is deprecated by:
             // "ultrimisv2 upgrade before 2027-01-01"
             di->setDeprecatedBy(deprecated_by);
         }
-        string aliases = check_aliases(xmqGetString(doc, "/driver/aliases"), file);
+        const char *aliases_s = NULL;
+        rc = xmqGetString(doc, "/driver/aliases", &aliases_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+        string aliases = check_aliases(aliases_s, file);
         di->setAliases(aliases);
 
-        MeterType meter_type = check_meter_type(xmqGetString(doc, "/driver/meter_type"), file);
+        const char *meter_type_s = NULL;
+        rc = xmqGetString(doc, "/driver/meter_type", &meter_type_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+        MeterType meter_type = check_meter_type(meter_type_s, file);
         di->setMeterType(meter_type);
 
-        const char *info = xmqGetString(doc, "/driver/info");
+        const char *info = NULL;
+        rc = xmqGetString(doc, "/driver/info", &info);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
         if (info)
         {
             di->setInfo(info);
         }
 
-        string default_fields = check_default_fields(xmqGetString(doc, "/driver/default_fields"), file);
+        const char *default_fields_s = NULL;
+        rc = xmqGetString(doc, "/driver/default_fields", &default_fields_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+        string default_fields = check_default_fields(default_fields_s, file);
         di->setDefaultFields(default_fields);
 
-        const char *media_type_s = xmqGetString(doc, "/driver/force_media_type");
+        const char *media_type_s = NULL;
+        rc = xmqGetString(doc, "/driver/force_media_type", &media_type_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
         if (media_type_s) di->setMediaType(media_type_s);
 
         if (!content)
@@ -193,6 +223,7 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
 DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
     MeterCommonImplementation(mi, di), file_name_(di.getDynamicFileName())
 {
+    XMQStatus rc = XMQ_OK;
     XMQDoc *doc = NULL;
     try
     {
@@ -203,7 +234,9 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
                 di.name().str().c_str(),
                 fileName().c_str());
 
-        const char *transform_payload_s = xmqGetString(doc, "/driver/transform_payload");
+        const char *transform_payload_s = NULL;
+        rc = xmqGetString(doc, "/driver/transform_payload", &transform_payload_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
         if (transform_payload_s)
         {
             if (string(transform_payload_s) == "diehl_prios")
@@ -265,7 +298,11 @@ DriverDynamic::~DriverDynamic()
 
 XMQProceed DriverDynamic::add_detect(XMQDoc *doc, XMQNode *detect, DriverInfo *di)
 {
-    string mvt = xmqGetStringRel(doc, ".", detect);
+    XMQStatus rc = XMQ_OK;
+    const char *content_s = NULL;
+    rc = xmqGetStringRel(doc, ".", detect, &content_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    string mvt = content_s;
 
     auto fields = splitString(mvt, ',');
     if (fields.size() != 3)
@@ -366,7 +403,10 @@ XMQProceed DriverDynamic::add_detect(XMQDoc *doc, XMQNode *detect, DriverInfo *d
 
 XMQProceed DriverDynamic::add_compact_frame_format(XMQDoc *doc, XMQNode *node, DriverInfo *di)
 {
-    const char *difvif_s = xmqGetStringRel(doc, ".", node);
+    XMQStatus rc = XMQ_OK;
+    const char *difvif_s = NULL;
+    rc = xmqGetStringRel(doc, ".", node, &difvif_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
 
     if (!difvif_s)
     {
@@ -386,7 +426,11 @@ XMQProceed DriverDynamic::add_compact_frame_format(XMQDoc *doc, XMQNode *node, D
 
 XMQProceed DriverDynamic::add_use(XMQDoc *doc, XMQNode *field, DriverDynamic *dd)
 {
-    string name = xmqGetStringRel(doc, ".", field);
+    XMQStatus rc = XMQ_OK;
+    const char *content_s = NULL;
+    rc = xmqGetStringRel(doc, ".", field, &content_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    string name = content_s;
     bool ok = dd->addOptionalLibraryFields(name);
     if (!ok)
     {
@@ -406,7 +450,10 @@ XMQProceed collect_node(XMQDoc *doc, XMQNode *node, vector<XMQNode*> *nodes)
 
 XMQProceed DriverDynamic::add_template_field(XMQDoc *doc, XMQNode *template_field, DriverDynamic *dd)
 {
-    const char *name = xmqGetStringRel(doc, "name", template_field);
+    XMQStatus rc = XMQ_OK;
+    const char *name = NULL;
+    rc = xmqGetStringRel(doc, "name", template_field, &name);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (!name)
     {
         warning("(driver) error in %s, a templates/template_field is missing its name\n",
@@ -420,22 +467,35 @@ XMQProceed DriverDynamic::add_template_field(XMQDoc *doc, XMQNode *template_fiel
 
 XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *dd)
 {
+    XMQStatus rc = XMQ_OK;
     // The field name must be supplied without a unit ie total (not total_m3) since units are managed by wmbusmeters.
-    string name = check_field_name(xmqGetStringRel(doc, "name", field), dd);
+    const char *name_s = NULL;
+    rc = xmqGetStringRel(doc, "name", field, &name_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    string name = check_field_name(name_s, dd);
 
     // The quantity ie Volume, gives the default unit (m3) for the field. The unit can be overriden with display_unit.
-    Quantity quantity = check_field_quantity(xmqGetStringRel(doc, "quantity", field), dd);
+    const char *quantity_s = NULL;
+    rc = xmqGetStringRel(doc, "quantity", field, &quantity_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    Quantity quantity = check_field_quantity(quantity_s, dd);
 
     // The change is Sample, Net or Increasing. This setting provides extra knowledge about the field
     // which cannot be deduced from the difvif keys. We can guess though.
-    Change change = check_field_change(quantity, xmqGetStringRel(doc, "change", field), dd);
+    const char *change_s = NULL;
+    rc = xmqGetStringRel(doc, "change", field, &change_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    Change change = check_field_change(quantity, change_s, dd);
 
     // Text fields are either version strings or lookups from status bits.
     // All other fields are numeric, ie they have a unit. This also includes date and datetime.
     bool is_numeric = !nonNumericQuantity(quantity);
 
     // For ixml parsing of mfct specific payloads, payloads that do not even bother with the 0x0f.
-    bool match_entire_payload = check_boolean_property(xmqGetStringRel(doc, "match_entire_payload", field), "match_entire_payload", dd, false);
+    const char *match_entire_payload_s = NULL;
+    rc = xmqGetStringRel(doc, "match_entire_payload", field, &match_entire_payload_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    bool match_entire_payload = check_boolean_property(match_entire_payload_s, "match_entire_payload", dd, false);
 
     if (is_numeric && match_entire_payload)
     {
@@ -445,7 +505,10 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     }
 
     // For ixml parsing using the full frame (including TPL header bytes like tpl_acc).
-    bool match_entire_frame = check_field_match_entire_frame(xmqGetStringRel(doc, "match_entire_frame", field), dd);
+    const char *match_entire_frame_s = NULL;
+    rc = xmqGetStringRel(doc, "match_entire_frame", field, &match_entire_frame_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    bool match_entire_frame = check_field_match_entire_frame(match_entire_frame_s, dd);
 
     if (is_numeric && match_entire_frame)
     {
@@ -457,13 +520,22 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     // The vif scaling is by default Auto but can be set to None for pesky fields.
     // Then the correct value can be calculated using a formula or with a force_scale.
     // Also setting override_vif_unit with change vif_scaling to None.
-    VifScaling vif_scaling = check_vif_scaling(xmqGetStringRel(doc, "vif_scaling", field), dd);
+    const char *vif_scaling_s = NULL;
+    rc = xmqGetStringRel(doc, "vif_scaling", field, &vif_scaling_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    VifScaling vif_scaling = check_vif_scaling(vif_scaling_s, dd);
 
     // The dif signedness is by default Signed but can be overriden for pesky fields.
-    DifSignedness dif_signedness = check_dif_signedness(xmqGetStringRel(doc, "dif_signedness", field), dd);
+    const char *dif_signedness_s = NULL;
+    rc = xmqGetStringRel(doc, "dif_signedness", field, &dif_signedness_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    DifSignedness dif_signedness = check_dif_signedness(dif_signedness_s, dd);
 
     // The properties are by default empty but can be specified for specific fields.
-    PrintProperties properties = check_print_properties(xmqGetStringRel(doc, "attributes", field), dd);
+    const char *attributes_s = NULL;
+    rc = xmqGetStringRel(doc, "attributes", field, &attributes_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    PrintProperties properties = check_print_properties(attributes_s, dd);
 
     if (properties.hasSTATUS())
     {
@@ -477,30 +549,53 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
         }
     }
 
-    const char *deprecated_by = xmqGetStringRel(doc, "deprecated_by", field);
+    const char *deprecated_by = NULL;
+    rc = xmqGetStringRel(doc, "deprecated_by", field, &deprecated_by);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
 
     // The info fields explains what the value is for. Ie. is storage 1 the previous day or month value etc.
-    string info = check_field_info(xmqGetStringRel(doc, "info", field), dd);
+    const char *info_s = NULL;
+    rc = xmqGetStringRel(doc, "info", field, &info_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    string info = check_field_info(info_s, dd);
 
     // Check if we override the readable string processing.
-    ReadableString rs = check_field_readable_string(xmqGetStringRel(doc, "readable_string", field), dd);
+    const char *readable_string_s = NULL;
+    rc = xmqGetStringRel(doc, "readable_string", field, &readable_string_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    ReadableString rs = check_field_readable_string(readable_string_s, dd);
 
     // The ixml field can be used to decode mfct specific fields.
-    string ixml = check_field_ixml(xmqGetStringRel(doc, "ixml", field), dd);
+    const char *ixml_s = NULL;
+    rc = xmqGetStringRel(doc, "ixml", field, &ixml_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    string ixml = check_field_ixml(ixml_s, dd);
 
     // The calculate formula is optional.
-    string calculate = check_calculate(xmqGetStringRel(doc, "calculate", field), dd);
+    const char *calculate_s = NULL;
+    rc = xmqGetStringRel(doc, "calculate", field, &calculate_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    string calculate = check_calculate(calculate_s, dd);
 
     // The display unit is usually based on the quantity. But you can override it.
-    Unit display_unit = check_display_unit(xmqGetStringRel(doc, "display_unit", field), dd);
+    const char *display_unit_s = NULL;
+    rc = xmqGetStringRel(doc, "display_unit", field, &display_unit_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    Unit display_unit = check_display_unit(display_unit_s, dd);
 
     // A field can force a scale factor. Defaults to 1.0 but you can override
     // with 1.123 or 1/32 or 0.33333 or 3.14/2.5
-    double force_scale = check_force_scale(xmqGetStringRel(doc, "force_scale", field), dd);
+    const char *force_scale_s = NULL;
+    rc = xmqGetStringRel(doc, "force_scale", field, &force_scale_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    double force_scale = check_force_scale(force_scale_s, dd);
 
     // A field can force a unit to the found value. Normally the VIF is used to figure
     // out the unit, but if a meter uses a mfct specific unit we might need to override.
-    Unit override_vif_unit = check_override_vif_unit(xmqGetStringRel(doc, "override_vif_unit", field), dd);
+    const char *override_vif_unit_s = NULL;
+    rc = xmqGetStringRel(doc, "override_vif_unit", field, &override_vif_unit_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    Unit override_vif_unit = check_override_vif_unit(override_vif_unit_s, dd);
 
     if (override_vif_unit != Unit::Unknown)
     {
@@ -508,7 +603,9 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     }
 
     // A field can declare a null value. When the extracted value equals this, it becomes null in output.
-    const char *null_value_s = xmqGetStringRel(doc, "null_value", field);
+    const char *null_value_s = NULL;
+    rc = xmqGetStringRel(doc, "null_value", field, &null_value_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     double null_value = 0;
     bool has_null_value = false;
     if (null_value_s)
@@ -518,7 +615,9 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     }
 
     // A field can print more (or fewer) than the default 6 decimals, at most 15 significant digits.
-    const char *decimals_s = xmqGetStringRel(doc, "decimals", field);
+    const char *decimals_s = NULL;
+    rc = xmqGetStringRel(doc, "decimals", field, &decimals_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     int decimals = check_decimals(decimals_s, dd);
     if (decimals_s && !is_numeric)
     {
@@ -527,7 +626,9 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
         throw 1;
     }
 
-    const char *transform_payload_s = xmqGetStringRel(doc, "transform_payload", field);
+    const char *transform_payload_s = NULL;
+    rc = xmqGetStringRel(doc, "transform_payload", field, &transform_payload_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     bool use_tpl_aes_cbc_iv_payload_transform = false;
     int payload_offset = 0;
     int payload_length = 0;
@@ -561,19 +662,25 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
                     dd->fileName().c_str(), transform_payload_s);
         }
     }
-    const char *payload_offset_s = xmqGetStringRel(doc, "payload_offset", field);
+    const char *payload_offset_s = NULL;
+    rc = xmqGetStringRel(doc, "payload_offset", field, &payload_offset_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (transform_payload_s == NULL || splitString(transform_payload_s, ',').size() == 1)
     {
         if (payload_offset_s) payload_offset = atoi(payload_offset_s);
     }
 
-    const char *payload_length_s = xmqGetStringRel(doc, "payload_length", field);
+    const char *payload_length_s = NULL;
+    rc = xmqGetStringRel(doc, "payload_length", field, &payload_length_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (transform_payload_s == NULL || splitString(transform_payload_s, ',').size() == 1)
     {
         if (payload_length_s) payload_length = atoi(payload_length_s);
     }
 
-    const char *tpl_acc_offset_s = xmqGetStringRel(doc, "payload_tpl_acc_offset", field);
+    const char *tpl_acc_offset_s = NULL;
+    rc = xmqGetStringRel(doc, "payload_tpl_acc_offset", field, &tpl_acc_offset_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (transform_payload_s == NULL || splitString(transform_payload_s, ',').size() == 1)
     {
         if (tpl_acc_offset_s) tpl_acc_offset = atoi(tpl_acc_offset_s);
@@ -610,7 +717,9 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     // A field can reuse a named template's lookup(s), declaring only the
     // properties (eg. pre_shift_right) it wants to override.
     XMQNode *template_field_node = NULL;
-    const char *template_name = xmqGetStringRel(doc, "template", field);
+    const char *template_name = NULL;
+    rc = xmqGetStringRel(doc, "template", field, &template_name);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (template_name)
     {
         auto it = dd->templates_.find(template_name);
@@ -751,18 +860,40 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
 
 XMQProceed DriverDynamic::add_match(XMQDoc *doc, XMQNode *match, DriverDynamic *dd)
 {
+    XMQStatus rc = XMQ_OK;
     FieldMatcher *fm = dd->tmp_matcher_;
 
-    if (checked_set_difvifkey(xmqGetStringRel(doc, "difvifkey", match), fm, dd)) return XMQ_CONTINUE;
+    const char *difvifkey_s = NULL;
+    rc = xmqGetStringRel(doc, "difvifkey", match, &difvifkey_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    if (checked_set_difvifkey(difvifkey_s, fm, dd)) return XMQ_CONTINUE;
 
-    checked_set_measurement_type(xmqGetStringRel(doc, "measurement_type", match), fm, dd);
+    const char *measurement_type_s = NULL;
+    rc = xmqGetStringRel(doc, "measurement_type", match, &measurement_type_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_set_measurement_type(measurement_type_s, fm, dd);
 
-    checked_set_vif_range(xmqGetStringRel(doc, "vif_range", match), fm, dd);
+    const char *vif_range_s = NULL;
+    rc = xmqGetStringRel(doc, "vif_range", match, &vif_range_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_set_vif_range(vif_range_s, fm, dd);
 
-    checked_set_indexnr(xmqGetStringRel(doc, "index_nr", match), fm, dd);
-    checked_set_storagenr_range(xmqGetStringRel(doc, "storage_nr", match), fm, dd);
-    checked_set_tariffnr_range(xmqGetStringRel(doc, "tariff_nr", match), fm, dd);
-    checked_set_subunitnr_range(xmqGetStringRel(doc, "subunit_nr", match), fm, dd);
+    const char *index_nr_s = NULL;
+    rc = xmqGetStringRel(doc, "index_nr", match, &index_nr_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_set_indexnr(index_nr_s, fm, dd);
+    const char *storage_nr_s = NULL;
+    rc = xmqGetStringRel(doc, "storage_nr", match, &storage_nr_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_set_storagenr_range(storage_nr_s, fm, dd);
+    const char *tariff_nr_s = NULL;
+    rc = xmqGetStringRel(doc, "tariff_nr", match, &tariff_nr_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_set_tariffnr_range(tariff_nr_s, fm, dd);
+    const char *subunit_nr_s = NULL;
+    rc = xmqGetStringRel(doc, "subunit_nr", match, &subunit_nr_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_set_subunitnr_range(subunit_nr_s, fm, dd);
 
     xmq_foreach(doc, "add_combinable", add_combinable, dd, match);
     xmq_foreach(doc, "add_combinable_raw", add_combinable_raw, dd, match);
@@ -772,18 +903,26 @@ XMQProceed DriverDynamic::add_match(XMQDoc *doc, XMQNode *match, DriverDynamic *
 
 XMQProceed DriverDynamic::add_combinable(XMQDoc *doc, XMQNode *match, DriverDynamic *dd)
 {
+    XMQStatus rc = XMQ_OK;
     FieldMatcher *fm = dd->tmp_matcher_;
 
-    checked_add_vif_combinable(xmqGetStringRel(doc, ".", match), fm, dd);
+    const char *content_s = NULL;
+    rc = xmqGetStringRel(doc, ".", match, &content_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_add_vif_combinable(content_s, fm, dd);
 
     return XMQ_CONTINUE;
 }
 
 XMQProceed DriverDynamic::add_combinable_raw(XMQDoc *doc, XMQNode *match, DriverDynamic *dd)
 {
+    XMQStatus rc = XMQ_OK;
     FieldMatcher *fm = dd->tmp_matcher_;
 
-    checked_add_vif_combinable_raw(xmqGetStringRel(doc, ".", match), fm, dd);
+    const char *content_s = NULL;
+    rc = xmqGetStringRel(doc, ".", match, &content_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    checked_add_vif_combinable_raw(content_s, fm, dd);
 
     return XMQ_CONTINUE;
 }
@@ -800,18 +939,27 @@ XMQProceed DriverDynamic::add_combinable_raw(XMQDoc *doc, XMQNode *match, Driver
 */
 uint64_t checked_map_from(XMQDoc *doc, XMQNode *map, DriverDynamic *dd)
 {
-    const char *bit_s = xmqGetStringRel(doc, "bit", map);
+    XMQStatus rc = XMQ_OK;
+    const char *bit_s = NULL;
+    rc = xmqGetStringRel(doc, "bit", map, &bit_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (bit_s)
     {
         long v = check_long_property(bit_s, "bit", dd);
         return (uint64_t)1 << v;
     }
-    return checked_value(xmqGetStringRel(doc, "value", map), dd);
+    const char *value_s = NULL;
+    rc = xmqGetStringRel(doc, "value", map, &value_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    return checked_value(value_s, dd);
 }
 
 XMQProceed DriverDynamic::add_map(XMQDoc *doc, XMQNode *map, DriverDynamic *dd)
 {
-    const char *name_s = xmqGetStringRel(doc, "name", map);
+    XMQStatus rc = XMQ_OK;
+    const char *name_s = NULL;
+    rc = xmqGetStringRel(doc, "name", map, &name_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (!name_s)
     {
         warning("(driver) error in %s, a map must have a flag name.\n",
@@ -830,7 +978,10 @@ XMQProceed DriverDynamic::add_map(XMQDoc *doc, XMQNode *map, DriverDynamic *dd)
     }
 
     uint64_t value = checked_map_from(doc, map, dd);
-    TestBit test_type = checked_test_type(xmqGetStringRel(doc, "test", map), dd);
+    const char *test_s = NULL;
+    rc = xmqGetStringRel(doc, "test", map, &test_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    TestBit test_type = checked_test_type(test_s, dd);
 
     dd->tmp_rule_->add(Translate::Map(value, name_s, test_type));
 
@@ -839,6 +990,7 @@ XMQProceed DriverDynamic::add_map(XMQDoc *doc, XMQNode *map, DriverDynamic *dd)
 
 XMQProceed DriverDynamic::add_inherited_map(XMQDoc *doc, XMQNode *map, DriverDynamic *dd)
 {
+    XMQStatus rc = XMQ_OK;
     uint64_t value = checked_map_from(doc, map, dd);
 
     for (Translate::Map &m : dd->tmp_rule_->map)
@@ -851,8 +1003,13 @@ XMQProceed DriverDynamic::add_inherited_map(XMQDoc *doc, XMQNode *map, DriverDyn
         }
     }
 
-    const char *name = xmqGetStringRel(doc, "name", map);
-    TestBit test_type = checked_test_type(xmqGetStringRel(doc, "test", map), dd);
+    const char *name = NULL;
+    rc = xmqGetStringRel(doc, "name", map, &name);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    const char *test_s = NULL;
+    rc = xmqGetStringRel(doc, "test", map, &test_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    TestBit test_type = checked_test_type(test_s, dd);
 
     if (dd->driverInfo()->hasFlagsInDriver() &&
         dd->tmp_rule_->type == Translate::MapType::BitToString &&
@@ -887,6 +1044,7 @@ XMQProceed DriverDynamic::add_inherited_map(XMQDoc *doc, XMQNode *map, DriverDyn
 */
 XMQProceed DriverDynamic::add_lookup(XMQDoc *doc, XMQNode *lookup, DriverDynamic *dd)
 {
+    XMQStatus rc = XMQ_OK;
     // If this lookup was paired with a template lookup (see add_field), any property
     // not declared on lookup itself is taken from the template instead. The template's
     // map{} entries are inherited and merged with the field's own (a field's own entry
@@ -894,22 +1052,52 @@ XMQProceed DriverDynamic::add_lookup(XMQDoc *doc, XMQNode *lookup, DriverDynamic
     // in play.
     XMQNode *fallback = dd->tmp_template_lookup_;
 
-    const char *name = xmqGetStringRel(doc, "name", lookup);
-    if (!name && fallback) name = xmqGetStringRel(doc, "name", fallback);
+    const char *name = NULL;
+    rc = xmqGetStringRel(doc, "name", lookup, &name);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    if (!name && fallback)
+    {
+        rc = xmqGetStringRel(doc, "name", fallback, &name);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    }
 
-    const char *map_type_s = xmqGetStringRel(doc, "map_type", lookup);
-    if (!map_type_s && fallback) map_type_s = xmqGetStringRel(doc, "map_type", fallback);
+    const char *map_type_s = NULL;
+    rc = xmqGetStringRel(doc, "map_type", lookup, &map_type_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    if (!map_type_s && fallback)
+    {
+        rc = xmqGetStringRel(doc, "map_type", fallback, &map_type_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    }
     Translate::MapType map_type = checked_map_type(map_type_s, dd);
 
-    const char *mask_bits_s = xmqGetStringRel(doc, "mask_bits", lookup);
-    if (!mask_bits_s && fallback) mask_bits_s = xmqGetStringRel(doc, "mask_bits", fallback);
+    const char *mask_bits_s = NULL;
+    rc = xmqGetStringRel(doc, "mask_bits", lookup, &mask_bits_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    if (!mask_bits_s && fallback)
+    {
+        rc = xmqGetStringRel(doc, "mask_bits", fallback, &mask_bits_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    }
     uint64_t mask_bits = checked_mask_bits(mask_bits_s, dd);
 
-    const char *pre_shift_right_s = xmqGetStringRel(doc, "pre_shift_right", lookup);
-    if (!pre_shift_right_s && fallback) pre_shift_right_s = xmqGetStringRel(doc, "pre_shift_right", fallback);
+    const char *pre_shift_right_s = NULL;
+    rc = xmqGetStringRel(doc, "pre_shift_right", lookup, &pre_shift_right_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    if (!pre_shift_right_s && fallback)
+    {
+        rc = xmqGetStringRel(doc, "pre_shift_right", fallback, &pre_shift_right_s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    }
 
-    const char *default_message = xmqGetStringRel(doc, "default_message", lookup);
-    if (!default_message && fallback) default_message = xmqGetStringRel(doc, "default_message", fallback);
+    const char *default_message = NULL;
+    rc = xmqGetStringRel(doc, "default_message", lookup, &default_message);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    if (!default_message && fallback)
+    {
+        rc = xmqGetStringRel(doc, "default_message", fallback, &default_message);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    }
 
     if (default_message == NULL) default_message = "";
 
@@ -939,9 +1127,16 @@ XMQProceed DriverDynamic::add_lookup(XMQDoc *doc, XMQNode *lookup, DriverDynamic
 
 XMQProceed DriverDynamic::add_mfct_tpl_status_map(XMQDoc *doc, XMQNode *map, Translate::Rule *rule)
 {
-    const char *name = xmqGetStringRel(doc, "name", map);
-    const char *value_s = xmqGetStringRel(doc, "value", map);
-    const char *test_s = xmqGetStringRel(doc, "test", map);
+    XMQStatus rc = XMQ_OK;
+    const char *name = NULL;
+    rc = xmqGetStringRel(doc, "name", map, &name);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    const char *value_s = NULL;
+    rc = xmqGetStringRel(doc, "value", map, &value_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    const char *test_s = NULL;
+    rc = xmqGetStringRel(doc, "test", map, &test_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
 
     if (!name || !value_s || !test_s) return XMQ_CONTINUE;
 
@@ -955,8 +1150,13 @@ XMQProceed DriverDynamic::add_mfct_tpl_status_map(XMQDoc *doc, XMQNode *map, Tra
 
 XMQProceed DriverDynamic::add_mfct_tpl_status(XMQDoc *doc, XMQNode *node, DriverInfo *di)
 {
-    const char *mask_bits_s = xmqGetStringRel(doc, "mask_bits", node);
-    const char *default_message = xmqGetStringRel(doc, "default_message", node);
+    XMQStatus rc = XMQ_OK;
+    const char *mask_bits_s = NULL;
+    rc = xmqGetStringRel(doc, "mask_bits", node, &mask_bits_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+    const char *default_message = NULL;
+    rc = xmqGetStringRel(doc, "default_message", node, &default_message);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
 
     uint64_t mask_bits = mask_bits_s ? strtoull(mask_bits_s, NULL, 0) : 0xff;
     if (!default_message) default_message = "OK";
@@ -976,7 +1176,10 @@ XMQProceed DriverDynamic::add_mfct_tpl_status(XMQDoc *doc, XMQNode *node, Driver
 
 XMQProceed DriverDynamic::add_default_key(XMQDoc *doc, XMQNode *node, DriverInfo *di)
 {
-    const char *key_s = xmqGetStringRel(doc, ".", node);
+    XMQStatus rc = XMQ_OK;
+    const char *key_s = NULL;
+    rc = xmqGetStringRel(doc, ".", node, &key_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (!key_s) return XMQ_CONTINUE;
 
     vector<uchar> key;
@@ -992,9 +1195,12 @@ XMQProceed DriverDynamic::add_default_key(XMQDoc *doc, XMQNode *node, DriverInfo
 
 XMQProceed DriverDynamic::add_flag(XMQDoc *doc, XMQNode *node, DriverInfo *di)
 {
+    XMQStatus rc = XMQ_OK;
     di->markHasFlagsInDriver();
 
-    const char *name_s = xmqGetStringRel(doc, "name", node);
+    const char *name_s = NULL;
+    rc = xmqGetStringRel(doc, "name", node, &name_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (!name_s)
     {
         warning("(driver) error in %s, a declared flag must have a name.\n",
@@ -1002,7 +1208,9 @@ XMQProceed DriverDynamic::add_flag(XMQDoc *doc, XMQNode *node, DriverInfo *di)
         return XMQ_CONTINUE;
     }
     string name = name_s;
-    const char *info_s = xmqGetStringRel(doc, "info", node); // Is optional.
+    const char *info_s = NULL; // Is optional.
+    rc = xmqGetStringRel(doc, "info", node, &info_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (!info_s) info_s = "";
     string info = info_s;
 
@@ -1431,12 +1639,18 @@ PrintProperties check_print_properties(const char *print_properties_s, DriverDyn
 
 string get_translation(XMQDoc *doc, XMQNode *node, string name, string lang)
 {
+    XMQStatus rc = XMQ_OK;
     string xpath = name+"/"+lang;
-    const char *txt = xmqGetStringRel(doc, xpath.c_str(), node);
+    const char *txt = NULL;
+    rc = xmqGetStringRel(doc, xpath.c_str(), node, &txt);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
     if (!txt)
     {
         xpath = name+"/en";
-        txt = xmqGetStringRel(doc, xpath.c_str(), node);
+        const char *xpath_c_str___s = NULL;
+        rc = xmqGetStringRel(doc, xpath.c_str(), node, &xpath_c_str___s);
+        if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(doc);
+        txt = xpath_c_str___s;
         if (!txt)
         {
             txt = "";

@@ -2700,23 +2700,23 @@ string renderAnalysisAsJson(vector<Explanation> &explanations)
     assert(rc == XMQ_OK);
 
     XMQNode *items = NULL;
-    rc = xmqAddElementWithAttrs(doc, analysis, "explanations", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &items);
+    rc = xmqAddElementWithAttrsOut(doc, analysis, "explanations", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &items);
     assert(rc == XMQ_OK);
 
     for (auto &p : explanations)
     {
         XMQNode *item = NULL;
-        rc = xmqAddElement(doc, items, "range", NS_PARENT, &item);
+        rc = xmqAddElementOut(doc, items, "range", NS_PARENT, &item);
         assert(rc == XMQ_OK);
 
-        xmqAddKeyValue(doc, item, "pos", to_string(p.pos).c_str(), NS_PARENT, NULL);
-        xmqAddKeyValue(doc, item, "len", to_string(p.len).c_str(), NS_PARENT, NULL);
-        xmqAddKeyValue(doc, item, "info", p.info.c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(doc, item, "pos", to_string(p.pos).c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, item, "len", to_string(p.len).c_str(), NS_PARENT);
+        xmqAddKeyValue(doc, item, "info", p.info.c_str(), NS_PARENT);
         if (p.ixml_parse.length() > 0)
         {
-            xmqAddKeyValue(doc, item, "ixml_parse", p.ixml_parse.c_str(), NS_PARENT, NULL);
+            xmqAddKeyValue(doc, item, "ixml_parse", p.ixml_parse.c_str(), NS_PARENT);
         }
-        xmqAddKeyValue(doc, item, "kind", p.kind == KindOfData::PROTOCOL ? "PROTOCOL" : "CONTENT", NS_PARENT, NULL);
+        xmqAddKeyValue(doc, item, "kind", p.kind == KindOfData::PROTOCOL ? "PROTOCOL" : "CONTENT", NS_PARENT);
 
         const char *u;
         switch (p.understanding)
@@ -2728,7 +2728,7 @@ string renderAnalysisAsJson(vector<Explanation> &explanations)
             case Understanding::NONE:      u = "NONE"; break;
             default:                       u = "NONE"; break;
         }
-        xmqAddKeyValue(doc, item, "understanding", u, NS_PARENT, NULL);
+        xmqAddKeyValue(doc, item, "understanding", u, NS_PARENT);
     }
 
     string result = docToString(doc, XMQ_CONTENT_JSON, false);

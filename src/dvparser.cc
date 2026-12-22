@@ -1698,14 +1698,31 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
     int offset = oe->offset;
     unordered_map<string,pair<int,DVEntry>> *dv_entries = oe->dv_entries;
 
-    const char *difvifkey = xmqGetStringRel(doc, "@dvk", node);
-    if (!difvifkey) return XMQ_CONTINUE;
+    const char *difvifkey = NULL;
+    XMQStatus rc = xmqGetStringRel(doc, "@dvk", node, &difvifkey);
+    if (rc != XMQ_OK)
+    {
+        warning("(ixml) cannot read the dvk: %s", xmqDocError(doc));
+        return XMQ_CONTINUE;
+    }
 
     DifVifKey dvk(difvifkey);
-    const char *hex = xmqGetStringRel(doc, ".", node);
+    const char *hex = NULL;
+    rc = xmqGetStringRel(doc, ".", node, &hex);
+    if (rc != XMQ_OK)
+    {
+        warning("(ixml) cannot read the value of dvk %s: %s", difvifkey, xmqDocError(doc));
+        return XMQ_CONTINUE;
+    }
     string value = hex;
 
-    int o = xmqGetIntRel(doc, "@off", node);
+    // The offset is only used for the explanations, it is 0 when missing.
+    int32_t o = 0;
+    rc = xmqGetIntRel(doc, "@off", node, &o);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND)
+    {
+        warning("(ixml) cannot read the offset of dvk %s: %s", difvifkey, xmqDocError(doc));
+    }
     o = o/2;
 
     (*dv_entries)[difvifkey] = { offset+o, DVEntry(offset+o,
@@ -1726,7 +1743,9 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, OffsetEntries *oe)
 
 XMQProceed update_offset(XMQDoc *doc, XMQNode *node, void *user_data)
 {
-    XMQNode *o = xmqGetNodeRel(doc, "@off", node);
+    XMQNode *o = NULL;
+    XMQStatus rc = xmqGetNodeRel(doc, "@off", node, &o);
+    if (rc != XMQ_OK) return XMQ_CONTINUE;
     const char *c = xmqGetContent(o);
     fprintf(stderr, "UPDATTO %s\n", c);
     xmqSetContent(o, c);

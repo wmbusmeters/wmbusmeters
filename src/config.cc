@@ -312,9 +312,10 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
         bool ok = xmqNewDoc(&doc) == XMQ_OK;
         if (ok)
         {
-            bool pok = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0) == XMQ_OK;
-            XMQNode *mn = pok ? xmqGetNode(doc, "/meter") : NULL;
-            if (pok && mn)
+            XMQStatus rc = xmqParseBuffer(doc, buf.data(), buf.data()+buf.size(), NULL, 0);
+            XMQNode *mn = NULL;
+            if (rc == XMQ_OK) rc = xmqGetNode(doc, "/meter", &mn);
+            if (rc == XMQ_OK)
             {
                 MeterConfigEach each;
                 each.m = &m;
@@ -322,7 +323,7 @@ void parseMeterConfig(Configuration *c, vector<char> &buf, string file)
                 xmq_foreach(doc, "*", meterConfigEach, &each, mn);
                 abort_meter = !each.keep_going;
             }
-            if (!pok)
+            else if (rc != XMQ_ERROR_NOT_FOUND)
             {
                 warning("Failed to parse meter config file \"%s\" as xmq: %s\n",
                         file.c_str(),
@@ -1079,16 +1080,17 @@ shared_ptr<Configuration> loadConfiguration(string root, ConfigOverrides overrid
         XMQDoc *doc = NULL;
         if (xmqNewDoc(&doc) == XMQ_OK)
         {
-            bool pok = xmqParseBuffer(doc, global_conf.data(), global_conf.data()+global_conf.size(), NULL, 0) == XMQ_OK;
-            XMQNode *rpok = pok ? xmqGetNode(doc, "/wmbusmeters") : NULL;
-            if (pok && rpok)
+            XMQStatus rc = xmqParseBuffer(doc, global_conf.data(), global_conf.data()+global_conf.size(), NULL, 0);
+            XMQNode *root = NULL;
+            if (rc == XMQ_OK) rc = xmqGetNode(doc, "/wmbusmeters", &root);
+            if (rc == XMQ_OK)
             {
                 GlobalConfigEach each;
                 each.c = c;
-                xmq_foreach(doc, "*", wmbusMetersConfigEach, &each, rpok);
+                xmq_foreach(doc, "*", wmbusMetersConfigEach, &each, root);
                 xmq_ok = true;
             }
-            if (!pok)
+            else if (rc != XMQ_ERROR_NOT_FOUND)
             {
                 warning("Failed to parse config file \"%s\" as xmq: %s\n",
                         conf_file.c_str(),

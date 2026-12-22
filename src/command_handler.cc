@@ -75,22 +75,31 @@ string CommandHandler::handleDecode(XMQDoc *req)
     string telegram_hex, key_hex, driver_name, format_str;
     bool stateless = false;
 
-    const char *telegram_hex_s = xmqGetString(req, "/decode/telegram");
-    if (!telegram_hex_s) return generateError("missing 'telegram' field in JSON input", "");
+    // A field given more than once is an error (XMQ_ERROR_TOO_MANY).
+    const char *telegram_hex_s = NULL;
+    XMQStatus rc = xmqGetString(req, "/decode/telegram", &telegram_hex_s);
+    if (rc == XMQ_ERROR_NOT_FOUND) return generateError("missing 'telegram' field in JSON input", "");
+    if (rc != XMQ_OK) return generateError(string("invalid 'telegram' field, ")+xmqParseErrorToString(rc), "");
     telegram_hex = telegram_hex_s;
 
     // Key is optional - can be empty or "NOKEY"
-    const char *key_hex_s = xmqGetString(req, "/decode/key");
+    const char *key_hex_s = NULL;
+    rc = xmqGetString(req, "/decode/key", &key_hex_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'key' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (key_hex_s == NULL || !strcmp(key_hex_s, "NOKEY")) key_hex = "";
     else key_hex = key_hex_s;
 
     // Driver is optional - defaults to "auto"
-    const char *driver_name_s = xmqGetString(req, "/decode/driver");
+    const char *driver_name_s = NULL;
+    rc = xmqGetString(req, "/decode/driver", &driver_name_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'driver' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (driver_name_s == NULL) driver_name = "auto";
     else driver_name = driver_name_s;
 
     // Format is optional - "wmbus", "mbus", or auto-detect if not specified
-    const char *format_s = xmqGetString(req, "/decode/format");
+    const char *format_s = NULL;
+    rc = xmqGetString(req, "/decode/format", &format_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'format' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (format_s == NULL) format_str = "";
     else format_str = format_s;
 
@@ -99,14 +108,19 @@ string CommandHandler::handleDecode(XMQDoc *req)
     // With stateless=true the telegram is decoded by a fresh meter that is neither
     // taken from nor stored in the cache, so no values are carried over from
     // earlier requests.
-    if (xmqGetNode(req, "/decode/stateless") != NULL)
+    const char *stateless_s = NULL;
+    rc = xmqGetString(req, "/decode/stateless", &stateless_s);
+    if (rc == XMQ_OK)
     {
-        const char *stateless_s = xmqGetString(req, "/decode/stateless");
-        if (stateless_s != NULL && !strcmp(stateless_s, "true")) stateless = true;
-        else if (stateless_s == NULL || strcmp(stateless_s, "false"))
+        if (!strcmp(stateless_s, "true")) stateless = true;
+        else if (strcmp(stateless_s, "false"))
         {
             return generateError("invalid 'stateless' field, expected true or false", telegram_hex);
         }
+    }
+    else if (rc != XMQ_ERROR_NOT_FOUND)
+    {
+        return generateError(string("invalid 'stateless' field, ")+xmqParseErrorToString(rc), telegram_hex);
     }
 
     // Convert hex to binary
@@ -227,7 +241,7 @@ string CommandHandler::handleDecode(XMQDoc *req)
     vector<string> envs, more_json, selected_fields;
 
     XMQDoc *rsp = NULL;
-    XMQStatus rc = xmqNewDoc(&rsp);
+    rc = xmqNewDoc(&rsp);
     assert(rc == XMQ_OK);
 
     meter->printMeter(&out_telegram, &hr, &fields, '\t', &envs, &more_json, &selected_fields, rsp);
@@ -241,23 +255,23 @@ string CommandHandler::handleDecode(XMQDoc *req)
         // Add error info to JSON
         if (out_telegram.decryption_failed)
         {
-            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decryption failed, please check key", NS_PARENT, NULL);
+            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decryption failed, please check key", NS_PARENT);
         }
         else
         {
             string analyze_output = out_telegram.analyzeParse(OutputFormat::PLAIN, &content_bytes, &understood_bytes);
-            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decoding failed", NS_PARENT, NULL);
-            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error_analyze", analyze_output.c_str(), NS_PARENT, NULL);
+            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error", "decoding failed", NS_PARENT);
+            xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "error_analyze", analyze_output.c_str(), NS_PARENT);
         }
 
-        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT);
     }
     else if (content_bytes > 0 && understood_bytes < content_bytes)
     {
         // Telegram was handled but not fully understood - add warning with byte counts
         string info = "telegram only partially decoded ("+to_string(understood_bytes)+" of "+to_string(content_bytes)+" bytes)";
-        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "warning", info.c_str(), NS_PARENT, NULL);
-        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "warning", info.c_str(), NS_PARENT);
+        xmqAddKeyValue(rsp, xmqGetRootNode(rsp), "telegram", telegram_hex.c_str(), NS_PARENT);
     }
 
     string json = docToString(rsp, XMQ_CONTENT_JSON, false);
@@ -305,10 +319,10 @@ string CommandHandler::generateError(const string &error_msg, const string &tele
     XMQNode *response = NULL;
     rc = xmqAddRootElement(rsp, "response", NS_NONE, &response);
     assert(rc == XMQ_OK);
-    xmqAddKeyValue(rsp, response, "error", error_msg.c_str(), NS_PARENT, NULL);
+    xmqAddKeyValue(rsp, response, "error", error_msg.c_str(), NS_PARENT);
     if (!telegram_hex.empty())
     {
-        xmqAddKeyValue(rsp, response, "telegram", telegram_hex.c_str(), NS_PARENT, NULL);
+        xmqAddKeyValue(rsp, response, "telegram", telegram_hex.c_str(), NS_PARENT);
     }
 
     string json = docToString(rsp, XMQ_CONTENT_JSON, false);
@@ -328,28 +342,28 @@ string CommandHandler::handleListDrivers()
     assert(rc == XMQ_OK);
 
     XMQNode *drivers = NULL;
-    rc = xmqAddElementWithAttrs(rsp, response, "drivers", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &drivers); // A means that this will be a json array.
+    rc = xmqAddElementWithAttrsOut(rsp, response, "drivers", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &drivers); // A means that this will be a json array.
     assert(rc == XMQ_OK);
 
     for (DriverInfo *di : allDrivers())
     {
         XMQNode *driver = NULL;
-        rc = xmqAddElement(rsp, drivers, "_", NS_PARENT, &driver);
+        rc = xmqAddElementOut(rsp, drivers, "_", NS_PARENT, &driver);
         assert(rc == XMQ_OK);
-        xmqAddKeyValue(rsp, driver, "name", di->name().str().c_str(), NS_PARENT, NULL);
-        xmqAddKeyValue(rsp, driver, "type", toString(di->type()), NS_PARENT, NULL);
+        xmqAddKeyValue(rsp, driver, "name", di->name().str().c_str(), NS_PARENT);
+        xmqAddKeyValue(rsp, driver, "type", toString(di->type()), NS_PARENT);
 
         vector<DriverName> &aliases_list = di->nameAliases();
 
         if (!aliases_list.empty())
         {
             XMQNode *aliases = NULL;
-            rc = xmqAddElementWithAttrs(rsp, driver, "aliases", NS_PARENT, XMQ_ATTRS({"A",""}), &aliases);
+            rc = xmqAddElementWithAttrsOut(rsp, driver, "aliases", NS_PARENT, XMQ_ATTRS({"A",""}), &aliases);
             assert(rc == XMQ_OK);
 
             for (size_t i = 0; i < aliases_list.size(); ++i)
             {
-                xmqAddKeyValue(rsp, aliases, "_", aliases_list[i].str().c_str(), NS_PARENT, NULL);
+                xmqAddKeyValue(rsp, aliases, "_", aliases_list[i].str().c_str(), NS_PARENT);
             }
         }
     }

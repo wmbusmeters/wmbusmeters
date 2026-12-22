@@ -452,6 +452,12 @@ typedef enum
     XMQ_ERROR_CANNOT_WRITE_FILE = 67,
     /** The document cannot be canonicalized (xmqSetCanonical), eg it has a relative namespace uri. */
     XMQ_ERROR_C14N = 68,
+    /** Nothing matches the xpath of a getter (xmqGetString etc). */
+    XMQ_ERROR_NOT_FOUND = 69,
+    /** More than one node matches the xpath of a getter (xmqGetString etc). */
+    XMQ_ERROR_TOO_MANY = 70,
+    /** The content found by a getter cannot be decoded into the type, eg 12abc for xmqGetInt. */
+    XMQ_ERROR_DECODING = 71,
     /** Warning, when parse succeeds, but it seems there is a mistake. */
     XMQ_WARNING_QUOTES_NEEDED = 1000
 } XMQStatus;
@@ -843,19 +849,33 @@ XMQStatus xmqAddRootElement(XMQDoc *doq, const char *name, XMQNS ns, XMQNode **n
     @param parent The existing element.
     @param name The name of the new element.
     @param ns The namespace setting.
-    @param node Receives the new element, or NULL if not needed. Set to NULL on failure.
     @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
 
+    The node builders come in pairs: xmqAddElement gives no node, xmqAddElementOut gives
+    the new element through its last parameter.
+
     @code
-    xmqAddElement(doc, p, "el", NS_NONE, &el); // No namespace.
-    xmqAddElement(doc, p, "el", NS_PARENT, &el); // Inherit parent namespace.
-    xmqAddElement(doc, p, "el", NS_HERE("urn:myapp:driver"), &el);
-    xmqAddElement(doc, p, "el", NS_HERE("{drv}urn:myapp:driver"), &el);
-    xmqAddElement(doc, p, "el", NS_ANCESTOR("urn:myapp:driver"), &el);
-    xmqAddElement(doc, p, "el", NS_ANCESTOR("{drv}urn:myapp:driver"), NULL);
+    xmqAddElement(doc, p, "el", NS_NONE); // No namespace.
+    xmqAddElement(doc, p, "el", NS_PARENT); // Inherit parent namespace.
+    xmqAddElement(doc, p, "el", NS_HERE("urn:myapp:driver"));
+    xmqAddElement(doc, p, "el", NS_HERE("{drv}urn:myapp:driver"));
+    xmqAddElement(doc, p, "el", NS_ANCESTOR("urn:myapp:driver"));
+    xmqAddElementOut(doc, p, "el", NS_ANCESTOR("{drv}urn:myapp:driver"), &el);
     @endcode
 */
-XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQNode **node);
+XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns);
+
+/**
+    Create a new element node below an existing element and give it, see xmqAddElement.
+
+    @param doq The xmq document.
+    @param parent The existing element.
+    @param name The name of the new element.
+    @param ns The namespace setting.
+    @param node Receives the new element, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddElementOut(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQNode **node);
 
 /**
     Create a new element node below an existing element with attributes.
@@ -865,22 +885,39 @@ XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns
     @param name The name of the new element.
     @param ns The namespace setting.
     @param attrs The attributes, see XMQ_ATTRS.
-    @param node Receives the new element, or NULL if not needed. Set to NULL on failure.
     @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
 
     @code
-    xmqAddElementWithAttrs(doc, p, "div", NS_PARENT,
-                           XMQ_ATTRS( { "id", "123" },
-                                      { "class", "info" } ), &div);
-    xmqAddElementWithAttrs(doc, p, "a", NS_PARENT, XMQ_ATTRS( { "href", "https://libxmq.org" } ), NULL);
+    xmqAddElementWithAttrsOut(doc, p, "div", NS_PARENT,
+                              XMQ_ATTRS( { "id", "123" },
+                                         { "class", "info" } ), &div);
+    xmqAddElementWithAttrs(doc, p, "a", NS_PARENT, XMQ_ATTRS( { "href", "https://libxmq.org" } ));
     @endcode
 */
 XMQStatus xmqAddElementWithAttrs(XMQDoc *doq,
                                  XMQNode *parent,
                                  const char *name,
                                  XMQNS ns,
-                                 XMQAttrList attrs,
-                                 XMQNode **node);
+                                 XMQAttrList attrs);
+
+/**
+    Create a new element node below an existing element with attributes and give it,
+    see xmqAddElementWithAttrs.
+
+    @param doq The xmq document.
+    @param parent The existing element.
+    @param name The name of the new element.
+    @param ns The namespace setting.
+    @param attrs The attributes, see XMQ_ATTRS.
+    @param node Receives the new element, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddElementWithAttrsOut(XMQDoc *doq,
+                                    XMQNode *parent,
+                                    const char *name,
+                                    XMQNS ns,
+                                    XMQAttrList attrs,
+                                    XMQNode **node);
 
 
 /**
@@ -918,14 +955,26 @@ bool xmqMoveElement(XMQDoc *from_doq,
     @param key The key.
     @param value The value.
     @param ns The namespace setting.
-    @param node Receives the new node, or NULL if not needed. Set to NULL on failure.
     @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
 
     @code
-    xmqAddKeyValue(doc, p, "price", "123", NS_PARENT, NULL);
+    xmqAddKeyValue(doc, p, "price", "123", NS_PARENT);
     @endcode
 */
-XMQStatus xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQNode **node);
+XMQStatus xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns);
+
+/**
+    Create a key value under an existing node and give it, see xmqAddKeyValue.
+
+    @param doq The xmq document.
+    @param parent The parent in which the key value is created.
+    @param key The key.
+    @param value The value.
+    @param ns The namespace setting.
+    @param node Receives the new node, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddKeyValueOut(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQNode **node);
 
 /**
     Add text last in an existing node. If the last child of the node is
@@ -980,9 +1029,9 @@ XMQContentMark xmqContentMark(XMQNode *node);
     @code
     XMQContentMark m = xmqContentMark(e);
     xmqAddText(doc, e, "1", 1);
-    xmqWrapContent(doc, e, m, "sum", NULL); // e { sum = 1 }
+    xmqWrapContent(doc, e, m, "sum"); // e { sum = 1 }
     xmqAddText(doc, e, "+2", 2);
-    xmqWrapContent(doc, e, m, "sum", NULL); // e { sum { sum = 1 '+2' } }
+    xmqWrapContent(doc, e, m, "sum"); // e { sum { sum = 1 '+2' } }
     @endcode
 
     This is used by generated parsers to build the left nested ixml tree of
@@ -992,10 +1041,21 @@ XMQContentMark xmqContentMark(XMQNode *node);
     @param node The node.
     @param mark The mark from xmqContentMark on the same node.
     @param name The name of the new element.
-    @param element Receives the new element, or NULL if not needed. Set to NULL on failure.
     @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or XMQ_ERROR_OOM.
 */
-XMQStatus xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name, XMQNode **element);
+XMQStatus xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name);
+
+/**
+    Move the content added after the mark into a new element and give it, see xmqWrapContent.
+
+    @param doq The xmq document.
+    @param node The node.
+    @param mark The mark from xmqContentMark on the same node.
+    @param name The name of the new element.
+    @param element Receives the new element, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or XMQ_ERROR_OOM.
+*/
+XMQStatus xmqWrapContentOut(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name, XMQNode **element);
 
 /**
    Create a key value with attributes under an existing node.
@@ -1006,11 +1066,10 @@ XMQStatus xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const 
    @param value The value.
    @param ns The namespace setting.
    @param attrs The attributes, see XMQ_ATTRS.
-   @param node Receives the new node, or NULL if not needed. Set to NULL on failure.
    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
 
    @code
-   xmqAddKeyValueWithAttrs(doc, p, "p", "hello", NS_NONE, XMQ_ATTRS( { "id", "123" } ), NULL);
+   xmqAddKeyValueWithAttrs(doc, p, "p", "hello", NS_NONE, XMQ_ATTRS( { "id", "123" } ));
    // <p id="123">hello</p>
    @endcode
 */
@@ -1019,8 +1078,28 @@ XMQStatus xmqAddKeyValueWithAttrs(XMQDoc *doq,
                                   const char *key,
                                   const char *value,
                                   XMQNS ns,
-                                  XMQAttrList attrs,
-                                  XMQNode **node);
+                                  XMQAttrList attrs);
+
+/**
+   Create a key value with attributes under an existing node and give it,
+   see xmqAddKeyValueWithAttrs.
+
+   @param doq The document.
+   @param parent The parent in which the key value is created.
+   @param key The key.
+   @param value The value.
+   @param ns The namespace setting.
+   @param attrs The attributes, see XMQ_ATTRS.
+   @param node Receives the new node, must not be NULL. Set to NULL on failure.
+   @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddKeyValueWithAttrsOut(XMQDoc *doq,
+                                     XMQNode *parent,
+                                     const char *key,
+                                     const char *value,
+                                     XMQNS ns,
+                                     XMQAttrList attrs,
+                                     XMQNode **node);
 
 /**
    Create or update an attribute of an existing node.
@@ -1031,16 +1110,28 @@ XMQStatus xmqAddKeyValueWithAttrs(XMQDoc *doq,
    @param name The attribute name.
    @param value The attribute value.
    @param ns The namespace setting.
-   @param attr Receives the attribute, or NULL if not needed. Set to NULL on failure.
    @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace, or XMQ_ERROR_OOM.
 
    @code
-   xmqSetAttribute(doc, node, "id", "123", NS_NONE, NULL); // No namespace.
-   xmqSetAttribute(doc, node, "id", "123", NS_PARENT, NULL); // The namespace of the node.
-   xmqSetAttribute(doc, node, "id", "123", NS_ANCESTOR("{drv}urn:myapp:driver"), &attr);
+   xmqSetAttribute(doc, node, "id", "123", NS_NONE); // No namespace.
+   xmqSetAttribute(doc, node, "id", "123", NS_PARENT); // The namespace of the node.
+   xmqSetAttributeOut(doc, node, "id", "123", NS_ANCESTOR("{drv}urn:myapp:driver"), &attr);
    @endcode
 */
-XMQStatus xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns, XMQAttr **attr);
+XMQStatus xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns);
+
+/**
+   Create or update an attribute of an existing node and give it, see xmqSetAttribute.
+
+   @param doq The document.
+   @param node The node to set the attribute on.
+   @param name The attribute name.
+   @param value The attribute value.
+   @param ns The namespace setting.
+   @param attr Receives the attribute, must not be NULL. Set to NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace, or XMQ_ERROR_OOM.
+*/
+XMQStatus xmqSetAttributeOut(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns, XMQAttr **attr);
 
 /**
    Add a prefixed namespace declaration to a node. It must have a prefix, since the default
@@ -1633,106 +1724,141 @@ XMQNode *xmqGetAttrOwner(XMQAttr *attr);
 void xmqSetContent(XMQNode *node, const char *raw_content);
 
 /**
-   Get the first node that matches the xpath.
+   Get the content of the single node that matches the xpath as a string,
+   eg the value of a key=value. The other getters (xmqGetNode, xmqGetInt, xmqGetLong,
+   xmqGetDouble and their Rel forms) work the same way.
+   Exactly one node must match. The out-parameter is written only when XMQ_OK is
+   returned, so it can be initialized with a default value for XMQ_ERROR_NOT_FOUND:
+
+   @code
+   int32_t wheels = 4;
+   XMQStatus rc = xmqGetInt(doc, "/car/num_wheels", &wheels);
+   if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) fprintf(stderr, "%s", xmqDocError(doc));
+   @endcode
+
+   The content of a matched element or attribute is the content of its first child node,
+   "" when it has no child or the first child is an element. The content of a matched text,
+   cdata, comment or processing instruction is its own content.
+
+   Every failure except XMQ_ERROR_BAD_VALUE stores the status and a message in the document,
+   read them with xmqDocErrno and xmqDocError.
+
+   The statuses of the getters are XMQ_OK, XMQ_ERROR_NOT_FOUND (nothing matches, also for an
+   xpath that is not a node set, eg count(//a)), XMQ_ERROR_TOO_MANY (more than one node
+   matches), XMQ_ERROR_XPATH (the xpath cannot be compiled or evaluated), XMQ_ERROR_OOM and
+   XMQ_ERROR_BAD_VALUE (doc, xpath or the out-parameter is NULL). The number getters also
+   return XMQ_ERROR_DECODING when the content is not a number and XMQ_ERROR_BAD_RANGE when
+   the number does not fit the type.
 
    @param doc The document.
    @param xpath The xpath to search for.
-   @return The node, or NULL if nothing matches.
+   @param value Receives the content, owned by the document, "" for an empty element.
+   @return The status, see above.
 */
-XMQNode *xmqGetNode(XMQDoc *doc, const char *xpath);
+XMQStatus xmqGetString(XMQDoc *doc, const char *xpath, const char **value);
 
 /**
-   Get the first node that matches the xpath, evaluated relative to a node.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from.
-   @return The node, or NULL if nothing matches.
-*/
-XMQNode *xmqGetNodeRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
-
-/**
-   Get the content of the first node that matches the xpath as a 32 bit signed integer.
-   A leading 0x is parsed as hex and a leading 0 as octal.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @return The integer, or 0 if nothing matches.
-*/
-int32_t xmqGetInt(XMQDoc *doc, const char *xpath);
-
-/**
-   Get the content of the first node that matches the xpath, evaluated relative to a node,
-   as a 32 bit signed integer. A leading 0x is parsed as hex and a leading 0 as octal.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from.
-   @return The integer, or 0 if nothing matches.
-*/
-int32_t xmqGetIntRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
-
-/**
-   Get the content of the first node that matches the xpath as a 64 bit signed integer.
-   A leading 0x is parsed as hex and a leading 0 as octal.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @return The integer, or 0 if nothing matches.
-*/
-int64_t xmqGetLong(XMQDoc *doc, const char *xpath);
-
-/**
-   Get the content of the first node that matches the xpath, evaluated relative to a node,
-   as a 64 bit signed integer. A leading 0x is parsed as hex and a leading 0 as octal.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from.
-   @return The integer, or 0 if nothing matches.
-*/
-int64_t xmqGetLongRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
-
-/**
-   Get the content of the first node that matches the xpath as a double.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @return The double, or 0 if nothing matches.
-*/
-double xmqGetDouble(XMQDoc *doc, const char *xpath);
-
-/**
-   Get the content of the first node that matches the xpath, evaluated relative to a node,
-   as a double.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from.
-   @return The double, or 0 if nothing matches.
-*/
-double xmqGetDoubleRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
-
-/**
-   Get the content of the first node that matches the xpath as a string,
-   eg the value of a key=value.
-
-   @param doc The document.
-   @param xpath The xpath to search for.
-   @return The content, owned by the document, or NULL if nothing matches.
-*/
-const char *xmqGetString(XMQDoc *doc, const char *xpath);
-
-/**
-   Get the content of the first node that matches the xpath, evaluated relative to a node,
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
    as a string, eg the value of a key=value.
 
    @param doc The document.
    @param xpath The xpath to search for.
-   @param relative The node the xpath is evaluated from.
-   @return The content, owned by the document, or NULL if nothing matches.
+   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param value Receives the content, owned by the document, "" for an empty element.
+   @return The status, see xmqGetString.
 */
-const char *xmqGetStringRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+XMQStatus xmqGetStringRel(XMQDoc *doc, const char *xpath, XMQNode *relative, const char **value);
+
+/**
+   Get the single node that matches the xpath.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param node Receives the node, owned by the document.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetNode(XMQDoc *doc, const char *xpath, XMQNode **node);
+
+/**
+   Get the single node that matches the xpath, evaluated relative to a node.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param node Receives the node, owned by the document.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetNodeRel(XMQDoc *doc, const char *xpath, XMQNode *relative, XMQNode **node);
+
+/**
+   Get the content of the single node that matches the xpath as a 32 bit signed integer.
+   Surrounding whitespace is allowed, a leading 0x is parsed as hex and a leading 0 as octal.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetInt(XMQDoc *doc, const char *xpath, int32_t *value);
+
+/**
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
+   as a 32 bit signed integer, see xmqGetInt.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetIntRel(XMQDoc *doc, const char *xpath, XMQNode *relative, int32_t *value);
+
+/**
+   Get the content of the single node that matches the xpath as a 64 bit signed integer.
+   Surrounding whitespace is allowed, a leading 0x is parsed as hex and a leading 0 as octal.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetLong(XMQDoc *doc, const char *xpath, int64_t *value);
+
+/**
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
+   as a 64 bit signed integer, see xmqGetLong.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetLongRel(XMQDoc *doc, const char *xpath, XMQNode *relative, int64_t *value);
+
+/**
+   Get the content of the single node that matches the xpath as a double, as read by strtod.
+   Surrounding whitespace is allowed.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param value Receives the double.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetDouble(XMQDoc *doc, const char *xpath, double *value);
+
+/**
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
+   as a double, see xmqGetDouble.
+
+   @param doc The document.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for no context node.
+   @param value Receives the double.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetDoubleRel(XMQDoc *doc, const char *xpath, XMQNode *relative, double *value);
+
 
 /**
    Call a function for each node that matches the xpath.
