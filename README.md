@@ -1129,7 +1129,7 @@ If you like to send the bytes manually, the correct bytes are:
 # How to add a new driver
 
 Drivers for OMS-compliant meters are text files `drivers/src/*.xmq`
-First collect an unecrypted telegram as a hex string <hex> using --logtelegrams and any other driver, like iperl:
+First collect an unencrypted telegram as a hex string <hex> using --logtelegrams and any other driver, like iperl:
 
 `wmbusmeters --logtelegrams <hex> MyMeter iperl <id> <key>`
 
