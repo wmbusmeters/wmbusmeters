@@ -117,7 +117,8 @@ Keep these files current as part of the work, not afterwards:
   refer to it from code, tests, doc or commit messages. Do not start a step of the plan
   unless the owner says so.
 - **`CHANGES`**: the user visible changes of each release, newest first. Add a line for
-  a fix or feature that users will notice.
+  a fix or feature that users will notice. Fredrik adds thanks to each contributor
+  before a release.
 
 ## Driver Development
 

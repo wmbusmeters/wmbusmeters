@@ -1,14 +1,14 @@
 Added support for the Würth Elektronik Metis-e wmbus module (metise).
 
+Steven Cooreman added support for the efr32 dongle (eg a Z-Wave stick
+with the wmbus-efr32 firmware). Thanks Steven!
+
 The apator162 driver now decodes meter_datetime, operating_time_d,
 target_m3 and the older month end values target_h1_m3 etc.
 
-Added the fmradio4 driver for Techem FM radio 4 water meters (version
-0x52), with total_m3, target_m3, target_date and meter_date.
-
-amiplus and sanxing: added power_limiter_threshold_kw,
+Jakub Chrzaniuk helped improving amiplus and sanxing: added power_limiter_threshold_kw,
 absolute_max_power_consumption_kw is deprecated, update before
-2027-06-01.
+2027-06-01. Thanks Jakub!
 
 Values with a combinable vif 70-77 or 7D (multiplicative correction
 factor) are now scaled by that factor, and --analyze shows the factor.
@@ -19,6 +19,20 @@ total_hires_m3 of the Hydrus 2.0.
 A driver field can set decimals = 0..15 to print more than the default
 6 decimals, at most 15 significant digits. hydrus total_hires_m3
 prints all its digits.
+
+Several new drivers added: janzeregister, pipersberggas, sontexwater, trinnityheat,
+baylanheat, cyblegas, hagersmoke, padpulsm2, piktemp, pikvolt, develco.
+
+When a new field is detected from a meter, a new discovery messages is sent to HA.
+This handles meters that send two completely different telegrams, one every minute with
+the consumption, and one every day with a status update or similar.
+
+Thanks to copystring, wmbusmeters now support remote serial ports using using
+gensiot and ser2net with the RFC2217 protocol. Yay! Copystring also provided
+an upstream fix in gensio so that wmbusmeters could pass the desired serial
+speed and other settings on the command line, instead of inside the protocol.
+copystring also fixed bidirectional CMD serial devices, with locking and
+tests for CUL over CMD. Thanks copystring!
 
 ATTENTION! Driver mvt auto-lookup changed!
 
@@ -53,7 +67,10 @@ make test                          # Test the release build
 make testd                         # Test the debug build
 make testa                         # Test the asan build
 
---oneshot now waits for every meter id in a comma-separated list.
+Solarboaters fixed --oneshot so that it now waits for every meter id in a comma-separated list,
+added the fmradio4 driver for Techem FM radio 4 water meters (version
+0x52), with total_m3, target_m3, target_date and meter_date.
+Thanks Solarboaters!
 
 Fixed a crash when wired M-Bus meters were polled at the same time as a
 wireless meter was created from a template. Thanks BeamerE32!
@@ -62,7 +79,11 @@ Fixed a race when polling wired M-Bus meters, where a fast response could be
 missed, which gave a false "did not send a response!" warning and stopped the
 fetching of further telegrams (0x1f) from the meter.
 
-Added pollonstart=false in a meter file (and --pollonstart=false on the command
+kzajac83 added pollonstart, added config and customer numbers and
+WRONG_FLOW_DIRECTION to kamheat, fixed fhkvdataiii mixing the 0x94 and
+0x08 telegrams, and fixed --listdrivers and --addtelegramdetails. Thanks kzajac83!
+
+pollonstart=false in a meter file (and --pollonstart=false on the command
 line) for polled M-Bus meters: the first poll waits a full pollinterval instead
 of being sent directly at startup, so a restart of wmbusmeters does not trigger
 an extra round of polling. The default (true) keeps the current behaviour.
@@ -87,28 +108,15 @@ A driver with more than one field with the STATUS attribute now reports
 The eurisii and unismart drivers had a second STATUS field, which is now an ordinary
 flags field; their output is unchanged.
 
-The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
-are created as rw-r--r-- instead of world writable rw-rw-rw-.
-
-Steven Cooreman added support for the efr32 dongle (eg a Z-Wave stick
-with the wmbus-efr32 firmware). Thanks Steven!
-
 Andrew Jessop made CMD receivers independent of auto-detected dongles,
 rejected invalid BCD readings, added the DME-07 transport alarms to the
 status, added the fmradio4 driver, made --oneshot wait for every id in
 a list and made efr32 listen to s1m as S1. Thanks Andrew!
 
-kzajac83 added pollonstart, added config and customer numbers and
-WRONG_FLOW_DIRECTION to kamheat, fixed fhkvdataiii mixing the 0x94 and
-0x08 telegrams, and fixed --listdrivers and --addtelegramdetails. Thanks kzajac83!
-
-copystring fixed bidirectional CMD serial devices, with locking and
-tests for CUL over CMD. Thanks copystring!
-
 Michal Strnad added stateless decode requests. Thanks Michal!
 
-killzoner made a wrong key for an izarv2 telegram give an error instead
-of wrong values, and fixed a crash in allDrivers(). Thanks killzoner!
+jgrim made a wrong key for an izarv2 telegram give an error instead
+of wrong values, and fixed a crash in allDrivers(). Thanks jgrim!
 
 Jan Kundrát added the CRC check of compact frames. Thanks Jan!
 
@@ -122,6 +130,9 @@ Kustonium and pelik911 added the hydroclimav34 driver. Thanks Kustonium and peli
 rorar added the Techem fhkvdataiv version 0x6a. Thanks rorar!
 
 Mitch E stopped the daemon from creating world writable files. Thanks Mitch!
+
+The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
+are created as rw-r--r-- instead of world writable rw-rw-rw-.
 
 dkadioglu fixed an index error in the iu891a id assignment and improved
 its verbose messages. Thanks dkadioglu!
