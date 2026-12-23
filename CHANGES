@@ -34,6 +34,12 @@ speed and other settings on the command line, instead of inside the protocol.
 copystring also fixed bidirectional CMD serial devices, with locking and
 tests for CUL over CMD. Thanks copystring!
 
+The hex digits in a meter id can now be written in upper case, eg
+004444DD, before such an id silently matched nothing.
+
+M=APT in a meter address now also matches meters that set the top bit
+of the manufacturer field, eg apator08.
+
 ATTENTION! Driver mvt auto-lookup changed!
 
 For telegrams with both a dll mvt triplet and a tpl mvt the behaviour

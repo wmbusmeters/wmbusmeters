@@ -1415,6 +1415,13 @@ void test_ids()
 
     test_does_id_match_expression("78563413", "78563412,78563413", true, false);
     test_does_id_match_expression("78563413", "*,!00156327,!00048713", true, true);
+
+    // Some meters have hex digits in the id. The case of the digits in the expression must not matter.
+    test_does_id_match_expression("004444dd", "004444dd", true, false);
+    test_does_id_match_expression("004444dd", "004444DD", true, false);
+    test_does_id_match_expression("004444dd", "004444D*", true, true);
+    test_does_id_match_expression("004444dd", "*,!004444DD", false, false);
+    test_does_id_match_expression("004444dd", "004444DE", false, false);
 }
 
 void tst_address(string s, bool valid,
@@ -1561,6 +1568,10 @@ void test_addresses()
     tst_address("12*", true, "12*", true, "___", 0xff, 0xff, false, false);
     tst_address("!1234567*", true, "1234567*", true, "___", 0xff, 0xff, false, true);
 
+    // The id is stored with lower case hex digits.
+    tst_address("004444DD.M=APT", true, "004444dd", false, "APT", 0xff, 0xff, false, false);
+    tst_address("004444DD14860303", true, "004444dd", false, "APT", 0x03, 0x03, false, false);
+
     tst_address_match("12345678", "12345678", 1, 1, 1, true, false);
     tst_address_match("12345678.M=ABB.V=77", "12345678", MANUFACTURER_ABB, 0x77, 88, true, false);
     tst_address_match("1*.V=77", "12345678", MANUFACTURER_ABB, 0x77, 1, true, false);
@@ -1569,6 +1580,15 @@ void test_addresses()
     tst_address_match("12345678.M=ABB.V=67.T=06", "12345678", MANUFACTURER_ABB, 0x67, 0x07, false, false);
     tst_address_match("12345678.M=ABB.V=67.T=06", "12345678", MANUFACTURER_ABB+1, 0x67, 0x06, false, false);
     tst_address_match("12345678.M=ABB.V=67.T=06", "12345677", MANUFACTURER_ABB, 0x67, 0x06, false, false);
+
+    // Some meters set the top bit of the manufacturer field, eg 0x8614 instead of 0x0614 for APT.
+    // M=APT matches both, but M=1486 (the bytes in the telegram) matches only with the top bit set.
+    tst_address_match("004444DD.M=APT", "004444dd", MANUFACTURER_APT, 3, 3, true, false);
+    tst_address_match("004444DD.M=APT", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, true, false);
+    tst_address_match("!*.M=APT", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, true, true);
+    tst_address_match("*.M=APA", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, false, false);
+    tst_address_match("*.M=1486", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, true, false);
+    tst_address_match("*.M=1486", "004444dd", MANUFACTURER_APT, 3, 3, false, false);
 
     // Now verify filter out ! character. The filter out does notchange the test. It is still the same
     // test, but the match will be used as a filter out. Ie if the match triggers, then the telegram will be filtered out.

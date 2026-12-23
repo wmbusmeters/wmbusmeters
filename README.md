@@ -284,6 +284,8 @@ or a subset: `id=11111111.T=16` or all telegrams from 22222222 except those with
 printed by libmbus after doing a bus scan, ie `100002842941011B` which is equivalent to
 `10000284.M=PII.V=01.T=1B`
 
+Some meters have hex digits in the id, which can be written in upper or lower case, ie `id=004444DD` is the same as `id=004444dd`.
+
 When matching all meters from the command line you can use `ANYID` instead of `*` to avoid shell quotes.
 
 # Add static and calculated fields to the output
