@@ -3523,6 +3523,15 @@ bool FieldInfo::extractNumeric(Meter *m, Telegram *t, DVEntry *dve)
             // Special case! Transform the decoded unit into the display unit. I.e. kwh was replaced with kvarh.
             decoded_unit = display_unit_;
         }
+        if (!canConvert(decoded_unit, display_unit_))
+        {
+            // Eg an AnyEnergyVIF field displayed as kvarh receives MJ.
+            warning("(meter) cannot convert %s to %s for field %s, value ignored.\n",
+                    unitToStringLowerCase(decoded_unit).c_str(),
+                    unitToStringLowerCase(display_unit_).c_str(),
+                    vname().c_str());
+            return false;
+        }
         double final_value = convert(extracted_double_value, decoded_unit, display_unit_);
         if (hasNullValue() && final_value == nullValue())
         {
