@@ -40,6 +40,9 @@ The hex digits in a meter id can now be written in upper case, eg
 M=APT in a meter address now also matches meters that set the top bit
 of the manufacturer field, eg apator08.
 
+The qheatv2 driver now also decodes walk-by telegrams with 0x10 in the
+fourth header byte, before it warned about a wrong key.
+
 ATTENTION! Driver mvt auto-lookup changed!
 
 For telegrams with both a dll mvt triplet and a tpl mvt the behaviour

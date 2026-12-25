@@ -311,3 +311,8 @@ A meter id with upper case hex digits, eg 004444DD, was accepted but never match
 since the ids of the telegrams are written in lower case; `AddressExpression::parse` now stores the id in lower case.
 The driver detection already ignores the top bit of the manufacturer field, which eg apator08 sets, but `M=APT` in an
 address did not match such a telegram; now it does, while an explicit `M=1486` still requires the top bit.
+
+## 2026-12: qheatv2 decodes walk-by blocks with 0x10 in header byte [3]
+
+Some walk-by blocks of a Q heat 5.5 have 0x10 instead of 0x00 in header byte [3] (#2222). The grammar rejected them, so
+the values were lost and the warning blamed the key. The meaning of the byte is unknown, now any value is accepted.
