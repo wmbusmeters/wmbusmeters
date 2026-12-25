@@ -1424,7 +1424,7 @@ bool checkCommonField(string *buf, string desired_field, Meter *m, Telegram *t, 
         *buf += t->about.device + c;
         return true;
     }
-    if (desired_field == "rssi_dbm")
+    if (desired_field == "rssi_dbm" && t->about.hasRssi())
     {
         *buf += to_string(t->about.rssi_dbm) + c;
         return true;
@@ -1589,6 +1589,12 @@ string concatFields(Meter *m, Telegram *t, char c, vector<FieldInfo> &prints, bo
         handled = checkConstantField(&buf, field, c, extra_constant_fields);
         if (handled) continue;
 
+        if (field == "rssi_dbm")
+        {
+            buf += string("null")+c;
+            continue;
+        }
+
         if (!handled)
         {
             buf += "?"+field+"?"+c;
@@ -1721,7 +1727,10 @@ void MeterCommonImplementation::buildOutputDoc(XMQDoc *doc,
     if (t->about.device != "")
     {
         xmqAddKeyValue(doc, telegram, "device", t->about.device.c_str(), NS_PARENT);
-        xmqAddKeyValue(doc, telegram, "rssi_dbm", to_string(t->about.rssi_dbm).c_str(), NS_PARENT);
+        if (t->about.hasRssi())
+        {
+            xmqAddKeyValue(doc, telegram, "rssi_dbm", to_string(t->about.rssi_dbm).c_str(), NS_PARENT);
+        }
     }
     for (string extra_field : meterExtraConstantFields())
     {
@@ -3021,7 +3030,10 @@ void MeterCommonImplementation::printMeter(Telegram *t,
     if (t->about.device != "")
     {
         envs->push_back(string("METER_DEVICE=")+t->about.device);
-        envs->push_back(string("METER_RSSI_DBM=")+to_string(t->about.rssi_dbm));
+        if (t->about.hasRssi())
+        {
+            envs->push_back(string("METER_RSSI_DBM=")+to_string(t->about.rssi_dbm));
+        }
     }
 
 }

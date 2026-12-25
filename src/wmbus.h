@@ -319,6 +319,9 @@ struct AboutTelegram
 
     AboutTelegram(std::string dv, int rs, LinkMode lm, FrameType t, time_t ts = 0) : device(dv), rssi_dbm(rs), link_mode(lm), type(t), timestamp(ts) {}
     AboutTelegram() {}
+
+    // Only a radio device supplies an rssi, a wired M-Bus device does not.
+    bool hasRssi() { return type == FrameType::WMBUS; }
 };
 
 // Mark understood bytes as either PROTOCOL, ie dif vif, acc and other header bytes.
