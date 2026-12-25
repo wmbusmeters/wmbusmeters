@@ -311,3 +311,9 @@ A meter id with upper case hex digits, eg 004444DD, was accepted but never match
 since the ids of the telegrams are written in lower case; `AddressExpression::parse` now stores the id in lower case.
 The driver detection already ignores the top bit of the manufacturer field, which eg apator08 sets, but `M=APT` in an
 address did not match such a telegram; now it does, while an explicit `M=1486` still requires the top bit.
+
+## 2026-12: Correct hour and minute in the apator162 meter_datetime
+
+The new meter_datetime read the hour and minute from the wrong bits, so the time jumped 8 minutes for each real
+minute and could roll over to the next day (#2221). The minute is the low 6 bits of the first byte; the hour is
+its top 2 bits (low part) and the top 3 bits of the second byte (high part). The other date bits were right.

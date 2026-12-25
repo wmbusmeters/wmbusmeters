@@ -287,8 +287,8 @@ month end values (7x), but not:
 - the byte after 7x (01 in most telegrams, 19 in the has79 test);
 - the 8x records. In several 84 records the first two triplets decode as two date times
   without year, in the same bit layout as the first three bytes of the meter date time,
-  with weekdays that fit a year, eg `84 0F7955 63824B 04060000` gives Tue 25 May 01:59 and
-  Tue 2 Nov 12:28 (both 2021). Perhaps the start and end of an alarm;
+  with weekdays that fit a year, eg `84 0F7955 63824B 04060000` gives Tue 25 May 12:15 and
+  Tue 2 Nov 17:35 (both 2021). Perhaps the start and end of an alarm;
 - the A0 record, eg `A0 E5CDCB04`, and the two extra bytes after the checksum in the has80 test.
 
 See the records that are printed without a field:
