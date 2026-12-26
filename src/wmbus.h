@@ -566,6 +566,7 @@ private:
     bool parse_TPL_7A(std::vector<uchar>::iterator &pos);
     bool parse_TPL_7B(std::vector<uchar>::iterator &pos);
     bool alreadyDecryptedCBC(std::vector<uchar>::iterator &pos);
+    bool stillEncryptedCBC(std::vector<uchar>::iterator pos);
     bool potentiallyDecrypt(std::vector<uchar>::iterator &pos);
     bool parseTPLConfig(std::vector<uchar>::iterator &pos);
     static std::string toStringFromELLSN(int sn);
