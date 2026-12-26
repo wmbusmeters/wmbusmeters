@@ -312,6 +312,16 @@ since the ids of the telegrams are written in lower case; `AddressExpression::pa
 The driver detection already ignores the top bit of the manufacturer field, which eg apator08 sets, but `M=APT` in an
 address did not match such a telegram; now it does, while an explicit `M=1486` still requires the top bit.
 
+## 2026-12: Decrypt an encrypted content that begins with 2f2f
+
+A mode 5 (AES-CBC-IV) content that begins with 2f2f was taken as already decrypted before any key was tried, but the
+encrypted content of one telegram in 65536 begins with 2f2f as well. Such a telegram was dropped with "should have
+been fully encrypted, but was not", or decoded as plain content if it was the first telegram of a meter that is
+decrypted with a default key (eg sharky). `Telegram::potentiallyDecrypt` now first tests (`stillEncryptedCBC`) if the
+key decrypts the first block of such a content into 2f2f, unless its encrypted blocks end with 2f2f, the fillers of a
+decrypted content. An already decrypted content without two such fillers is therefore taken as encrypted one time in
+65536 when a key is in use, and a default key is then kept, so later decrypted telegrams of that meter are refused.
+
 ## 2026-12: qheatv2 decodes walk-by blocks with 0x10 in header byte [3]
 
 Some walk-by blocks of a Q heat 5.5 have 0x10 instead of 0x00 in header byte [3] (#2222). The grammar rejected them, so

@@ -296,3 +296,19 @@ See the records that are printed without a field:
 ```sh
 build/wmbusmeters --analyze 3E4401062020202605077AAC0060852F2F0F5F6BAC9A18020043250284AF453788975917330000100EB602007101C4A50200177A0200A045F8D004FFFF00F1
 ```
+
+## An encrypted mode 7 content that begins with 2f2f is taken as already decrypted
+
+In security mode 7 (AES-CBC without iv) `Telegram::potentiallyDecrypt` calls `alreadyDecryptedCBC` before the mac is
+checked and the key is used. The encrypted content of one telegram in 65536 begins with 2f2f, and such a telegram is
+dropped when the meter has a key. Mode 5 tests the key first (D55). In mode 7 the mac can decide, since it is valid
+only if the content is encrypted, but `checkMAC` explains BADMAC when it is not.
+
+The telegram below is the xeeny driver test telegram with another message counter, the key and the mac recalculated:
+
+```sh
+build/wmbusmeters --format=json 4344A5601900000002378C2080900F002C2502A60000C5E8690528BEB3697A80202007102F2F38FB41892F9140857937D494EEB121F9C5C623E5BCF58E5E2CBBF368CE15 XEEny xeeny 00000019 33112233445566778899AABBCCDDEEEE
+```
+
+Actual: `(wmbus) WARNING! telegram should have been fully encrypted, but was not!` Expected: the values of the
+driver test, device_temperature_c 20 and firmware_version 010500.

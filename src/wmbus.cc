@@ -1484,11 +1484,57 @@ bool Telegram::alreadyDecryptedCBC(vector<uchar>::iterator &pos)
     return true;
 }
 
+bool Telegram::stillEncryptedCBC(vector<uchar>::iterator pos)
+{
+    // A decrypted content begins with 2f2f, but so does one encrypted content in 65536.
+    // Such a content is still encrypted, if the key that will be used (the key of the meter,
+    // else a default key) decrypts its first block into the decrypt check bytes.
+    int len = distance(pos, frame.end());
+    if (len < 16 || *(pos+0) != 0x2f || *(pos+1) != 0x2f || !meter_keys) return false;
+
+    // A decrypted content is filled up to whole blocks with 2f. A content whose encrypted blocks
+    // end with 2f2f is not tested, since the test is wrong for one decrypted content in 65536.
+    int num_bytes = tpl_num_encr_blocks ? min(tpl_num_encr_blocks*16, len) : len;
+    num_bytes -= num_bytes % 16;
+    if (*(pos+num_bytes-2) == 0x2f && *(pos+num_bytes-1) == 0x2f) return false;
+
+    MeterKeys keys = *meter_keys;
+    if (!keys.hasConfidentialityKey()) addDefaultManufacturerKeyIfAny(frame, tpl_sec_mode, &keys);
+    bool has_key = keys.hasConfidentialityKey();
+    vector<vector<uchar>> candidates = keys.default_keys;
+    if (has_key) candidates = { keys.confidentiality_key };
+
+    for (auto &key : candidates)
+    {
+        uchar block[16];
+        if (!decrypt_first_block_TPL_AES_CBC_IV(this, frame, pos, key, block)) continue;
+
+        // A default key of the driver must give 2f2f, as when potentiallyDecrypt tries it.
+        bool decrypt_check_ok = block[0] == 0x2f && block[1] == 0x2f;
+        if (!decrypt_check_ok && has_key && permit_sanxing_609b_bug)
+        {
+            decrypt_check_ok = block[0] == 0x60 && block[1] == 0x9b;
+        }
+        if (decrypt_check_ok)
+        {
+            debug("(TPL) content begins with 2f2f, but the key decrypts it to %02x%02x, it is encrypted\n",
+                  block[0], block[1]);
+            return true;
+        }
+    }
+    if (!candidates.empty())
+    {
+        debug("(TPL) content begins with 2f2f and the key does not decrypt it, it is taken as already decrypted\n");
+    }
+    return false;
+}
+
 bool Telegram::potentiallyDecrypt(vector<uchar>::iterator &pos)
 {
     if (tpl_sec_mode == TPLSecurityMode::AES_CBC_IV)
     {
-        if (alreadyDecryptedCBC(pos))
+        // Test stillEncryptedCBC first, since alreadyDecryptedCBC moves pos past the check bytes.
+        if (!stillEncryptedCBC(pos) && alreadyDecryptedCBC(pos))
         {
             if (meter_keys && meter_keys->hasConfidentialityKey())
             {
