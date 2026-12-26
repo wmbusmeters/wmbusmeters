@@ -720,7 +720,7 @@ bool start(Configuration *config)
                 envs.push_back("TELEGRAM_HEX="+hex);
                 envs.push_back("TELEGRAM_ID="+bin2hex(t.dll_id));
                 envs.push_back("TELEGRAM_DEVICE="+about.device);
-                envs.push_back("TELEGRAM_RSSI_DBM="+to_string(about.rssi_dbm));
+                if (about.hasRssi()) envs.push_back("TELEGRAM_RSSI_DBM="+to_string(about.rssi_dbm));
                 for (auto &s : raw_shells)
                 {
                     vector<string> args;

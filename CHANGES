@@ -46,6 +46,9 @@ decrypted. Before it was dropped with the warning "should have been
 fully encrypted, but was not", or decoded as plain content if it was
 the first telegram of a meter with a default key (eg sharky).
 
+Wired M-Bus telegrams no longer get "rssi_dbm":0 in the json, nor METER_RSSI_DBM=0
+and TELEGRAM_RSSI_DBM=0 in the shells, since a wired bus has no rssi.
+
 ATTENTION! Driver mvt auto-lookup changed!
 
 For telegrams with both a dll mvt triplet and a tpl mvt the behaviour

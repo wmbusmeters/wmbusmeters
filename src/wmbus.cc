@@ -122,7 +122,10 @@ void Telegram::print()
     if (about.device != "")
     {
         notice("                device: %s\n", about.device.c_str());
-        notice("                  rssi: %d dBm\n", about.rssi_dbm);
+        if (about.hasRssi())
+        {
+            notice("                  rssi: %d dBm\n", about.rssi_dbm);
+        }
         if (about.link_mode != LinkMode::UNKNOWN)
         {
             notice("             link mode: %s\n", toString(about.link_mode));
