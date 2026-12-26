@@ -40,6 +40,12 @@ The hex digits in a meter id can now be written in upper case, eg
 M=APT in a meter address now also matches meters that set the top bit
 of the manufacturer field, eg apator08.
 
+An encrypted telegram (AES-CBC-IV, security mode 5) whose encrypted
+content happens to begin with 2f2f, one telegram in 65536, is now
+decrypted. Before it was dropped with the warning "should have been
+fully encrypted, but was not", or decoded as plain content if it was
+the first telegram of a meter with a default key (eg sharky).
+
 ATTENTION! Driver mvt auto-lookup changed!
 
 For telegrams with both a dll mvt triplet and a tpl mvt the behaviour

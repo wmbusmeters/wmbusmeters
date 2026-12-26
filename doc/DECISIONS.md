@@ -279,3 +279,9 @@ level (dll, then tpl) auto detection prefers the mvt with fewest wildcards, then
 A numeric field prints at most `decimals` decimals (0-15, default 6 as before), but never more than the
 15 significant digits a double keeps exactly. It is printed with %.*f and trailing zeros removed, not
 %.15g, which would print small values with an exponent.
+
+## D55 2026-12-25 A content beginning with 2f2f is encrypted if the key decrypts it
+
+A mode 5 content that begins with 2f2f is still encrypted if the key that would be used decrypts its
+first block into 2f2f, unless its encrypted blocks end with 2f2f, the fillers of a decrypted content.
+With a key in use an already decrypted content without such fillers is misjudged one time in 65536.

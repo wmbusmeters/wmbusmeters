@@ -99,6 +99,47 @@ bool decrypt_ELL_AES_CTR(Telegram *t, vector<uchar> &frame, vector<uchar>::itera
     return true;
 }
 
+static void generate_TPL_AES_CBC_IV(Telegram *t, uchar *iv)
+{
+    int i=0;
+    // If there is a tpl_id, then use it, else use ddl_id.
+    if (t->tpl_id_found)
+    {
+        // M-field
+        iv[i++] = t->tpl_mfct_b[0]; iv[i++] = t->tpl_mfct_b[1];
+
+        // A-field
+        for (int j=0; j<6; ++j) { iv[i++] = t->tpl_a[j]; }
+    }
+    else
+    {
+        // M-field
+        iv[i++] = t->dll_mfct_b[0]; iv[i++] = t->dll_mfct_b[1];
+
+        // A-field
+        for (int j=0; j<6; ++j) { iv[i++] = t->dll_a[j]; }
+    }
+
+    // ACC
+    for (int j=0; j<8; ++j) { iv[i++] = t->tpl_acc; }
+}
+
+bool decrypt_first_block_TPL_AES_CBC_IV(Telegram *t,
+                                        vector<uchar> &frame,
+                                        vector<uchar>::iterator &pos,
+                                        vector<uchar> &aeskey,
+                                        uchar *block)
+{
+    if (aeskey.size() != 16 || distance(pos, frame.end()) < 16) return false;
+
+    uchar iv[16];
+    generate_TPL_AES_CBC_IV(t, iv);
+
+    AES_CBC_decrypt_buffer(block, &(*pos), 16, safeButUnsafeVectorPtr(aeskey), iv);
+
+    return true;
+}
+
 bool decrypt_TPL_AES_CBC_IV(Telegram *t,
                             vector<uchar> &frame,
                             vector<uchar>::iterator &pos,
@@ -154,27 +195,7 @@ bool decrypt_TPL_AES_CBC_IV(Telegram *t,
     }
 
     uchar iv[16];
-    int i=0;
-    // If there is a tpl_id, then use it, else use ddl_id.
-    if (t->tpl_id_found)
-    {
-        // M-field
-        iv[i++] = t->tpl_mfct_b[0]; iv[i++] = t->tpl_mfct_b[1];
-
-        // A-field
-        for (int j=0; j<6; ++j) { iv[i++] = t->tpl_a[j]; }
-    }
-    else
-    {
-        // M-field
-        iv[i++] = t->dll_mfct_b[0]; iv[i++] = t->dll_mfct_b[1];
-
-        // A-field
-        for (int j=0; j<6; ++j) { iv[i++] = t->dll_a[j]; }
-    }
-
-    // ACC
-    for (int j=0; j<8; ++j) { iv[i++] = t->tpl_acc; }
+    generate_TPL_AES_CBC_IV(t, iv);
 
     vector<uchar> ivv(iv, iv+16);
     string s = bin2hex(ivv);
