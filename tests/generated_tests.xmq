@@ -1583,6 +1583,13 @@ test {
     fields   = 'MyWater;19228217;OK;81.0976;1111-11-11 11:11.11'
 }
 test {
+    comment  = 'KAM,40,04 - MULTICAL 303, compact frame with energy in GJ, format signature 5714. Synthetic decrypted telegram.'
+    args     = 'HeatGJ kamheat 12345678 NOKEY'
+    telegram = 3B442D2C7856341240048D208D1620D2207223_7914578970_39300000CD81010098FF0000CAA800008F19E110C8010000543CE02E000018730100413C
+    json     = '{"_":"telegram","media":"heat","driver":"kamheat","name":"HeatGJ","id":"12345678","forward_energy_m3c":65432,"return_energy_m3c":43210,"t1_temperature_c":65.43,"t2_temperature_c":43.21,"target_date":"2026-12-01","target_energy_kwh":33333.333333,"target_volume_m3":950,"total_energy_consumption_kwh":34291.666667,"total_volume_m3":987.65,"volume_flow_m3h":0.456,"meter_date":"2026-12-20","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatGJ;12345678;34291.666667;987.65;OK;1111-11-11 11:11.11'
+}
+test {
     comment  = 'KAM,30,04 - MULTICAL 302, info code 2 (wrong flow direction), flow 0 and T1 below T2'
     args     = 'HeatReverseFlow kamheat 67676769 NOKEY'
     telegram = 68c7c76808d472696767672d2c3004010800000c7869676767040ef57b0000048eff020f00000004ff07cf2f070004ff0831050600041342c10e000422454600003422ab07000002591c09025dc10a02615bfe042d00000000142d05000000043b00000000143bbc00000002fd170200046d2d20493a440ef17b0000448eff020f00000044ff070b2f070044ff087704060044137abf0e00542d04000000543b0b010000426c5e3907ff0f61368f4b0000000004ff1182b4000004ff12f0f8ca0002ff1a011802fd0e01085a16
@@ -1812,6 +1819,13 @@ test {
     telegram = 32442D2C1703007701188D280080E39322DB8F78_22696600126967000269660005FF091954A33A05FF0A99BD823A02FD170800
     json     = '{"_":"telegram","media":"pressure","driver":"kampress","name":"Pressing","id":"77000317","status":"LOW","pressure_bar":1.02,"max_pressure_bar":1.03,"min_pressure_bar":1.02,"alfa_counter":0.001246,"beta_counter":0.000997,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Pressing;77000317;LOW;1.02;1.03;1.02;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'KAM,1d,16 - flowIQ 2200, compact frame, format signature 3f04. Synthetic decrypted telegram.'
+    args     = 'FlowIQ kamwater 12345678 NOKEY'
+    telegram = 22442D2C785634121D168D208D1620D220FE05_79043F6A61_000040E20100C0D4010013
+    json     = '{"_":"telegram","media":"cold water","driver":"kamwater","name":"FlowIQ","id":"12345678","min_external_temperature_last_month_c":19,"target_m3":120,"total_m3":123.456,"current_status":"","current_status_deprecated_by":"status, update before 2026-12-01","status":"OK","time_bursting":"","time_dry":"","time_leaking":"","time_reversed":"","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'FlowIQ;12345678;OK;123.456;120;1111-11-11 11:11.11'
 }
 test {
     comment  = 'syntetic: error propagation from TPL with different error in status'
