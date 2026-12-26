@@ -321,3 +321,8 @@ decrypted with a default key (eg sharky). `Telegram::potentiallyDecrypt` now fir
 key decrypts the first block of such a content into 2f2f, unless its encrypted blocks end with 2f2f, the fillers of a
 decrypted content. An already decrypted content without two such fillers is therefore taken as encrypted one time in
 65536 when a key is in use, and a default key is then kept, so later decrypted telegrams of that meter are refused.
+
+## 2026-12: qheatv2 decodes walk-by blocks with 0x10 in header byte [3]
+
+Some walk-by blocks of a Q heat 5.5 have 0x10 instead of 0x00 in header byte [3] (#2222). The grammar rejected them, so
+the values were lost and the warning blamed the key. The meaning of the byte is unknown, now any value is accepted.

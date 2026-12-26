@@ -2525,6 +2525,13 @@ test {
     fields   = 'QH;67250945;OK;12560.3;1111-11-11 11:11.11'
 }
 test {
+    args     = 'HeatHdr10 qheatv2 12345678 000102030405060708090A0B0C0D0E0F'
+    comment  = 'Encrypted Q Heat 5.5 walk-by block with 0x10 in header byte [3], issue #2222. The content of a real telegram, encrypted with a made up id and key.'
+    telegram = 5844934478563412483778077978563412934448040DFF5F350082E4103579277C4CCB0948C0BDB5346347B814478C824124BA5E706772E1A54A1862C8E164BEA87DA7ED5ABC717AA133B1A1978002FD170100046D2309543C
+    json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"qheatv2","name":"HeatHdr10","id":"12345678","energy_delta_10_kwh":-32768,"energy_delta_11_kwh":258,"energy_delta_12_kwh":754,"energy_delta_13_kwh":1493,"energy_delta_2_kwh":-32768,"energy_delta_3_kwh":-32768,"energy_delta_4_kwh":-32768,"energy_delta_5_kwh":-32768,"energy_delta_6_kwh":-32768,"energy_delta_7_kwh":-32768,"energy_delta_8_kwh":-32768,"energy_delta_9_kwh":-32768,"target_kwh":2505,"target_date":"2026-11-30","target_year_kwh":0,"target_year_date":null,"total_kwh":3628,"enhanced_id":"0448449312345678","meter_datetime":"2026-12-20 09:35","status":"NO_FLOW","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatHdr10;12345678;NO_FLOW;3628;1111-11-11 11:11.11'
+}
+test {
     args     = 'RealKeyHeat qheatv2 68369440 31E7AEDAE4B659172F4D4ED99DD7AA52'
     comment  = 'Real encrypted Q Heat 5.5 walk-by block with the real key that the meter owner published in issue #1497, module version 0x3f: proves the AES path end-to-end with genuine key material. The fail-closed counterpart without a key is covered by HeatEnc55. The expected total was 3052 until the walk-by IV was built from the meter identity instead of the converter address, which changes exactly the low byte of the total.'
     telegram = 58449344409436683F377807794094366893443F040DFF5F350082110035D3B5EA13344D42345FD6C9B468DC8A7FC0A56DCECD9861481F7C87A367564D55E1576B5A9B00E00CF10466C038D6393902FD170000046D00135832
