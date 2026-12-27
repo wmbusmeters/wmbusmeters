@@ -19,7 +19,6 @@
 #include<set>
 
 #include"always.h"
-#include"drivers.h"
 #include"log.h"
 #include"manufacturers.h"
 #include"manufacturer_specificities.h"
@@ -531,7 +530,7 @@ bool tryExtractLseBridgeInnerTelegram(const vector<uchar> &frame, vector<uchar> 
         return false;
     }
     uchar inner_c = frame[19];
-    if (inner_c != 0x44 && inner_c != 0x46)
+    if (!isValidWMBusCField(inner_c) || inner_c == 0xc4)
     {
         return false;
     }

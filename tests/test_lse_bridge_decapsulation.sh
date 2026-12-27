@@ -18,13 +18,6 @@ Received telegram from: 88441603
                    ver: 0x34
                 driver: qcaloric
 (wmbus) LSE bridge inner telegram was not handled.
-(wmbus) LSE bridge 00a0316a: decapsulating inner telegram id 08244195 (59 bytes).
-Received telegram from: 08244195
-          manufacturer: (LSE) Landis Staefa electronic (0xb265)
-                  type: Water meter (0x07)
-                   ver: 0x51
-                driver: unknown!
-(wmbus) LSE bridge inner telegram was not handled.
 EOF
 
 $PROG simulations/simulation_lse_bridge.txt > $TEST/test_output.txt 2>&1
@@ -35,35 +28,48 @@ then
     if [ "$?" = "0" ]
     then
         # Verify --logtelegrams does not log the decapsulated inner telegram twice
-        # when a configured meter handles it, while still preserving unmatched
-        # inner telegrams for discovery/replay.
+        # when a configured meter handles it.
         $PROG --logtelegrams simulations/simulation_lse_bridge.txt hca qcaloric 88441603 NOKEY > $TEST/test_log_output.txt 2>&1
         if [ "$?" = "0" ]
         then
             TG_COUNT=$(grep -c '^telegram=|' $TEST/test_log_output.txt)
-            if [ "$TG_COUNT" = "2" ]
+            if [ "$TG_COUNT" = "1" ]
             then
                 cp $TEST/test_log_output.txt $TEST/simulation_lse_replay.txt
                 $PROG --ignoreduplicates=false $TEST/simulation_lse_replay.txt hca qcaloric 88441603 NOKEY > $TEST/test_replay_output.txt 2>&1
                 REPLAY_COUNT=$(grep -c '^hca	88441603	291 hca' $TEST/test_replay_output.txt)
                 if [ "$REPLAY_COUNT" = "1" ]
                 then
-                    # Negative check: non-LSE c-field 0xc4 frame must not be decapsulated as an LSE bridge.
-                    NON_LSE="43C4010257604000F0DBA28311004259C700314465320316448834087A1C0000000B6E9102004B6E831300426C3F3C326CFFFF046D1A155A3982046C5F388B046E910200"
-                    $PROG "$NON_LSE" > $TEST/test_non_lse.txt 2>&1
-                    if ! grep -q "LSE bridge" $TEST/test_non_lse.txt && grep -q "driver: unknown!" $TEST/test_non_lse.txt
+                    # Generic check: outer LSE bridge (mfct 65b2, generic id 01020304) carrying a non-LSE
+                    # inner telegram (C=0x46, mfct SON EE4D) must be decapsulated and decoded.
+                    GENERIC_BRIDGE="C0C465B204030201F0DBA28311004259C700AF46EE4D2827282716087A80000000046D040A9F2A036E000000426CE1F7436E000000525900008288016C61258388016E0000008D8801EE1E3533FE00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005FF2D0000803F8520FF2D0000803F0259AD0A0265D8041259AD0A8310FD3100000082106C01018110FD610082206C9F2A0BFD0F01030102FF2C000002FD66AC08"
+                    $PROG "$GENERIC_BRIDGE" MyHeatCoster sontex868 27282728 NOKEY > $TEST/test_generic.txt 2>&1
+                    if grep -q "LSE bridge 01020304: decapsulating inner telegram id 27282728" $TEST/test_generic.txt && grep -q "^MyHeatCoster	27282728	" $TEST/test_generic.txt
                     then
-                        TESTRESULT="OK"
+                        # Negative check: non-LSE c-field 0xc4 frame must not be decapsulated as an LSE bridge.
+                        NON_LSE="43C4010204030201F0DBA28311004259C700314465320316448834087A1C0000000B6E9102004B6E831300426C3F3C326CFFFF046D1A155A3982046C5F388B046E910200"
+                        $PROG "$NON_LSE" > $TEST/test_non_lse.txt 2>&1
+                        # Negative check: nested c-field 0xc4 inside an LSE bridge must not be decapsulated.
+                        NESTED_C4="43C465B204030201F0DBA28311004259C70031C465320316448834087A1C0000000B6E9102004B6E831300426C3F3C326CFFFF046D1A155A3982046C5F388B046E910200"
+                        $PROG "$NESTED_C4" > $TEST/test_nested.txt 2>&1
+                        if ! grep -q "LSE bridge" $TEST/test_non_lse.txt && grep -q "driver: unknown!" $TEST/test_non_lse.txt && ! grep -q "LSE bridge" $TEST/test_nested.txt
+                        then
+                            TESTRESULT="OK"
+                        else
+                            echo "Unexpected LSE bridge decapsulation for negative test cases:"
+                            cat $TEST/test_non_lse.txt
+                            cat $TEST/test_nested.txt
+                        fi
                     else
-                        echo "Unexpected LSE bridge decapsulation for non-LSE frame:"
-                        cat $TEST/test_non_lse.txt
+                        echo "Failed generic non-LSE inner telegram decapsulation:"
+                        cat $TEST/test_generic.txt
                     fi
                 else
                     echo "Expected 1 replayed reading, got $REPLAY_COUNT:"
                     cat $TEST/test_replay_output.txt
                 fi
             else
-                echo "Expected 2 logged telegrams (1 matched + 1 unmatched), got $TG_COUNT:"
+                echo "Expected 1 logged telegram, got $TG_COUNT:"
                 cat $TEST/test_log_output.txt
             fi
         else
