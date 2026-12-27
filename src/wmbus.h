@@ -300,6 +300,8 @@ struct AboutTelegram
     LinkMode link_mode {};
     // WMBus or MBus
     FrameType type {};
+    // Set when a receiver has logged this telegram for replay.
+    bool replay_logged {};
     // time the telegram was received
     time_t timestamp;
 

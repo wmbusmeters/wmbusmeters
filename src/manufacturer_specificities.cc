@@ -506,55 +506,40 @@ bool tryDecodeQundisWalkByAes(Telegram *t, string *value)
 
 bool tryExtractLseBridgeInnerTelegram(const vector<uchar> &frame, vector<uchar> *inner)
 {
-    // Bridge frames: a complete frame header (c-field 0xc4, manufacturer LSE)
-    // with its crc, followed by 6 bridge bytes, then a complete inner telegram
-    // with its own length byte at offset 18. The inner telegram carries no crc.
-    if (frame.size() < 22 ||
+    // Identify the outer LSE bridge by its DLL header:
+    //   frame[1] == 0xc4 (SND-NR with relayed bit set)
+    //   frame[2..3] == LSE manufacturer (65b2 / 6532 on the wire)
+    // Followed by 6 bridge bytes, then an inner telegram starting at offset 18
+    // with its own length byte and 9+ byte DLL header (no trailing CRC).
+    if (frame.size() < 28 ||
         frame[1] != 0xc4 ||
-        frame[2] != 0x65 ||                        // mfct LSE (the bridge),
-        (frame[3] != 0xb2 && frame[3] != 0x32) ||  // ... arrives as 65b2 and 6532
-        frame[19] != 0x44 ||                       // inner telegram c-field
-        frame[20] != 0x65 ||                       // inner telegram mfct LSE:
-        (frame[21] != 0x32 && frame[21] != 0xb2))  // ... comes as 6532 and 65b2
+        frame[2] != 0x65 ||                        // outer mfct LSE (the bridge),
+        (frame[3] != 0xb2 && frame[3] != 0x32))    // ... arrives as 65b2 or 6532
     {
         return false;
     }
+
+    // Validate the inner frame independently:
+    //   - length >= 9 bytes (C + M(2) + A(4) + V + T)
+    //   - outer frame contains the complete inner telegram
+    //   - inner C-field is a non-relayed SND-NR/SND-IR (0x44/0x46) so nested
+    //     0xc4 frames cannot recurse
+    //   - non-zero inner manufacturer bytes
     uchar ilen = frame[18];
     if (ilen < 9 || frame.size() < 18u + (size_t)ilen + 1u)
     {
         return false;
     }
+    uchar inner_c = frame[19];
+    if (inner_c != 0x44 && inner_c != 0x46)
+    {
+        return false;
+    }
+    if (frame[20] == 0 && frame[21] == 0)
+    {
+        return false;
+    }
+
     inner->assign(frame.begin() + 18, frame.begin() + 18 + ilen + 1);
     return true;
-}
-
-bool lseBridgeDecapAllowed(const vector<uchar> &inner)
-{
-    // Only when the driver detecting the inner telegram opts in via
-    // transform_payload=lse_bridge in its xmq.
-    uint16_t mfct = inner[2] | (inner[3] << 8);
-    uchar ver = inner[8];
-    uchar type = inner[9];
-
-    const char *driver_name = findBuiltinDriver(mfct, ver, type);
-    DriverInfo *di = NULL;
-    if (driver_name)
-    {
-        // Loads the driver xmq when necessary.
-        loadBuiltinDriver(string(driver_name));
-        di = lookupDriver(driver_name);
-    }
-    else
-    {
-        // Or perhaps a user supplied driver in /etc/wmbusmeters.drivers.d
-        for (DriverInfo *d : allDrivers())
-        {
-            if (d && d->detect(mfct, ver, type))
-            {
-                di = d;
-                break;
-            }
-        }
-    }
-    return di && di->allowsLseBridgeDecap();
 }
