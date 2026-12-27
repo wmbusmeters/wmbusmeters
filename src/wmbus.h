@@ -302,6 +302,10 @@ struct AboutTelegram
     FrameType type {};
     // Set when a receiver has logged this telegram for replay.
     bool replay_logged {};
+    // Suppress replay logging for transient wrapper extraction passes.
+    bool suppress_replay_log {};
+    // Guard against infinite recursion when ExtractAsTelegram re-injects frames.
+    int extract_depth {};
     // time the telegram was received
     time_t timestamp;
 

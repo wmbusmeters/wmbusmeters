@@ -1415,7 +1415,7 @@ bool checkPrintableField(string *buf, string desired_field, Meter *m, Telegram *
 
     for (FieldInfo &fi : fields)
     {
-        if (fi.xuantity() == Quantity::Text)
+        if (isStringQuantity(fi.xuantity()))
         {
             // Strings are simply just print them.
             if (desired_field == fi.vname())
@@ -1706,10 +1706,13 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
         return false;
     }
 
-    char log_prefix[256];
-    snprintf(log_prefix, 255, "(%s) log", driverName().str().c_str());
-    logTelegram(t.original, t.frame, t.header_size, t.suffix_size);
-    about.replay_logged = true;
+    if (!t.about.suppress_replay_log)
+    {
+        char log_prefix[256];
+        snprintf(log_prefix, 255, "(%s) log", driverName().str().c_str());
+        logTelegram(t.original, t.frame, t.header_size, t.suffix_size);
+        about.replay_logged = true;
+    }
 
     if (usesPolling())
     {
@@ -1779,6 +1782,52 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
     }
     // Invoke any calculators working on the extracted fields.
     processFieldCalculators();
+
+    // Re-inject any fields marked with action=ExtractAsTelegram back into the
+    // telegram handling loop.
+    bool extracted_any = false;
+    bool extracted_handled = false;
+    if (meter_manager_ && about.extract_depth < 4)
+    {
+        for (FieldInfo &fi : field_infos_)
+        {
+            if (fi.action() != FieldAction::ExtractAsTelegram || !hasStringValue(&fi))
+            {
+                continue;
+            }
+            string hex = getStringValue(&fi);
+            vector<uchar> inner;
+            if (!hex2bin(hex, &inner) || inner.size() < 10)
+            {
+                continue;
+            }
+            if ((size_t)inner[0] + 1u != inner.size() || !isValidWMBusCField(inner[1]) || inner[1] == 0xc4)
+            {
+                continue;
+            }
+            extracted_any = true;
+            AboutTelegram inner_about = about;
+            inner_about.replay_logged = false;
+            inner_about.suppress_replay_log = false;
+            inner_about.extract_depth = about.extract_depth + 1;
+            notice("(wmbus) %s %s: extracting inner telegram id %02x%02x%02x%02x (%zu bytes).\n",
+                   driverName().str().c_str(),
+                   t.addresses.back().str().c_str(),
+                   inner[7], inner[6], inner[5], inner[4], inner.size());
+            bool ih = meter_manager_->handleTelegram(inner_about, inner, simulated);
+            if (!inner_about.replay_logged) logTelegram(inner, inner, 0, 0);
+            if (ih) extracted_handled = true;
+            notice("(wmbus) %s inner telegram was %s.\n",
+                   driverName().str().c_str(),
+                   ih ? "handled" : "not handled");
+        }
+    }
+
+    if (t.about.suppress_replay_log)
+    {
+        if (out_analyzed != NULL) *out_analyzed = t;
+        return extracted_any ? extracted_handled : false;
+    }
 
     // All done....
 
@@ -2463,7 +2512,7 @@ string FieldInfo::generateFieldNameWithUnit(Meter *m, DVEntry *dve)
 {
     if (!valid_field_name_) return "bad_field_name";
 
-    if (xuantity_ == Quantity::Text)
+    if (isStringQuantity(xuantity_))
     {
         return field_name_->apply(m, dve);
     }
@@ -2530,7 +2579,7 @@ string FieldInfo::renderJson(Meter *m, DVEntry *dve)
     string display_unit_s = unitToStringLowerCase(displayUnit());
     string field_name = generateFieldNameNoUnit(m, dve);
 
-    if (xuantity() == Quantity::Text)
+    if (isStringQuantity(xuantity()))
     {
         string v = m->getStringValue(this);
         if (v == "null")
@@ -2584,7 +2633,7 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
     string display_unit_s = unitToStringLowerCase(displayUnit());
     string field_name = generateFieldNameNoUnit(m, dve);
 
-    if (xuantity() == Quantity::Text)
+    if (isStringQuantity(xuantity()))
     {
         // Should we even get here? A numerical value cannot be text right?
         string v = m->getStringValue(this);
@@ -2790,7 +2839,7 @@ void MeterCommonImplementation::printMeter(Telegram *t,
         string display_unit_s = unitToStringUpperCase(fi.displayUnit());
         string var = fi.vname();
         std::transform(var.begin(), var.end(), var.begin(), ::toupper);
-        if (fi.xuantity() == Quantity::Text)
+        if (isStringQuantity(fi.xuantity()))
         {
             string envvar = "METER_"+var+"="+getStringValue(&fi);
             envs->push_back(envvar);
@@ -3102,7 +3151,7 @@ bool isValidKey(const string& key, MeterInfo &mi)
 
 void FieldInfo::performExtraction(Meter *m, Telegram *t, DVEntry *dve)
 {
-    if (xuantity_ == Quantity::Text)
+    if (isStringQuantity(xuantity_))
     {
         // Extract a string.
         extractString(m, t, dve);

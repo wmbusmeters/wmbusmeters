@@ -151,6 +151,14 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
         xmqForeach(doc, "/driver/compact_frame_formats/difvif", (XMQNodeCallback)add_compact_frame_format, di);
         xmqForeach(doc, "/driver/mfct_tpl_status_bits", (XMQNodeCallback)add_mfct_tpl_status, di);
         xmqForeach(doc, "/driver/default_keys/key", (XMQNodeCallback)add_default_key, di);
+        xmqForeach(doc, "/driver/fields/field/action", [](XMQDoc *d, XMQNode *n, void *u) {
+            const char *val = xmqGetStringRel(d, ".", n);
+            if (val && string(val) == "ExtractAsTelegram")
+            {
+                ((DriverInfo*)u)->setHasExtractAsTelegram(true);
+            }
+            return XMQ_CONTINUE;
+        }, di);
 
         if (!deprecated_by)
         {
@@ -403,9 +411,9 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     // which cannot be deduced from the difvif keys.
     Change change = check_field_change(xmqGetStringRel(doc, "change", field), dd);
 
-    // Text fields are either version strings or lookups from status bits.
+    // Text and Hex fields are non-numeric string fields.
     // All other fields are numeric, ie they have a unit. This also includes date and datetime.
-    bool is_numeric = quantity != Quantity::Text;
+    bool is_numeric = !isStringQuantity(quantity);
 
     // For ixml parsing of mfct specific payloads, payloads that do not even bother with the 0x0f.
     bool match_entire_payload = check_boolean_property(xmqGetStringRel(doc, "match_entire_payload", field), "match_entire_payload", dd, false);
@@ -439,6 +447,25 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
     PrintProperties properties = check_print_properties(xmqGetStringRel(doc, "attributes", field), dd);
 
     const char *deprecated_by = xmqGetStringRel(doc, "deprecated_by", field);
+
+    // Optional field action (e.g. ExtractAsTelegram).
+    FieldAction field_action = FieldAction::None;
+    const char *action_s = xmqGetStringRel(doc, "action", field);
+    if (action_s)
+    {
+        if (string(action_s) == "ExtractAsTelegram")
+        {
+            field_action = FieldAction::ExtractAsTelegram;
+        }
+        else
+        {
+            warning("(driver) error in %s, action cannot be %s\n"
+                    "Allowed values are ExtractAsTelegram.\n",
+                    dd->fileName().c_str(),
+                    action_s);
+            throw 1;
+        }
+    }
 
     // The info fields explains what the value is for. Ie. is storage 1 the previous day or month value etc.
     string info = check_field_info(xmqGetStringRel(doc, "info", field), dd);
@@ -686,6 +713,14 @@ XMQProceed DriverDynamic::add_field(XMQDoc *doc, XMQNode *field, DriverDynamic *
             if (use_tpl_aes_cbc_iv_payload_transform)
             {
                 dd->lastAddedField()->setTPLAESCBCIVPayloadTransform(payload_offset, payload_length, tpl_acc_offset);
+            }
+            if (quantity == Quantity::Hex)
+            {
+                dd->lastAddedField()->setQuantity(Quantity::Hex);
+            }
+            if (field_action != FieldAction::None)
+            {
+                dd->lastAddedField()->setAction(field_action);
             }
         }
     }

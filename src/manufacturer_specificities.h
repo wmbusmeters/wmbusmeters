@@ -90,11 +90,4 @@ void qdsExtractWalkByField(Telegram *t, Meter *driver, DVEntry &mfctEntry, int p
 // Returns true if decoded; false (leaving `value` untouched) otherwise.
 bool tryDecodeQundisWalkByAes(Telegram *t, std::string *value);
 
-// LSE: bridge frames (c-field 0xc4, outer mfct LSE) encapsulate a complete
-// wmbus telegram in their payload, starting at offset 18 with its own length
-// byte and no crc. Identifies the outer LSE bridge and validates the inner
-// frame independently. Returns true and fills *inner if valid; false
-// otherwise, leaving *inner untouched.
-bool tryExtractLseBridgeInnerTelegram(const std::vector<uchar> &frame, std::vector<uchar> *inner);
-
 #endif

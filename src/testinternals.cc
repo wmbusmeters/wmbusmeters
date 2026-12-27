@@ -3080,6 +3080,7 @@ LIST_OF_QUANTITIES
     // I do not know how to handle the text unit yet.
     // Mark it as tested....
     q_set.erase(Quantity::Text);
+    q_set.erase(Quantity::Hex);
 
     check_quantities_tested(q_set);
 }

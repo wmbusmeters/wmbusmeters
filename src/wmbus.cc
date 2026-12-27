@@ -4554,36 +4554,6 @@ bool BusDeviceCommonImplementation::handleTelegram(AboutTelegram &about, vector<
         }
     }
 
-    // LSE bridge format frames (c-field 0xc4, outer manufacturer LSE)
-    // encapsulate a complete wMBus telegram in their payload, starting at
-    // offset 18 with its own length byte and no CRC. Identify the outer LSE
-    // bridge, validate the inner frame independently, and re-inject it so it
-    // reaches regular meter matching instead of being swallowed by driver=unknown.
-    if (about.type == FrameType::WMBUS)
-    {
-        vector<uchar> inner;
-        if (tryExtractLseBridgeInnerTelegram(frame, &inner))
-        {
-            notice("(wmbus) LSE bridge %02x%02x%02x%02x: decapsulating inner telegram id %02x%02x%02x%02x (%zu bytes).\n",
-                   frame[7], frame[6], frame[5], frame[4],
-                   inner[7], inner[6], inner[5], inner[4], inner.size());
-            // The dedup marks frames as seen even when no meter handled them,
-            // and inner telegrams repeat near-identically — so bypass dedup for
-            // the re-injection to give a newly registered meter a chance.
-            bool saved_dedup = ignore_duplicate_telegrams_;
-            ignore_duplicate_telegrams_ = false;
-            AboutTelegram inner_about = about;
-            inner_about.replay_logged = false;
-            bool handled = handleTelegram(inner_about, inner);
-            ignore_duplicate_telegrams_ = saved_dedup;
-            // Preserve replay data even if no configured meter logged the inner frame.
-            if (!inner_about.replay_logged) logTelegram(inner, inner, 0, 0);
-            notice("(wmbus) LSE bridge inner telegram was %s.\n",
-                   handled ? "handled" : "not handled");
-            return handled;
-        }
-    }
-
     for (auto f : telegram_listeners_)
     {
         if (f)
