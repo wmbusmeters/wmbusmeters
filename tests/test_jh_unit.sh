@@ -9,6 +9,7 @@ mkdir -p testoutput
 
 TEST=testoutput
 TESTNAME=test_jh_unit
+TESTRESULT="ERROR"
 
 $PROG --format=json --calculate_gurka_jh=power_kw 3e44B409418012051a0d8c20f17a9d000020046d0d3126310c0a481878330c13098405000B3B0000000B300100000a5929360a5d94230f6402000000000000 Watter drivers/src/hydrocalm4.xmq 05128041 NOKEY | jq --sort-keys . > $TEST/test_output.txt 2> $TEST/test_stderr.txt
 
@@ -41,12 +42,14 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_responses.txt
         fi
     fi
 else
+    printERROR "$TESTNAME"
     echo "wmbusmeters returned error code: $?"
     cat $TEST/test_output.txt
     cat $TEST/test_stderr.txt

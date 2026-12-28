@@ -182,9 +182,21 @@ driver {
             }
         }
         field {
-            name     = absolute_max_power_consumption
+            name          = absolute_max_power_consumption
+            quantity      = Power
+            info          = Deprecated.
+            deprecated_by = 'power_limiter_threshold, update before 2027-06-01'
+            match {
+                measurement_type = Instantaneous
+                vif_range        = AnyPowerVIF
+                add_combinable   = UpperLimit
+                add_combinable   = AccumulationOfAbsoluteValue
+            }
+        }
+        field {
+            name     = power_limiter_threshold
             quantity = Power
-            info     = 'The maximum demand indicator for all times?'
+            info     = 'The currently active power limit configured by the utility (OBIS 1-0:15.35.0). If consumption within the 15-minute integration period exceeds this threshold, the meter opens its built-in disconnector. A value of 0 indicates that no limiting mode is active.'
             match {
                 measurement_type = Instantaneous
                 vif_range        = AnyPowerVIF
@@ -198,7 +210,7 @@ driver {
             args     = 'MyElectricity7 sanxing 11223344 38852fe01b9427ffcdf549b50190721a'
             comment  = 'Sanxing S34U28 (mfct=KPL): this device puts two non-2F2F bytes where OMS expects the decrypt-check marker; verified instead via the trailing 2F2F padding, see Telegram::potentiallyDecrypt in wmbus.cc. Synthetic telegram: real DV records re-encrypted under a fabricated key with the id changed, see https://github.com/wmbusmeters/wmbusmeters/issues/2042 for the original captures.'
             telegram = 5E440CAE4433221101027A01005005C86FBE60C581F909A1C76C4ADB96896111C7629254158644F874083D105C737F6F56812CE5E4F9B60CDFBE01CDB2A76E38FA17D0EF61F683FE189A57BF35D23C7B8631F22FB5DD64E41ACAC3DF2476A0
-            json     = '{"_":"telegram","media":"electricity","driver":"sanxing","name":"MyElectricity7","id":"11223344","fabrication_no": "11223344","current_power_consumption_kw":0.259,"current_power_production_kw":0,"device_datetime":"2026-07-28 13:02","max_power_consumption_kw":3.492,"absolute_max_power_consumption_kw":99,"total_energy_consumption_kwh":2469.595,"total_energy_production_kwh":0,"voltage_at_phase_1_v":230,"voltage_at_phase_2_v":230,"voltage_at_phase_3_v":230,"timestamp":"1111-11-11T11:11:11Z"}'
+            json     = '{"_":"telegram","media":"electricity","driver":"sanxing","name":"MyElectricity7","id":"11223344","fabrication_no": "11223344","current_power_consumption_kw":0.259,"current_power_production_kw":0,"device_datetime":"2026-07-28 13:02","max_power_consumption_kw":3.492,"absolute_max_power_consumption_kw":99,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":99,"total_energy_consumption_kwh":2469.595,"total_energy_production_kwh":0,"voltage_at_phase_1_v":230,"voltage_at_phase_2_v":230,"voltage_at_phase_3_v":230,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'MyElectricity7;11223344;2469.595;0.259;0;0;230;230;230;null;null;null;null;null;null;1111-11-11 11:11.11'
         }
     }

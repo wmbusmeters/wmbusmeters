@@ -58,7 +58,7 @@ void handleBitToString(Rule& rule, string &out_s, uint64_t bits)
         {
             // Check that the match rule does not extend outside of the mask!
             // If mask is 0xff then a match for 0x100 will trigger this bad warning!
-            string tmp = tostrprintf("BAD_RULE_%s(from=0x%x mask=0x%x)", rule.name.c_str(), m.from, mask);
+            string tmp = tostrprintf("BAD_RULE_%s(from=0x%llx mask=0x%llx)", rule.name.c_str(), (unsigned long long)m.from, (unsigned long long)mask);
             s += tmp+" ";
         }
 
@@ -89,7 +89,7 @@ void handleBitToString(Rule& rule, string &out_s, uint64_t bits)
     {
         // Oups, there are set bits that we have not handled....
         string tmp;
-        strprintf(&tmp, "%s_%X", rule.name.c_str(), bits);
+        strprintf(&tmp, "%s_%llX", rule.name.c_str(), (unsigned long long)bits);
         s += tmp+" ";
     }
 
@@ -133,7 +133,7 @@ void handleIndexToString(Rule& rule, string &out_s, uint64_t bits)
         if ((~mask & m.from) != 0)
         {
             string tmp;
-            strprintf(&tmp, "BAD_RULE_%s(from=0x%x mask=0x%x)", rule.name.c_str(), m.from, rule.mask);
+            strprintf(&tmp, "BAD_RULE_%s(from=0x%llx mask=0x%llx)", rule.name.c_str(), (unsigned long long)m.from, (unsigned long long)rule.mask.value());
             s += tmp+" ";
         }
         uint64_t from = m.from & mask; // Better safe than sorry.
@@ -147,7 +147,7 @@ void handleIndexToString(Rule& rule, string &out_s, uint64_t bits)
     {
         // Oups, this index has not been found.
         string tmp;
-        strprintf(&tmp, "%s_%X", rule.name.c_str(), bits);
+        strprintf(&tmp, "%s_%llX", rule.name.c_str(), (unsigned long long)bits);
         s += tmp+" ";
     }
 
@@ -191,7 +191,7 @@ void handleDecimalsToString(Rule& rule, string &out_s, uint64_t bits)
         if ((m.from - (m.from % mask)) != 0)
         {
             string tmp;
-            strprintf(&tmp, "BAD_RULE_%s(from=%d modulomask=%d)", rule.name.c_str(), m.from, rule.mask);
+            strprintf(&tmp, "BAD_RULE_%s(from=%llu modulomask=%llu)", rule.name.c_str(), (unsigned long long)m.from, (unsigned long long)rule.mask.value());
             s += tmp+" ";
         }
         int num = m.from % mask; // Better safe than sorry.
@@ -210,26 +210,6 @@ void handleDecimalsToString(Rule& rule, string &out_s, uint64_t bits)
     }
 
     out_s += s;
-}
-
-void Rule::addReservedBitMarkers()
-{
-    if (!mark_reserved_bits) return;
-    if (type != MapType::BitToString) return;
-    if (mask == AutoMask) return;
-
-    uint64_t m = mask.value();
-    uint64_t covered = 0;
-    for (Map &e : map) covered |= e.from;
-
-    for (int bit = 0; bit < 64; ++bit)
-    {
-        uint64_t bitval = (uint64_t)1 << bit;
-        if ((m & bitval) != 0 && (covered & bitval) == 0)
-        {
-            map.push_back(Map(bitval, "RESERVED_BIT_"+std::to_string(bit), TestBit::Set));
-        }
-    }
 }
 
 void handleRule(Rule& rule, string &s, uint64_t bits)
@@ -323,6 +303,63 @@ map<string,bool> Lookup::translateToObject(uint64_t input_bits)
         // was designed to avoid adding dynamic IDs. Let's drop them silently.
     }
 
+    return out;
+}
+
+uint64_t Lookup::coveredBits() const
+{
+    uint64_t c = 0;
+    for (const Rule &r : rules)
+        for (const Map &m : r.map)
+            c |= m.from;
+    return c;
+}
+
+std::map<std::string,uint64_t> Lookup::unknownBits(uint64_t bits) const
+{
+    std::map<std::string,uint64_t> out;
+    for (const Rule &r : rules)
+    {
+        // Only the BitToString rules are used for status/error flags, the other
+        // map types (IndexToString, DecimalsToString) don't have individual bits.
+        if (r.type != MapType::BitToString)
+            continue;
+
+        if (r.trigger != AlwaysTrigger && (bits & r.trigger.intValue()) == 0)
+            continue; // The trigger bits are not set, so this rule is not active.
+
+        // All the map entries (Set or NotSet tests) define which bits are known.
+        uint64_t covered = 0;
+        for (const Map &m : r.map)
+            covered |= m.from;
+
+        uint64_t mask = r.mask.value();
+        if (r.mask == AutoMask)
+            mask = covered; // AUTO means the rule's span is the OR of its map bits.
+
+        uint64_t v = (bits >> r.pre_shift_right.intValue()) & mask;
+        // Bits set within the rule's span that have no map entry. This is 0 when
+        // every set bit is mapped; the rule is always reported so callers always
+        // see a stable, complete set of rule names.
+        out[r.name] = v & ~covered;
+    }
+    return out;
+}
+
+std::vector<std::string> Lookup::flagNames() const
+{
+    std::vector<std::string> out;
+    for (const Rule &r : rules)
+    {
+        // Only the BitToString rules are used for status/error flags.
+        if (r.type != MapType::BitToString)
+            continue;
+        for (const Map &m : r.map)
+        {
+            if (m.to != "")
+                out.push_back(m.to);
+        }
+    }
     return out;
 }
 

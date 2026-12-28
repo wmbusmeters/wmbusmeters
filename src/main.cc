@@ -167,7 +167,7 @@ int main(int argc, char **argv)
         start(config.get());
         exit(EXIT_SUCCESS);
     }
-    error(EXIT_FAILURE, "(main) internal error\n");
+    errorAndExit(EXIT_FAILURE, "(main) internal error\n");
 }
 
 shared_ptr<Printer> create_printer(Configuration *config)
@@ -197,7 +197,7 @@ void list_shell_envs(Configuration *config, string meter_driver)
     mi.driver_name = meter_driver;
     if (!lookupDriverInfo(meter_driver, &di))
     {
-        error(EXIT_USAGE_ERROR, "No such driver %s %s\n", meter_driver.c_str(), removedDriverExplanation(meter_driver).c_str());
+        errorAndExit(EXIT_USAGE_ERROR, "No such driver %s %s\n", meter_driver.c_str(), removedDriverExplanation(meter_driver).c_str());
     }
     meter = di.construct(mi);
 
@@ -219,7 +219,7 @@ void list_shell_envs(Configuration *config, string meter_driver)
         if (fi.vname() == "") continue;
         string name = fi.vname();
         std::transform(name.begin(), name.end(), name.begin(), ::toupper);
-        if (fi.xuantity() != Quantity::Text)
+        if (!nonNumericQuantity(fi.xuantity()))
         {
             printf("METER_%s_%s\n",name.c_str(), unitToStringUpperCase(fi.displayUnit()).c_str());
         }
@@ -247,7 +247,7 @@ void list_fields(Configuration *config, string meter_driver)
     mi.driver_name = meter_driver;
     if (!lookupDriverInfo(meter_driver, &di))
     {
-        error(EXIT_USAGE_ERROR, "No such driver %s\n", meter_driver.c_str());
+        errorAndExit(EXIT_USAGE_ERROR, "No such driver %s\n", meter_driver.c_str());
     }
     meter = di.construct(mi);
 
@@ -257,7 +257,7 @@ void list_fields(Configuration *config, string meter_driver)
         if (fi.printProperties().hasHIDE()) continue;
 
         string name = fi.vname();
-        if (fi.xuantity() != Quantity::Text)
+        if (!nonNumericQuantity(fi.xuantity()))
         {
             Unit u = defaultUnitForQuantity(fi.xuantity());
             Unit du = fi.displayUnit();
@@ -294,7 +294,7 @@ void list_fields(Configuration *config, string meter_driver)
 
         if (fi.vname() == "") continue;
         string name = fi.vname();
-        if (fi.xuantity() != Quantity::Text)
+        if (!nonNumericQuantity(fi.xuantity()))
         {
             Unit u = defaultUnitForQuantity(fi.xuantity());
             Unit du = fi.displayUnit();
@@ -316,7 +316,7 @@ void print_driver(Configuration *config, string meter_driver)
     mi.driver_name = meter_driver;
     if (!lookupDriverInfo(meter_driver, &di))
     {
-        error(EXIT_USAGE_ERROR, "info='No such driver %s'\n", meter_driver.c_str());
+        errorAndExit(EXIT_USAGE_ERROR, "info='No such driver %s'\n", meter_driver.c_str());
     }
     meter = di.construct(mi);
 
@@ -451,7 +451,7 @@ void log_start_information(Configuration *config)
     {
         verbose("(config) using device: %s \n", specified_device.str().c_str());
     }
-    verbose("(config) number of meters: %d\n", config->meters.size());
+    verbose("(config) number of meters: %zu\n", config->meters.size());
     if (isDebugEnabled())
     {
         for (MeterInfo &m : config->meters)
@@ -519,7 +519,7 @@ void setup_log_file(Configuration *config)
             if (config->daemon) {
                 warning("Could not open log file %s will use syslog instead.\n", config->logfile.c_str());
             } else {
-                error(EXIT_FILE_ERROR, "Could not open log file %s\n", config->logfile.c_str());
+                errorAndExit(EXIT_FILE_ERROR, "Could not open log file %s\n", config->logfile.c_str());
             }
         }
     }
@@ -562,7 +562,7 @@ bool start(Configuration *config)
     {
         if (config->num_wmbus_devices > 0 && config->all_device_linkmodes_specified.empty())
         {
-            error(EXIT_DEVICE_ERROR, "Wmbus devices found but no meters supplied. You must supply which link modes to listen to. Eg. auto:c1\n");
+            errorAndExit(EXIT_DEVICE_ERROR, "Wmbus devices found but no meters supplied. You must supply which link modes to listen to. Eg. auto:c1\n");
         }
     }
 
@@ -591,8 +591,9 @@ bool start(Configuration *config)
     setTelegramDetails(config->telegram_details);
     if (config->new_meter_shells.size() > 0)
     {
-        // We have metershells, force detailed first telegram.
-        setTelegramDetails(TelegramDetails::FIRST);
+        // We have metershells, force detailed on first telegram and any new telegram
+        // that added more details, ie the number of fields have changed, increased probably.
+        setTelegramDetails(TelegramDetails::ONCHANGE);
     }
     log_start_information(config);
 
@@ -623,7 +624,8 @@ bool start(Configuration *config)
     bus_manager_   = createBusManager(serial_manager_, meter_manager_);
 
     // When a meter is updated, print it, shell it, log it, etc.
-    // The first update will trigger the add callback (metershell)
+    // If the meter has detected new fields in the latest parse, this will trigger the metershell callback (metershell)
+    // and potentially add details as well.
     meter_manager_->whenMeterUpdated(
         [&](Telegram *t,Meter *meter)
         {
@@ -640,6 +642,11 @@ bool start(Configuration *config)
     {
         forceLoadAllDrivers(config);
         list_drivers(config, false);
+    }
+    else if (config->analyze)
+    {
+        // The search for a similar driver tries all drivers, the builtin drivers are otherwise loaded on demand.
+        forceLoadAllDrivers(config);
     }
 
     bus_manager_->detectAndConfigureWmbusDevices(config, DetectionType::STDIN_FILE_SIMULATION);
@@ -777,7 +784,7 @@ void start_daemon(string pid_file, string root, ConfigOverrides overrides)
     pid_t pid = fork();
     if (pid < 0)
     {
-        error(EXIT_SHELL_ERROR, "Could not fork.\n");
+        errorAndExit(EXIT_SHELL_ERROR, "Could not fork.\n");
     }
     if (pid > 0)
     {
@@ -786,8 +793,8 @@ void start_daemon(string pid_file, string root, ConfigOverrides overrides)
         return;
     }
 
-    // Change the file mode mask
-    umask(0);
+    // Files created by the daemon must not be group or world writable.
+    umask(S_IWGRP | S_IWOTH);
 
     // Create a new SID for the daemon
     pid_t sid = setsid();
@@ -797,7 +804,7 @@ void start_daemon(string pid_file, string root, ConfigOverrides overrides)
     }
 
     if ((chdir("/")) < 0) {
-        error(EXIT_FAILURE, "Could not change to root as current working directory.");
+        errorAndExit(EXIT_FAILURE, "Could not change to root as current working directory.");
     }
 
     close(STDIN_FILENO);
@@ -805,13 +812,13 @@ void start_daemon(string pid_file, string root, ConfigOverrides overrides)
     close(STDERR_FILENO);
 
     if (open("/dev/null", O_RDONLY) == -1) {
-        error(EXIT_FAILURE, "Failed to reopen stdin while daemonising (errno=%d)",errno);
+        errorAndExit(EXIT_FAILURE, "Failed to reopen stdin while daemonising (errno=%d)",errno);
     }
     if (open("/dev/null", O_WRONLY) == -1) {
-        error(EXIT_FAILURE, "Failed to reopen stdout while daemonising (errno=%d)",errno);
+        errorAndExit(EXIT_FAILURE, "Failed to reopen stdout while daemonising (errno=%d)",errno);
     }
     if (open("/dev/null", O_RDWR) == -1) {
-        error(EXIT_FAILURE, "Failed to reopen stderr while daemonising (errno=%d)",errno);
+        errorAndExit(EXIT_FAILURE, "Failed to reopen stderr while daemonising (errno=%d)",errno);
     }
 
     // In daemon mode, dynamically downloaded drivers will be stored in
@@ -864,12 +871,12 @@ void write_pid(string pid_file, int pid)
 {
     FILE *pidf = fopen(pid_file.c_str(), "w");
     if (!pidf) {
-        error(EXIT_FILE_ERROR, "Could not open pid file \"%s\" for writing!\n", pid_file.c_str());
+        errorAndExit(EXIT_FILE_ERROR, "Could not open pid file \"%s\" for writing!\n", pid_file.c_str());
     }
     if (pid > 0) {
         int n = fprintf(pidf, "%d\n", pid);
         if (!n) {
-            error(EXIT_FILE_ERROR, "Could not write pid (%d) to file \"%s\"!\n", pid, pid_file.c_str());
+            errorAndExit(EXIT_FILE_ERROR, "Could not write pid (%d) to file \"%s\"!\n", pid, pid_file.c_str());
         }
         notice("(wmbusmeters) started %s\n", pid_file.c_str());
     }

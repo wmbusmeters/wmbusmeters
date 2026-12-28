@@ -32,6 +32,9 @@ METER_CURRENT_POWER_PRODUCTION_KW
 METER_VOLTAGE_AT_PHASE_1_Volt
 METER_VOLTAGE_AT_PHASE_2_Volt
 METER_VOLTAGE_AT_PHASE_3_Volt
+METER_AMPERAGE_AT_PHASE_1_Ampere
+METER_AMPERAGE_AT_PHASE_2_Ampere
+METER_AMPERAGE_AT_PHASE_3_Ampere
 METER_DEVICE_DateTimeLT
 METER_TOTAL_ENERGY_CONSUMPTION_TARIFF_1_KWH
 METER_TOTAL_ENERGY_CONSUMPTION_TARIFF_2_KWH
@@ -41,6 +44,7 @@ METER_TOTAL_ENERGY_PRODUCTION_TARIFF_2_KWH
 METER_TOTAL_ENERGY_PRODUCTION_TARIFF_3_KWH
 METER_MAX_POWER_CONSUMPTION_KW
 METER_ABSOLUTE_MAX_POWER_CONSUMPTION_KW
+METER_POWER_LIMITER_THRESHOLD_KW
 METER_TOTAL_ENERGY_CONSUMPTION_TARIFF_4_KWH
 METER_TOTAL_ENERGY_PRODUCTION_TARIFF_4_KWH
 METER_TOTAL_REACTIVE_ENERGY_INDUCTIVE_KVARH
@@ -57,6 +61,7 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_output.txt
@@ -90,6 +95,9 @@ cat <<EOF | sort > $TEST/test_expected.txt
                   voltage_at_phase_1_v  Voltage at phase L1.
                   voltage_at_phase_2_v  Voltage at phase L2.
                   voltage_at_phase_3_v  Voltage at phase L3.
+                 amperage_at_phase_1_a  Amperage at phase L1.
+                 amperage_at_phase_2_a  Amperage at phase L2.
+                 amperage_at_phase_3_a  Amperage at phase L3.
                        device_datetime  Device date time.
  total_energy_consumption_tariff_1_kwh  The total energy consumption recorded by this meter on tariff 1.
  total_energy_consumption_tariff_2_kwh  The total energy consumption recorded by this meter on tariff 2.
@@ -98,7 +106,8 @@ cat <<EOF | sort > $TEST/test_expected.txt
   total_energy_production_tariff_2_kwh  The total energy production recorded by this meter on tariff 2.
   total_energy_production_tariff_3_kwh  The total energy production recorded by this meter on tariff 3.
               max_power_consumption_kw  The maximum demand indicator (maximum 15-min average power consumption recorded this month).
-     absolute_max_power_consumption_kw  The maximum demand indicator for all times?
+     absolute_max_power_consumption_kw  Deprecated.
+            power_limiter_threshold_kw  The currently active power limit configured by the utility (OBIS 1-0:15.35.0). If consumption within the 15-minute integration period exceeds this threshold, the meter opens its built-in disconnector. A value of 0 indicates that no limiting mode is active.
  total_energy_consumption_tariff_4_kwh  The total energy consumption recorded by this meter on tariff 4.
   total_energy_production_tariff_4_kwh  The total energy production recorded by this meter on tariff 4.
  total_reactive_energy_inductive_kvarh  The total inductive reactive energy recorded by this meter.
@@ -115,6 +124,7 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_output.txt

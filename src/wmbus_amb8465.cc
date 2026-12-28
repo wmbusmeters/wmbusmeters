@@ -442,16 +442,18 @@ shared_ptr<BusDevice> openAmber(Detected detected,
 {
     string bus_alias  = detected.specified_device.bus_alias;
     string device = detected.found_file;
-    assert(device != "");
 
+    int bps = 9600;
     if (serial_override)
     {
+        if (!serial_override->setSerialSettings(bps, PARITY::NONE)) return nullptr;
         WMBusAmber *imp = new WMBusAmber(bus_alias, serial_override, manager, dt);
         imp->markAsNoLongerSerial();
         return shared_ptr<BusDevice>(imp);
     }
 
-    auto serial = manager->createSerialDeviceTTY(device.c_str(), 9600, PARITY::NONE, "amb8465");
+    assert(device != "");
+    auto serial = manager->createSerialDeviceTTY(device.c_str(), bps, PARITY::NONE, "amb8465");
     WMBusAmber *imp = new WMBusAmber(bus_alias, serial, manager, dt);
     return shared_ptr<BusDevice>(imp);
 }
@@ -525,6 +527,7 @@ string WMBusAmber::getDeviceUniqueId()
     request_[3] = xorChecksum(request_, 0, 3);
 
     verbose("(amb8465) get device unique id\n");
+    expectResponse(CMD_SERIALNO_REQ | 0x80);
     bool sent = serial()->send(request_);
     if (!sent) return "?";
 
@@ -572,6 +575,7 @@ bool WMBusAmber::getConfiguration()
     assert(request_[5] == 0x77);
 
     verbose("(amb8465) get config\n");
+    expectResponse(CMD_GET_REQ | 0x80);
     bool sent = serial()->send(request_);
     if (!sent) return false;
 
@@ -590,7 +594,7 @@ bool WMBusAmber::deviceSetLinkModes(LinkModeSet lms)
     if (!canSetLinkModes(lms))
     {
         string modes = lms.hr();
-        error(EXIT_BUS_DEVICE_ERROR, "(amb8465) setting link mode(s) %s is not supported for amb8465 \n", modes.c_str());
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(amb8465) setting link mode(s) %s is not supported for amb8465 \n", modes.c_str());
     }
 
     {
@@ -611,6 +615,7 @@ bool WMBusAmber::deviceSetLinkModes(LinkModeSet lms)
         request_[4] = xorChecksum(request_, 0, 4);
 
         verbose("(amb8465) set link mode %02x\n", request_[3]);
+        expectResponse(CMD_SET_MODE_REQ | 0x80);
         bool sent = serial()->send(request_);
 
         if (sent)
@@ -666,7 +671,7 @@ FrameStatus WMBusAmber::checkAMB8465Frame(vector<uchar> &data,
         *frame_length = 4 + payload_len;
         if (data.size() < *frame_length)
         {
-            debug("(amb8465) not enough bytes yet, partial command response %d %d.\n", data.size(), *frame_length);
+            debug("(amb8465) not enough bytes yet, partial command response %zu %zu.\n", data.size(), *frame_length);
             return PartialFrame;
         }
 
@@ -713,13 +718,13 @@ FrameStatus WMBusAmber::checkAMB8465Frame(vector<uchar> &data,
     *frame_length = payload_len+offset+1;
     if (data.size() < *frame_length)
     {
-        debug("(amb8465) not enough bytes yet, partial frame %d %d.\n", data.size(), *frame_length);
+        debug("(amb8465) not enough bytes yet, partial frame %zu %zu.\n", data.size(), *frame_length);
         return PartialFrame;
     }
 
     if (offset > 0)
     {
-        verbose("(amb8465) out of sync, skipping %d bytes.\n", offset);
+        verbose("(amb8465) out of sync, skipping %zu bytes.\n", offset);
     }
     debug("(amb8465) received full frame\n");
 
@@ -754,7 +759,7 @@ void WMBusAmber::processSerialData()
 
         if (chunk_time.tv_sec >= 2)
         {
-            verbose("(amb8465) rx long delay (%lds), drop incomplete telegram\n", chunk_time.tv_sec);
+            verbose("(amb8465) rx long delay (%llds), drop incomplete telegram\n", (long long)chunk_time.tv_sec);
 
             // Only trigger a protocol error if we were receiving a specific command response
             // from the stick (starts with AMBER_SERIAL_SOF).
@@ -890,7 +895,7 @@ bool WMBusAmber::sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> 
 
     if (link_mode == 0xff)
     {
-        error(EXIT_BUS_DEVICE_ERROR, "(amb8465) setting link mode %s for sending is not supported for amb8465 \n", toString(lm));
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(amb8465) setting link mode %s for sending is not supported for amb8465 \n", toString(lm));
     }
 
     {
@@ -911,6 +916,7 @@ bool WMBusAmber::sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> 
         request_[4] = xorChecksum(request_, 0, 4);
 
         verbose("(amb8465) set link mode %02x for sending\n", request_[3]);
+        expectResponse(CMD_SET_MODE_REQ | 0x80);
         bool sent = serial()->send(request_);
 
         if (sent)
@@ -939,6 +945,7 @@ bool WMBusAmber::sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> 
     request_[content.size()+3] = xorChecksum(request_, 0, request_.size());
 
     verbose("(amb8465) send %zu bytes of data\n", request_.size());
+    expectResponse(CMD_DATA_REQ | 0x80);
     bool sent = serial()->send(request_);
 
     if (sent)
@@ -966,6 +973,7 @@ bool WMBusAmber::sendTelegram(LinkMode lm, TelegramFormat format, vector<uchar> 
         request_[4] = xorChecksum(request_, 0, 4);
 
         verbose("(amb8465) set link mode %02x for restore after sending\n", request_[3]);
+        expectResponse(CMD_SET_MODE_REQ | 0x80);
         bool sent = serial()->send(request_);
 
         if (sent)

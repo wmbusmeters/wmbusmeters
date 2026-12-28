@@ -20,6 +20,7 @@
 #include"units.h"
 #include"util.h"
 #include<assert.h>
+#include<climits>
 #include<math.h>
 #include<string.h>
 #include<limits>
@@ -325,6 +326,16 @@ double do_op(MathOp op, double left, double right)
     assert(0);
 }
 
+// Add months to a unix timestamp. A missing value (nan) stays missing. So does a number of
+// months that does not fit the int of addMonths, or a timestamp too large for localtime,
+// eg when a formula is fed a corrupt telegram value.
+static double addMonthsOrNan(double t, double months)
+{
+    // The comparisons are false for nan.
+    if (!(fabs(months) <= INT_MAX) || !(fabs(t) <= 1e15)) return std::numeric_limits<double>::quiet_NaN();
+    return addMonths(t, (int)months);
+}
+
 bool SIUnit::mathOpTo(MathOp op, double left, double right, const SIUnit &right_siunit, SIUnit *out_siunit, double *out) const
 {
     // Adding all values with the same units.
@@ -381,7 +392,7 @@ bool SIUnit::mathOpTo(MathOp op, double left, double right, const SIUnit &right_
         {
             if (op == MathOp::SUB) right = -right;
             // We must use the addMonths function since months have different lengths.
-            double result = addMonths(left, right);
+            double result = addMonthsOrNan(left, right);
             if (out_siunit != NULL) *out_siunit = SI_UnixTimestamp;
             if (out != NULL) *out = result;
             return true;
@@ -389,8 +400,8 @@ bool SIUnit::mathOpTo(MathOp op, double left, double right, const SIUnit &right_
         if (right_siunit.exp() == SI_Year.exp())
         {
             if (op == MathOp::SUB) right = -right;
-            // We must use the addYears function since years have different lengths (leap years).
-            double result = addYears(left, right);
+            // A year is 12 months, also for leap years.
+            double result = addMonthsOrNan(left, right*12);
             if (out_siunit != NULL) *out_siunit = SI_UnixTimestamp;
             if (out != NULL) *out = result;
             return true;
@@ -558,20 +569,37 @@ string strWithUnitLowerCase(double v, Unit u)
     return r;
 }
 
-string valueToString(double v, Unit u)
+string valueToString(double v, Unit u, int decimals)
 {
     if (::isnan(v))
     {
         return "null";
     }
-    // This rounds the double value to 6 decimal digits.
-    // TODO this should be changed to track all double digits available.
-    string s = to_string(v);
-    while (s.size() > 0 && s.back() == '0') s.pop_back();
-    if (s.back() == '.') {
-        s.pop_back();
-        if (s.length() == 0) return "0";
-        return s;
+    if (decimals < 0) decimals = 0;
+    if (decimals > MAX_DECIMALS) decimals = MAX_DECIMALS;
+
+    // A double keeps 15 significant digits exactly. The leading zeros of a value
+    // below 1 are not significant, so such a value can always have all decimals.
+    // %f is used instead of %.15g since %g prints small values with an exponent.
+    int int_digits = 0;
+    double a = floor(fabs(v));
+    while (a >= 1.0 && int_digits < MAX_DECIMALS)
+    {
+        a = floor(a / 10.0);
+        int_digits++;
+    }
+    int d = MAX_DECIMALS - int_digits;
+    if (d > decimals) d = decimals;
+
+    char buf[400];
+    snprintf(buf, sizeof(buf), "%.*f", d, v);
+    string s = buf;
+
+    // Print at most d decimals, remove trailing zeros.
+    if (s.find('.') != string::npos)
+    {
+        while (s.size() > 0 && s.back() == '0') s.pop_back();
+        if (s.size() > 0 && s.back() == '.') s.pop_back();
     }
     if (s.length() == 0) return "0";
     return s;
@@ -917,7 +945,7 @@ LIST_OF_UNITS
 
 Change toChange(string s)
 {
-    if (s == "Instant") return Change::Instant;
+    if (s == "Sample") return Change::Sample;
     if (s == "Net") return Change::Net;
     if (s == "Increasing") return Change::Increasing;
     return Change::Unknown;
@@ -925,8 +953,50 @@ Change toChange(string s)
 
 const char *toString(Change c)
 {
-    if (c == Change::Instant) return "Instant";
+    if (c == Change::Sample) return "Sample";
     if (c == Change::Net) return "Net";
     if (c == Change::Increasing) return "Increasing";
     return "?";
+}
+
+Change defaultChangeForQuantity(Quantity q)
+{
+    // Check if it should be increasing
+    switch (q)
+    {
+    case Quantity::Time:
+    case Quantity::Length:
+    case Quantity::Mass:
+        // Not Amperage
+        // Not Temperature
+    case Quantity::AmountOfSubstance:
+        // Not  LuminousIntensity
+    case Quantity::Energy:
+    case Quantity::Reactive_Energy:
+    case Quantity::Apparent_Energy:
+        // Not Power:
+        // Not Reactive_Power:
+        // Not Apparent_Power
+    case Quantity::Volume:
+        // Not Flow
+        // Not Voltage
+        // Not Frequency
+        // Not Pressure
+        // Not PointInTime
+        // Not RelativeHumidity
+    case Quantity::HCA:
+        // Not Text
+        // Not Angle
+        // Not Dimensionless
+        // Not Flags
+        return Change::Increasing;
+    default:
+        // Otherwise we default to Sample changes.
+        return Change::Sample;
+    }
+}
+
+bool nonNumericQuantity(Quantity q)
+{
+    return q == Quantity::Text || q == Quantity::Flags || q == Quantity::Hex;
 }

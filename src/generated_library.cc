@@ -71,7 +71,7 @@ bool MeterCommonImplementation::addOptionalLibraryFields(string field_names)
     }
     if (helps.size() > 2)
     {
-        error(EXIT_DRIVER_ERROR, "Bad library field, only zero or one pipe | symbol is allowed: %s", field_names.c_str());
+        errorAndExit(EXIT_DRIVER_ERROR, "Bad library field, only zero or one pipe | symbol is allowed: %s", field_names.c_str());
     }
 
     if (checkIf(fields,"target_hca"))
@@ -87,6 +87,22 @@ bool MeterCommonImplementation::addOptionalLibraryFields(string field_names)
             .set(MeasurementType::Instantaneous)
             .set(VIFRange::HeatCostAllocation)
             .set(StorageNr(1))            );
+        lastAddedField()->setChange(Change::Increasing);
+        markLastFieldAsLibrary();
+    }
+
+    if (checkIf(fields,"allocation_hca"))
+    {
+        addNumericFieldWithExtractor(
+            "consumption",
+            "The current heat cost allocation for this meter."+help,
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::HCA,
+            VifScaling::Auto,
+            DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Instantaneous)
+            .set(VIFRange::HeatCostAllocation)            );
         lastAddedField()->setChange(Change::Increasing);
         markLastFieldAsLibrary();
     }
@@ -107,6 +123,23 @@ bool MeterCommonImplementation::addOptionalLibraryFields(string field_names)
         markLastFieldAsLibrary();
     }
 
+    if (checkIf(fields,"rssi_dbm"))
+    {
+        addNumericFieldWithExtractor(
+            "rssi",
+            "The RSSI reception level reported by the gateway."+help,
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::Power,
+            VifScaling::None,
+            DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Instantaneous)
+            .set(VIFRange::ReceptionLevel),
+            Unit::DBM
+            );
+        markLastFieldAsLibrary();
+    }
+
     if (checkIf(fields,"access_counter"))
     {
         addNumericFieldWithExtractor(
@@ -119,6 +152,21 @@ bool MeterCommonImplementation::addOptionalLibraryFields(string field_names)
             FieldMatcher::build()
             .set(MeasurementType::Instantaneous)
             .set(VIFRange::AccessNumber)            );
+        markLastFieldAsLibrary();
+    }
+
+    if (checkIf(fields,"flow_m3h"))
+    {
+        addNumericFieldWithExtractor(
+            "flow",
+            "Media volume flow."+help,
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::Flow,
+            VifScaling::Auto,
+            DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Instantaneous)
+            .set(VIFRange::VolumeFlow)            );
         markLastFieldAsLibrary();
     }
 
@@ -519,7 +567,8 @@ bool MeterCommonImplementation::addOptionalLibraryFields(string field_names)
         addStringField(
             "status",
             "Status and error flags."+help,
-            STATUS | INCLUDE_TPL_STATUS);
+            STATUS | INCLUDE_TPL_STATUS,
+            Quantity::Flags);
         markLastFieldAsLibrary();
     }
 
@@ -594,4 +643,14 @@ bool MeterCommonImplementation::addOptionalLibraryFields(string field_names)
         return false;
     }
     return true;
+}
+
+void DriverInfo::addDefaultFlags()
+{
+    addFlag("BUSY", "Meter busy. (tpl sts)");
+    addFlag("ERROR", "Meter error; details via error reporting. (tpl sts)");
+    addFlag("ALARM", "Abnormal condition/alarm. (tpl sts)");
+    addFlag("POWER_LOW", "Power low. (tpl sts)");
+    addFlag("PERMANENT_ERROR", "Permanent meter error. (tpl sts)");
+    addFlag("TEMPORARY_ERROR", "Temporary meter error. (tpl sts)");
 }

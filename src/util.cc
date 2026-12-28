@@ -389,7 +389,7 @@ string eatTo(vector<uchar> &v, vector<uchar>::iterator &i, int c, size_t max, bo
 void padWithZeroesTo(vector<uchar> *content, size_t len, vector<uchar> *full_content)
 {
     if (content->size() < len) {
-        warning("Padded with zeroes.", (int)len);
+        warning("Padded with zeroes to %d bytes.\n", (int)len);
         size_t old_size = content->size();
         content->resize(len);
         for(size_t i = old_size; i < len; ++i) {
@@ -482,7 +482,7 @@ void eatWhitespace(vector<char> &v, vector<char>::iterator &i, bool *eof)
 
 void trimWhitespace(string *s)
 {
-    const char *ws = " \t";
+    const char *ws = " \t\n\r";
     s->erase(0, s->find_first_not_of(ws));
     s->erase(s->find_last_not_of(ws) + 1);
 }

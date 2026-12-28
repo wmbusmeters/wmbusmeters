@@ -45,9 +45,11 @@ bool trimCRCsFrameFormatB(std::vector<uchar> &payload);
     X(AMB8465,amb8465,true,false,detectAMB8465AMB3665)\
     X(AMB3665,amb3665,true,false,detectSKIP)         \
     X(CUL,cul,true,false,detectCUL)                  \
+    X(EFR32,efr32,true,false,detectEFR32)            \
     X(IM871A,im871a,true,false,detectIM871AIM170A)   \
     X(IM170A,im170a,true,false,detectSKIP)           \
     X(IU891A,iu891a,true,false,detectIU891A)         \
+    X(METISE,metise,true,false,detectMETISE)         \
     X(RAWTTY,rawtty,true,false,detectRAWTTY)         \
     X(HEXTTY,hextty,true,false,detectSKIP)           \
     X(XMQTTY,xmqtty,true,false,detectSKIP)         \
@@ -91,7 +93,19 @@ enum class OutputFormat
 
 enum class TelegramDetails
 {
-    NEVER, FIRST, ALWAYS
+    // Add details to the telegram that describe the fields.
+    // Do this: never or when the fields change, typically when another type of
+    // telegram has arrived from the meter, this includes the first telegram.
+    // Some meters sends a status update once per day and meter values every 60 seconds.
+    // Since we want to create auto-discovery messages, these have to be updated when
+    // the status update arrives. Only for some simpler meters do we know exactly
+    // what fields will be sent, the driver handles all possible fields.
+    // So by adding details whenever there are new fields from the meter,
+    // we can capture the necessary information dynamically.
+    // Always send the details, could very well be used, but I still
+    // like somewhat concise data sending, sending the details does take 10 times or more space
+    // than the telegram itself.
+    NEVER, ONCHANGE, ALWAYS
 };
 
 bool usesTTY(BusDeviceType t);
@@ -443,6 +457,7 @@ public:
     int tpl_cfg {}; // 2 bytes
     TPLSecurityMode tpl_sec_mode {}; // Based on 5 bits extracted from cfg.
     int tpl_num_encr_blocks {};
+    int tpl_encrypted_end_offset = -1; // Offset in frame where the encrypted part ends, if followed by unencrypted bytes.
     int tpl_cfg_ext {}; // 1 byte
     int tpl_kdf_selection {}; // 1 byte
     uchar tpl_counter_b[4] {}; // Message counter found in the security mode 10 cfg extension field. Used by the kdf.
@@ -499,14 +514,14 @@ public:
     // A vector of indentations and explanations, to be printed
     // below the raw data bytes to explain the telegram content.
     std::vector<Explanation> explanations;
-    void addExplanationAndIncrementPos(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...);
-    void setExplanation(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...);
-    void addMoreExplanation(int pos, const char* fmt, ...);
+    void addExplanationAndIncrementPos(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
+    void setExplanation(std::vector<uchar>::iterator &pos, int len, KindOfData k, Understanding u, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
+    void addMoreExplanation(int pos, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
     void addMoreExplanation(int pos, std::string json);
     void addIXMLExplanation(int pos, const char *ixml_parse);
 
     // Add an explanation of data inside manufacturer specific data.
-    void addSpecialExplanation(int offset, int len, KindOfData k, Understanding u, const char* fmt, ...);
+    void addSpecialExplanation(int offset, int len, KindOfData k, Understanding u, const char* fmt, ...) __attribute__((format(printf, 6, 7)));
     void explainParse(std::string intro, int from);
     std::string analyzeParse(OutputFormat o, int *content_length, int *understood_content_length);
 
@@ -552,10 +567,12 @@ private:
     bool parse_TPL_72(std::vector<uchar>::iterator &pos);
     bool parse_TPL_73(std::vector<uchar>::iterator &pos);
     bool parse_TPL_78(std::vector<uchar>::iterator &pos);
+    bool checkCompactFrameCRC(uint16_t expected_crc, uint16_t calculated_crc);
     bool parse_TPL_79(std::vector<uchar>::iterator &pos);
     bool parse_TPL_7A(std::vector<uchar>::iterator &pos);
     bool parse_TPL_7B(std::vector<uchar>::iterator &pos);
     bool alreadyDecryptedCBC(std::vector<uchar>::iterator &pos);
+    bool stillEncryptedCBC(std::vector<uchar>::iterator pos);
     bool potentiallyDecrypt(std::vector<uchar>::iterator &pos);
     bool parseTPLConfig(std::vector<uchar>::iterator &pos);
     static std::string toStringFromELLSN(int sn);
@@ -638,6 +655,9 @@ struct BusDevice
     // Set a regular interval for resetting the wmbus device.
     // Default is once ever 24 hours.
     virtual void setResetInterval(int seconds) = 0;
+    // How long a reset waits for the closed device to shut down before reopening it.
+    // Default 3000 ms for a real dongle, the tests set it to 0.
+    virtual void setResetShutdownDelay(int milliseconds) = 0;
     // Close this device.
     virtual void close() = 0;
     // Remember how this device was detected.
@@ -674,6 +694,9 @@ std::shared_ptr<BusDevice> openAMB8465(Detected detected,
 std::shared_ptr<BusDevice> openAMB3665(Detected detected,
                                   std::shared_ptr<SerialCommunicationManager> manager,
                                   std::shared_ptr<SerialDevice> serial_override);
+std::shared_ptr<BusDevice> openMETISE(Detected detected,
+                             std::shared_ptr<SerialCommunicationManager> manager,
+                             std::shared_ptr<SerialDevice> serial_override);
 std::shared_ptr<BusDevice> openRawTTY(Detected detected,
                              std::shared_ptr<SerialCommunicationManager> manager,
                              std::shared_ptr<SerialDevice> serial_override);
@@ -700,6 +723,9 @@ std::shared_ptr<BusDevice> openRTL433(Detected detected,
                              std::shared_ptr<SerialCommunicationManager> manager,
                              std::shared_ptr<SerialDevice> serial_override);
 std::shared_ptr<BusDevice> openCUL(Detected detected,
+                          std::shared_ptr<SerialCommunicationManager> manager,
+                          std::shared_ptr<SerialDevice> serial_override);
+std::shared_ptr<BusDevice> openEFR32(Detected detected,
                           std::shared_ptr<SerialCommunicationManager> manager,
                           std::shared_ptr<SerialDevice> serial_override);
 std::shared_ptr<BusDevice> openSocket(Detected detected,
@@ -738,6 +764,10 @@ std::string decodeTPLStatusByteNoMfct(uchar sts);
 std::string decodeTPLStatusByteWithMfct(uchar sts, Translate::Lookup &lookup);
 
 int difLenBytes(int dif);
+// Number of data bytes announced by the LVAR byte after a variable length dif, -1 if reserved.
+int lvarLenBytes(int lvar);
+// The encoding the LVAR byte announces: text, bcd, negative_bcd, binary or reserved.
+const char *lvarType(int lvar);
 MeasurementType difMeasurementType(int dif);
 
 std::string measurementTypeName(MeasurementType mt);
@@ -764,9 +794,11 @@ AccessCheck detectAUTO(Detected *detected, std::shared_ptr<SerialCommunicationMa
 AccessCheck detectAMB8465AMB3665(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 //AccessCheck detectAMB3665(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectCUL(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
+AccessCheck detectEFR32(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectD1TC(Detected *detected, std::shared_ptr<SerialCommunicationManager> manager);
 AccessCheck detectIM871AIM170A(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectIU891A(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
+AccessCheck detectMETISE(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectIU880B(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectRAWTTY(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);
 AccessCheck detectMBUS(Detected *detected, std::shared_ptr<SerialCommunicationManager> handler);

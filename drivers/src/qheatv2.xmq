@@ -7,6 +7,9 @@ driver {
     transform_payload = try_qundis_decode
     detect {
         mvt = QDS,23,04
+        mvt = QDS,3f,04
+        mvt = LSE,23,0c
+        mvt = LSE,1a,0c
         mvt = QDS,23,37
         mvt = QDS,3c,04
         mvt = QDS,3c,37
@@ -19,6 +22,7 @@ driver {
         mvt = QDS,48,04
         mvt = QDS,48,37
         mvt = QDS,3f,37
+        mvt = QDS,48,0c
         mvt = LSE,23,04
         mvt = LSE,23,37
         mvt = LSE,3e,04
@@ -29,16 +33,59 @@ driver {
         mvt = LSE,47,37
         mvt = LSE,48,04
         mvt = LSE,48,37
+        mvt = LSE,1a,04
     }
     library {
         use = meter_datetime
         use = enhanced_id
         use = fabrication_no
     }
+    flags {
+        flag {
+            name = NO_FLOW
+            info = 'There is no flow.'
+        }
+        flag {
+            name = SUPPLY_SENSOR_INTERRUPTED
+            info = 'The supply temperature sensor is interrupted.'
+        }
+        flag {
+            name = RETURN_SENSOR_INTERRUPTED
+            info = 'The return temperature sensor is interrupted.'
+        }
+        flag {
+            name = TEMPERATURE_ELECTRONICS_ERROR
+            info = 'The temperature measuring electronics are faulty.'
+        }
+        flag {
+            name = BATTERY_VOLTAGE_ERROR
+            info = 'The battery voltage is too low.'
+        }
+        flag {
+            name = SHORT_CIRCUIT_SUPPLY_SENSOR
+            info = 'The supply temperature sensor is short circuited.'
+        }
+        flag {
+            name = SHORT_CIRCUIT_RETURN_SENSOR
+            info = 'The return temperature sensor is short circuited.'
+        }
+        flag {
+            name = MEMORY_ERROR
+            info = 'The memory of the meter is faulty.'
+        }
+        flag {
+            name = SABOTAGE
+            info = 'Tampering with the meter has been detected.'
+        }
+        flag {
+            name = ELECTRONICS_ERROR
+            info = 'The electronics of the meter are faulty.'
+        }
+    }
     fields {
         field {
             name       = status
-            quantity   = Text
+            quantity   = Flags
             info       = 'Status and error flags'
             attributes = STATUS,INCLUDE_TPL_STATUS
             match {
@@ -436,6 +483,42 @@ driver {
             telegram = 2e4465B24509256723047aa20000000c05035612004c0520131100426c3f3c326cffff046d12014a330c7834980437
             json     = '{"_": "telegram","fabrication_no": "37049834","id": "67250945","media": "heat","driver": "qheatv2","device_error_date": null,"meter_datetime": "2026-03-10 01:18","name": "QH","status": "OK","target_year_date": "2025-12-31","target_year_kwh": 11132,"timestamp": "1111-11-11T11:11:11Z","total_kwh": 12560.3}'
             fields   = 'QH;67250945;OK;12560.3;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'Heat qheatv2 66415051 NOKEY'
+            comment  = 'Siemens WFM503 with Qundis WFZ16 radio LSE,1a,04'
+            telegram = 334465b2515041661a047a3e000000046d08121b3c0c0572051500426cff2c4c0570901200326cffff02fd1700000c7828898956
+            json     = '{"_":"telegram","media":"heat","driver":"qheatv2","name":"Heat","id":"66415051","device_error_date":null,"target_year_kwh":12907,"target_year_date":"2023-12-31","total_kwh":15057.2,"fabrication_no":"56898928","meter_datetime":"2024-12-27 18:08","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Heat;66415051;OK;15057.2;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'HeatInlet qheatv2 66057393 NOKEY'
+            comment  = 'Siemens WFC36 heat volume at inlet LSE,1a,0c'
+            telegram = 334465b2937305661a0c7afb000000046d160ced2b0c0542230300426cdf2c4c0580210300326cffff02fd1700000c7834989959
+            json     = '{"_":"telegram","media":"heat volume at inlet","driver":"qheatv2","name":"HeatInlet","id":"66057393","device_error_date":null,"target_year_kwh":3218,"target_year_date":"2022-12-31","total_kwh":3234.2,"fabrication_no":"59999834","meter_datetime":"2023-11-13 12:22","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'HeatInlet;66057393;OK;3234.2;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'WFC36 qheatv2 66057373 NOKEY'
+            comment  = 'Siemens WFC36 LSE,23,0c'
+            telegram = 2e4465b273730566230c7abf0000000c05965135004c0520123400426cff2c326cffff046d1d0910340c7894180337
+            json     = '{"_":"telegram","media":"heat volume at inlet","driver":"qheatv2","name":"WFC36","id":"66057373","device_error_date":null,"target_year_kwh":34122,"target_year_date":"2023-12-31","total_kwh":35519.6,"fabrication_no":"37031894","meter_datetime":"2024-04-16 09:29","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'WFC36;66057373;OK;35519.6;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'QHeat5 qheatv2 68388674 NOKEY'
+            comment  = 'Qundis Q heat 5.5 QDS,3f,04 behind a QDS,3f,37 radio'
+            telegram = 45449344748638683f37727486386893443f04b00020252f2f0c06622800004c0653160000426c3f3ccc080604240000c2086c5f312f2f02fd170000326cffff046d39145632
+            json     = '{"_":"telegram","media":"heat","driver":"qheatv2","name":"QHeat5","id":"68388674","device_error_date":null,"target_kwh":2404,"target_date":"2026-01-31","target_year_kwh":1653,"target_year_date":"2025-12-31","total_kwh":2862,"meter_datetime":"2026-02-22 20:57","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'QHeat5;68388674;OK;2862;1111-11-11 11:11.11'
+        }
+        test {
+            args        = 'QQC auto 11111111 NOKEY'
+            auto_detect = false
+            comment     = 'Q heat 5.5 behind a radio converter, tpl type is 0x0c. Uses auto since the auto_detect check also accepts the dll mvt.'
+            telegram    = 4144934411111111483772111111119344480cce0000200c0d100604004c0d00000000426cffffcc080d29120100c2086c5f3702fd170000326cffff046d2a105538
+            json        = '{"_": "telegram","device_error_date":null,"id": "11111111","media": "heat volume at inlet","driver": "qheatv2","meter_datetime": "2026-08-21 16:42","name": "QQC","status": "OK","target_date": "2026-07-31","target_kwh":311.916667,"target_year_date":null,"target_year_kwh": 0,"timestamp": "1111-11-11T11:11:11Z","total_kwh":1128.055556}'
+            fields      = 'QQC;11111111;OK;1128.055556;1111-11-11 11:11.11'
         }
     }
 }

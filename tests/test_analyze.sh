@@ -5,6 +5,7 @@
 PROG="$1"
 TEST=testoutput
 mkdir -p $TEST
+RC=0
 
 performCheck() {
 if [ "$?" = "0" ]
@@ -16,6 +17,8 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
+        RC=1
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_response.txt
@@ -23,6 +26,7 @@ then
     fi
 else
     printERROR "$TESTNAME $0"
+    RC=1
     echo "wmbusmeters returned error code: $?"
     cat $TEST/test_output.txt
 fi
@@ -151,9 +155,9 @@ TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 Auto driver    : kamwater
-Similar driver : unknown 00/00
-Using driver   : kamwater 00/00
-000   : 2a length (42 bytes)(OK)(OK)
+Similar driver : kamwater 12/12
+Using driver   : kamwater 12/12
+000   : 2a length (42 bytes)(OK)
 001   : 44 dll-c (from meter SND_NR)
 002   : 2d2c dll-mfct (KAM)
 004   : 99873476 dll-id (76348799)
@@ -216,9 +220,9 @@ TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 Auto driver    : kamwater
-Similar driver : unknown 00/00
-Using driver   : kamwater 00/00
-000   : 23 length (35 bytes)(OK)(OK)
+Similar driver : kamwater 12/12
+Using driver   : kamwater 12/12
+000   : 23 length (35 bytes)(OK)
 001   : 44 dll-c (from meter SND_NR)
 002   : 2d2c dll-mfct (KAM)
 004   : 99873476 dll-id (76348799)
@@ -231,7 +235,7 @@ Using driver   : kamwater 00/00
 017   : c33d payload crc (calculated c33d OK)
 019   : 79 tpl-ci-field (EN 13757-3 Application Layer with Compact frame (no tplh))
 020   : eda8 format signature
-022   : e475 data crc
+022   : e475 data crc (calculated e475 OK)
 024 C!: 7100 ("status16":"DRY") ("current_status":"DRY") ("time_dry":"22-31 days") ("time_reversed":"") ("time_leaking":"") ("time_bursting":"")
 026 C!: 09190000 ("total_m3":6.409)
 030 C!: 09190000 ("target_m3":6.409)
@@ -262,3 +266,5 @@ EOF
 $PROG --analyze=28F64A24988064A079AA2C807D6102AE 23442D2C998734761B168D20983081B2227A6FA1F10E1B79B5EB4B17E81F930E937EE06C > $TEST/test_output.txt 2>&1
 
 performCheck
+
+exit $RC

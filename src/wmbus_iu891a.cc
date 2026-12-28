@@ -94,7 +94,7 @@ struct WMBusAddressInfo_IU891A
         int i = 0;
         mfct = bytes[i] << 8 | bytes[i+1];
         i += 2;
-        id = bytes[i]<<24|bytes[i+1]<<16|bytes[i+1]<<8|bytes[i+3];
+        id = bytes[i]<<24|bytes[i+1]<<16|bytes[i+2]<<8|bytes[i+3];
         i+=4;
         version = bytes[i++];
         type = bytes[i++];
@@ -325,15 +325,17 @@ shared_ptr<BusDevice> openIU891A(BusDeviceType type, Detected detected, shared_p
 {
     string bus_alias = detected.specified_device.bus_alias;
     string device_file = detected.found_file;
-    assert(device_file != "");
+    int bps = 115200;
     if (serial_override)
     {
+        if (!serial_override->setSerialSettings(bps, PARITY::NONE)) return nullptr;
         WMBusIU891A *imp = new WMBusIU891A(type, bus_alias, serial_override, manager);
         imp->markAsNoLongerSerial();
         return shared_ptr<BusDevice>(imp);
     }
 
-    auto serial = manager->createSerialDeviceTTY(device_file.c_str(), 115200, PARITY::NONE, "iu891a");
+    assert(device_file != "");
+    auto serial = manager->createSerialDeviceTTY(device_file.c_str(), bps, PARITY::NONE, "iu891a");
     WMBusIU891A *imp = new WMBusIU891A(type, bus_alias, serial, manager);
     return shared_ptr<BusDevice>(imp);
 }
@@ -402,7 +404,7 @@ string WMBusIU891A::getDeviceUniqueId()
 
     cached_device_unique_id_ = tostrprintf("%08x", device_info_.uid);
 
-    verbose("(im871a) got device unique id %s\n", cached_device_unique_id_.c_str());
+    verbose("(iu891a) got device unique id %s\n", cached_device_unique_id_.c_str());
 
     return cached_device_unique_id_;
 }
@@ -488,7 +490,7 @@ bool WMBusIU891A::deviceSetLinkModes(LinkModeSet lms)
     if (!canSetLinkModes(lms))
     {
         string modes = lms.hr();
-        error(EXIT_BUS_DEVICE_ERROR, "(iu871a) setting link mode(s) %s is not supported for iu891a\n", modes.c_str());
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(iu891a) setting link mode(s) %s is not supported for iu891a\n", modes.c_str());
     }
 
     LOCK_WMBUS_EXECUTING_COMMAND(set_link_modes);
@@ -503,13 +505,14 @@ bool WMBusIU891A::deviceSetLinkModes(LinkModeSet lms)
     buildRequest(SAP_WMBUSGW_ID, WMBUSGW_SET_ACTIVE_CONFIGURATION_REQ, body, request);
 
     verbose("(iu891a) set config\n");
+    expectResponse(WMBUSGW_SET_ACTIVE_CONFIGURATION_RSP);
     bool sent = serial()->send(request);
     if (!sent) return false;
 
     bool ok = waitForResponse(WMBUSGW_SET_ACTIVE_CONFIGURATION_RSP);
     if (!ok) return false; // timeout
 
-    verbose("(iu871a) set config to set link mode %02x\n", body[0]);
+    verbose("(iu891a) set config to set link mode %02x\n", body[0]);
 
     return true;
 }
@@ -701,6 +704,7 @@ bool WMBusIU891A::getDeviceInfo()
     buildRequest(SAP_DEVMGMT_ID, DEVMGMT_MSG_GET_DEVICE_INFO_REQ, body, request);
 
     verbose("(iu891a) get device info\n");
+    expectResponse(DEVMGMT_MSG_GET_DEVICE_INFO_RSP);
     bool sent = serial()->send(request);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -717,6 +721,7 @@ bool WMBusIU891A::getDeviceInfo()
     buildRequest(SAP_WMBUSGW_ID, WMBUSGW_GET_WMBUS_ADDRESS_REQ, body, request);
 
     verbose("(iu891a) get wmbus address\n");
+    expectResponse(WMBUSGW_GET_WMBUS_ADDRESS_RSP);
     sent = serial()->send(request);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -744,6 +749,7 @@ bool WMBusIU891A::getConfig()
     buildRequest(SAP_WMBUSGW_ID, WMBUSGW_GET_ACTIVE_CONFIGURATION_REQ, body, request);
 
     verbose("(iu891a) get config\n");
+    expectResponse(WMBUSGW_GET_ACTIVE_CONFIGURATION_RSP);
     bool sent = serial()->send(request);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -837,7 +843,7 @@ AccessCheck detectIU891A(Detected *detected, shared_ptr<SerialCommunicationManag
             debug("(iu891a) detection gives up reading device info\n");
             break; // Give up.
         }
-        debug("(iu891a) skipping frame frame_length=%d status=%s endpoint_id=%d msg_id=%d\n",
+        debug("(iu891a) skipping frame frame_length=%zu status=%s endpoint_id=%d msg_id=%d\n",
               frame_length, toString(status), endpoint_id, msg_id);
 
         if (status != PartialFrame && frame_length > 0)

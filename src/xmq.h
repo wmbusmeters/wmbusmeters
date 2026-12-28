@@ -39,9 +39,33 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef XMQ_H
 #define XMQ_H
 
-// #define XMQ_NO_XMQ_PRINTING
-// #define XMQ_NO_LIBXML
-// #define XMQ_NO_JSON
+// Parts of the implementation can be excluded when building libxmq (eg -DXMQ_NO_JSON), to
+// harden a build by leaving out code that is not needed (and to make it smaller). The api
+// functions of an excluded part remain, they return XMQ_ERROR_EXCLUDED_FROM_BUILD (or fail
+// like an error of that part), the rest of its implementation is not compiled in, so no
+// input can reach it. xmqFeatures() (xmq --features) lists the parts that are compiled in.
+// #define XMQ_NO_XMQ_PRINTING  No printing as xmq/htmq, nor rendering (render-terminal/html/tex).
+// #define XMQ_NO_JSON          No json parsing and printing.
+// #define XMQ_NO_YAML          No yaml parsing and printing.
+// #define XMQ_NO_LIBXSLT       No xslt (xmqCompileXslt, xmqTransform...).
+// #define XMQ_NO_XSD           No xsd validation (xmqCompileXsd, xmqValidate...).
+// #define XMQ_NO_IXML          No ixml (the yaep engine, ixml grammars, xmqParseBufferWithIXML...).
+// #define XMQ_NO_HTML          No html parsing and printing (also not the xslt html output method),
+//                              htmq and render-html are xmq and are not affected.
+// #define XMQ_NO_XPATH31       No XPath 3.1 (the expression parser, the command select3), nor XSLT 3.0.
+// #define XMQ_NO_XSLT30        No XSLT 3.0, only stylesheets of version 1.0 and 1.1 can be used.
+
+// The functions that create something or parse return an XMQStatus that must be checked, the
+// compiler warns when it is dropped. The result is given through an out-parameter, see doc/C_API.md.
+#if defined(__cplusplus) && __cplusplus >= 201703L
+#define XMQ_NODISCARD [[nodiscard]]
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
+#define XMQ_NODISCARD [[nodiscard]]
+#elif defined(__GNUC__) || defined(__clang__)
+#define XMQ_NODISCARD __attribute__((warn_unused_result))
+#else
+#define XMQ_NODISCARD
+#endif
 
 #define _hideLBfromEditor {
 #define _hideRBfromEditor }
@@ -57,6 +81,12 @@ extern "C" _hideLBfromEditor
 #include<stdbool.h>
 #include<stdlib.h>
 #include<stdint.h>
+
+// libxmq is built with -fvisibility=hidden, only the functions declared here are exported
+// from libxmq.so. The internal functions of the library stay hidden.
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility push(default)
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////// TYPES and STRUCTURES ///////////////////////////////////////////////////////
@@ -139,7 +169,9 @@ typedef enum
     /** Content is text. */
     XMQ_CONTENT_TEXT = 8,
     /** Cline content looks like: xpath="c-escaped string" */
-    XMQ_CONTENT_CLINES = 9
+    XMQ_CONTENT_CLINES = 9,
+    /** Content is YAML. */
+    XMQ_CONTENT_YAML = 10
 } XMQContentType;
 
 /**
@@ -194,10 +226,15 @@ typedef enum
     XMQ_FLAG_NOMERGE = 8,
     /** When ixml parse is ambiguous generate all parses. */
     XMQ_FLAG_IXML_ALL_PARSES = 16,
-    /** When ixml parse fails, try to recover. */
+    /** Recover from a failed ixml parse with the %error rules of the grammar (D106): parse again
+        where %error skips as few characters as possible. Without it %error never matches. */
     XMQ_FLAG_IXML_TRY_TO_RECOVER = 32,
     /** If the ixml parse fails generate an empty document and no errors. */
     XMQ_FLAG_IXML_FAIL_SILENT = 64,
+    /** Record a trace of the ixml parse (the grammar, the Earley items and the tree), see xmqTakeIXMLTrace. */
+    XMQ_FLAG_IXML_TRACE = 128,
+    /** Find what could follow the input, for completion, see xmqTakeIXMLCompletions. */
+    XMQ_FLAG_IXML_COMPLETE = 256,
 } XMQFlagBits;
 
 /**
@@ -230,6 +267,8 @@ typedef enum XMQColorName {
     XMQ_COLOR_UW,
     /** Override xls prefixed element names with this color. */
     XMQ_COLOR_XLS,
+    /** Embedded xml, eg <b>x</b> inside xmq. */
+    XMQ_COLOR_XML,
 } XMQColorName;
 
 /**
@@ -249,17 +288,11 @@ typedef enum
 } XMQMoveTo;
 
 /**
-    The xmq parser invokes the reader to fetch more data.
-    The reader is resonsible for storing data in the buffer (start <= i < stop)
-    and return the number of bytes stored.
-
-    The reader_state is provided from the
+    A reader that the xmq parser invokes to fetch more data. The read function stores
+    data in the buffer (start <= i < stop) and returns the number of bytes stored,
+    at most stop-start.
 
     You can create your own reader with a function that takes a pointer to the reader state.
-    Returns the number of bytes stored in buffer, maximum stored is stop-start.
-
-    @param reader_state points to the reader state
-    @param read invoked with the reader state and where to store input data.
 */
 struct XMQReader
 {
@@ -293,25 +326,6 @@ struct XMQWriter
     XMQWrite write;
 };
 typedef struct XMQWriter XMQWriter;
-
-/**
-    The XMQProceed is used to proceed or stop when iterating over xmq nodes.
-*/
-typedef enum
-{
-    /** Return XMQ_CONTINUE to continue iterating over xmq nodes. */
-    XMQ_CONTINUE,
-    /** Return XMQ_STOP to stop iterating. */
-    XMQ_STOP,
-} XMQProceed;
-
-/**
-    XMQNodeCallback: The function type which is called by foreach functions.
-    @doc: The document being processed.
-    @node: The node triggering the callback.
-    @user_data: The user data supplied to for_each.
-*/
-typedef XMQProceed (*XMQNodeCallback)(XMQDoc *doc, XMQNode *node, void *user_data);
 
 /**
     The xmq functions return OK or error values using the XMQStatus.
@@ -390,46 +404,43 @@ typedef enum
     XMQ_ERROR_BAD_RANGE = 35,
     /** Invalid enums provided or other bad input to functions. */
     XMQ_ERROR_BAD_VALUE = 36,
+    /** An embedded xml fragment inside an xmq document is not closed. */
+    XMQ_ERROR_XML_FRAGMENT_NOT_CLOSED = 37,
+    /** An entity could not be expanded: a loop, too deep nesting, too large expansion or malformed replacement text. */
+    XMQ_ERROR_ENTITY_EXPANSION = 38,
+    /** The input is not valid UTF-8. */
+    XMQ_ERROR_INVALID_UTF8 = 39,
+    /** The elements, objects or arrays are nested deeper than XMQ_MAX_NESTING_DEPTH. */
+    XMQ_ERROR_TOO_DEEP = 40,
     /** The ixml grammar cannot be parsed. */
     XMQ_ERROR_IXML_SYNTAX_ERROR = 50,
+    /** The xslt stylesheet cannot be compiled. */
+    XMQ_ERROR_XSLT_COMPILE = 60,
+    /** The xslt transformation failed. */
+    XMQ_ERROR_XSLT_TRANSFORM = 61,
+    /** The xsd schema cannot be compiled. */
+    XMQ_ERROR_XSD_COMPILE = 62,
+    /** The document is not valid according to the xsd schema. */
+    XMQ_ERROR_XSD_INVALID = 63,
+    /** The feature was excluded when libxmq was built (eg XMQ_NO_JSON). */
+    XMQ_ERROR_EXCLUDED_FROM_BUILD = 64,
+    /** The xpath expression cannot be compiled or evaluated. */
+    XMQ_ERROR_XPATH = 65,
+    /** The node has no declaration of the namespace with that prefix (xmqChangePrefix). */
+    XMQ_ERROR_NAMESPACE_NOT_FOUND = 66,
+    /** A file cannot be opened for writing (xmqSetupPrintFile). */
+    XMQ_ERROR_CANNOT_WRITE_FILE = 67,
+    /** The document cannot be canonicalized (xmqSetCanonical), eg it has a relative namespace uri. */
+    XMQ_ERROR_C14N = 68,
+    /** Nothing matches the xpath of a getter (xmqGetString etc). */
+    XMQ_ERROR_NOT_FOUND = 69,
+    /** More than one node matches the xpath of a getter (xmqGetString etc). */
+    XMQ_ERROR_TOO_MANY = 70,
+    /** The content found by a getter cannot be decoded into the type, eg 12abc for xmqGetInt. */
+    XMQ_ERROR_DECODING = 71,
     /** Warning, when parse succeeds, but it seems there is a mistake. */
     XMQ_WARNING_QUOTES_NEEDED = 1000
 } XMQStatus;
-
-struct XMQReturnDoc
-{
-    XMQStatus status;
-    XMQDoc    *doc;
-};
-typedef struct XMQReturnDoc XMQReturnDoc;
-
-struct XMQReturnNode
-{
-    XMQStatus status;
-    XMQNode   *node;
-};
-typedef struct XMQReturnNode XMQReturnNode;
-
-struct XMQReturnAttr
-{
-    XMQStatus status;
-    XMQAttr   *attr;
-};
-typedef struct XMQReturnAttr XMQReturnAttr;
-
-struct XMQReturnString
-{
-    XMQStatus status;
-    char *string;
-};
-typedef struct XMQReturnString XMQReturnString;
-
-struct XMQReturnConstString
-{
-    XMQStatus status;
-    const char *string;
-};
-typedef struct XMQReturnConstString XMQReturnConstString;
 
 /**
     When loading xmq/xml/json as a config file, the content is parsed and decoded
@@ -485,14 +496,24 @@ typedef enum
 
 } XMQCoreType;
 
+/**
+    Opaque structure with the settings used to generate single line xmq for logging,
+    see xmqNewLineConfig and xmqLinePrintf.
+*/
 typedef struct XMQLineConfig XMQLineConfig;
 
 typedef struct XMQAddAttr XMQAddAttr;
+/**
+    An attribute to add, a name and a value, see XMQ_ATTRS.
+*/
 struct XMQAddAttr {
     const char *name;
     const char *value;
 };
 
+/**
+    A list of attributes to add, created with XMQ_ATTRS.
+*/
 typedef struct XMQAttrList XMQAttrList;
 struct XMQAttrList {
     const XMQAddAttr *array;
@@ -501,6 +522,10 @@ struct XMQAttrList {
 
 #ifndef __cplusplus
 
+/**
+    Create an XMQAttrList from name value pairs, for xmqAddElementWithAttrs and
+    xmqAddKeyValueWithAttrs, eg XMQ_ATTRS( { "id", "123" }, { "class", "info" } ).
+*/
 #define XMQ_ATTRS(...) \
     ((XMQAttrList) { \
         (XMQAddAttr[]) { __VA_ARGS__ }, \
@@ -531,177 +556,205 @@ xmqAttrs(std::initializer_list<XMQAddAttr> attrs)
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
-    Detect the content type xmq/xml/html/json by examining a few leading
-    non-whitespace words/characters.
+   Detect the content type xmq/xml/html/json by examining a few leading
+   non-whitespace words/characters.
 
-    @param start Points to first byte of buffer to scan for content type.
-    @param stop Points to byte after buffer.
- */
+   @param start Points to the first byte of the buffer to scan.
+   @param stop Points to the byte after the buffer.
+   @return The detected content type, XMQ_CONTENT_UNKNOWN if it could not be detected.
+*/
 XMQContentType xmqDetectContentType(const char *start, const char *stop);
 
 /**
-   xmqParseErrorToString:
-   @e: Translate this error to a human readable string.
+   Translate an error code to a human readable string.
+
+   @param e The error code.
+   @return A static string describing the error.
 */
 const char *xmqParseErrorToString(XMQStatus e);
 
 /**
-    xmqNewParseCallbacks:
+   Allocate an empty parse callbacks structure. All callbacks are NULL and none will be called.
 
-    Allocate an empty XMQParseCallback structure. All callbacks are NULL and none will be called.
+   @param callbacks Receives the new callbacks, free them with xmqFreeParseCallbacks. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if callbacks is NULL.
 */
-XMQParseCallbacks *xmqNewParseCallbacks();
+XMQ_NODISCARD XMQStatus xmqNewParseCallbacks(XMQParseCallbacks **callbacks);
 
 /**
-    xmqFreeParseCallbacks:
+   Free the parse callbacks structure.
 
-    Free the XMQParseCallback structure.
+   @param cb The callbacks to free, or NULL.
 */
 void xmqFreeParseCallbacks(XMQParseCallbacks *cb);
 
 /**
-    xmqSetupParseCallbacksColorizeTokens:
+   Set up the callbacks to colorize xmq input, without building a parse tree.
 
-    Used to colorize xmq input, without building a parse tree.
+   @param state The callbacks to set up.
+   @param render_format The format to colorize for, eg terminal or html.
 */
 void xmqSetupParseCallbacksColorizeTokens(XMQParseCallbacks *state, XMQRenderFormat render_format);
 
 /**
-    xmqSetupParseCallbacksDebugTokens:
+   Set up the callbacks to print the location and type of each token, for debugging.
 
-    Used to debug location, type of tokens.
+   @param state The callbacks to set up.
 */
 void xmqSetupParseCallbacksDebugTokens(XMQParseCallbacks *state);
 
 /**
-    xmqSetupParseCallbacksDebugContent:
+   Set up the callbacks to print the decoded content of each token, for debugging.
 
-    Used debug the decoded content.
+   @param state The callbacks to set up.
 */
 void xmqSetupParseCallbacksDebugContent(XMQParseCallbacks *state);
 
-/** Parse a buffer with xmq content. */
+/**
+   Tokenize a buffer with xmq content, invoking the callbacks of the parse state for each token.
+
+   @param state The parse state with the callbacks.
+   @param start Points to the first byte of the buffer.
+   @param stop Points to the byte after the buffer.
+   @return True if the buffer was tokenized without errors.
+*/
 bool xmqTokenizeBuffer(XMQParseState *state, const char *start, const char *stop);
 
-/** Parse a file with xmq content. */
+/**
+   Tokenize a file with xmq content, invoking the callbacks of the parse state for each token.
+
+   @param state The parse state with the callbacks.
+   @param file The file to tokenize.
+   @return True if the file was tokenized without errors.
+*/
 bool xmqTokenizeFile(XMQParseState *state, const char *file);
 
-/** Parse a file descriptor with xmq content. */
+/**
+   Tokenize xmq content read from a file descriptor, until its end. The descriptor is not
+   closed.
+
+   @param state The parse state with the callbacks.
+   @param fd The file descriptor to read from.
+   @return True if the content was tokenized without errors.
+*/
 bool xmqTokenizeFileDescriptor(XMQParseState *state, int fd);
 
 /**
-    xmqNewParseState:
-    @callbacks: these callbacks will be invoked for each token.
-    @settings: these settings are available to the callbacks.
+   Create a parse state, used to tokenize xmq with your own callbacks.
+   The output settings can be referenced from the callbacks, for example when colorizing.
 
-    Now prepare a parse state that is used to actually parse an xmq file.
-    The print settings can be referenced from the callbacks for example when tokenizing.
+   @param callbacks The callbacks invoked for each token, set up first, eg with
+                    xmqSetupParseCallbacksColorizeTokens.
+   @param settings The settings available to the callbacks.
+   @param state Receives the new parse state, free it with xmqFreeParseState. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL or the
+           callbacks are not set up.
 */
-XMQParseState *xmqNewParseState(XMQParseCallbacks *callbacks, XMQOutputSettings *settings);
+XMQ_NODISCARD XMQStatus xmqNewParseState(XMQParseCallbacks *callbacks, XMQOutputSettings *settings, XMQParseState **state);
 
 /**
-    xmqFreeParseState:
+   Free the parse state.
 
-    Free the memory allocated for the state.
+   @param state The parse state to free.
 */
 void xmqFreeParseState(XMQParseState *state);
 
 /**
-    xmqSetStateSourceName:
-    @doq: Parser which source file name should be set.
-    @source_name: The document source location.
+   Set the source name used in the error messages when parsing fails.
+   The source name is often the file name, but can be "-" for stdin or anything you like.
 
-    Set the source name to make error message more readable when parsing fails.
-    The source name is often the file name, but can be "-" for stdin or anything you like.
+   @param state The parse state.
+   @param source_name The source name.
 */
 void xmqSetStateSourceName(XMQParseState *state, const char *source_name);
 
 /**
-    xmqStateErrno:
-    @state: the parse state.
+   Get the error code of a failed parse.
 
-    If the parse fails then use this function to get the integer value of XMQStatus.
+   @param state The parse state.
+   @return The error as the integer value of an XMQStatus.
 */
 int xmqStateErrno(XMQParseState *state);
 
 /**
-    xmqStateErrorMsg:
-    @state: the parse state.
+   Get a message explaining why a parse failed.
 
-    If the parse fails then use this function to get a string explaining the error.
+   @param state The parse state.
+   @return The error message, owned by the parse state.
 */
 const char *xmqStateErrorMsg(XMQParseState *state);
 
 /**
-   xmqSetPrintAllParsesIXML:
-   @state: the parse state.
-   @all_parses: if true then generate all possible trees.
+   Set if all trees should be generated when an ixml parse is ambiguous.
 
-   If the parse is ambiguous generate all possible trees.
+   @param state The parse state.
+   @param all_parses If true generate all possible trees.
 */
 void xmqSetPrintAllParsesIXML(XMQParseState *state, bool all_parses);
 
 /**
-   xmqSetTryToRecoverIXML:
-   @state: the parse state.
-   @try_recover: if true then try to recover a failed parse.
+   Ignored, kept for compatibility: a grammar that uses the extension %error always
+   tries to recover from a failed parse, other grammars never do.
 
-   If the parse fails then try to recover. Default is to fail.
+   @param state The parse state.
+   @param try_recover Ignored.
 */
 void xmqSetTryToRecoverIXML(XMQParseState *state, bool try_recover);
 
 /**
-    Create an empty document object.
+   Create an empty document.
 
-    @return A return doc structure with status and doc pointer.
-    If status == XMQ_OK then doc pointer is valid.
-    If status == XMQ_ERROR_OOM the doc pointer is NULL.
+   @param doc Receives the document, NULL on failure. Free it with xmqFreeDoc.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if doc is NULL.
 */
-XMQReturnDoc xmqNewDoc();
+XMQ_NODISCARD XMQStatus xmqNewDoc(XMQDoc **doc);
 
 /**
-    Set the source name to make error message more readable when parsing fails.
-    The source name is often the file name, but can be "-" for stdin or anything you like.
+   Set the source name used in the error messages when parsing fails.
+   The source name is often the file name, but can be "-" for stdin or anything you like.
 
-    @param doq         Document for which the source should be named.
-    @param source_name The document source file name.
+   @param doq The document.
+   @param source_name The source name.
 */
 void xmqSetDocSourceName(XMQDoc *doq, const char *source_name);
 
 /**
-    xmqGetDocSourceName:
-    @doq: Document which source file name should be gotten.
+   Get the source name of the document, used in the error messages when parsing fails.
 
-    Returns the source name used to make error message more readable when parsing fails.
-    The source name is often the file name, but can be "-" for stdin or anything you like.
+   @param doq The document.
+   @return The source name, or NULL if none was set.
 */
 const char *xmqGetDocSourceName(XMQDoc *doq);
 
 /**
-    xmqGetOriginalContentType:
+   Get the content type (xmq, htmq, xml, html, json, text...) that the document was parsed from.
 
-    If available, return the original content type (xmq/htmq/xml/html/json/text) of this document.
+   @param doq The document.
+   @return The original content type, if available.
 */
 XMQContentType xmqGetOriginalContentType(XMQDoc *doq);
 
 /**
-    xmqGetOriginalSize:
+   Get the size of the content that the document was parsed from, ie the loaded file size.
 
-    If available, return the size of the original content, ie the loaded file size.
+   @param doq The document.
+   @return The original size in bytes, if available.
 */
 size_t xmqGetOriginalSize(XMQDoc *doq);
 
 /**
-    xmqSetOriginalSize:
+   Override the original size of the document.
 
-    Override the original size of the document.
+   @param doq The document.
+   @param size The size in bytes.
 */
 void xmqSetOriginalSize(XMQDoc *doq, size_t size);
 
 /**
-    xmqGetRootNode:
+   Get the root node, suitable as the relative node for xmqSelectRel.
 
-    Get root node suitable for xmqForeach.
+   @param doq The document.
+   @return The root node.
 */
 XMQNode *xmqGetRootNode(XMQDoc *doq);
 
@@ -714,6 +767,10 @@ typedef enum
 }
 NamespaceAction;
 
+/**
+    The namespace setting of a new element or attribute, created with
+    NS_NONE, NS_PARENT, NS_HERE(uri) or NS_ANCESTOR(uri).
+*/
 typedef struct XMQNS XMQNS;
 struct XMQNS {
     NamespaceAction action;
@@ -734,41 +791,48 @@ struct XMQNS {
 #define END_OF_ATTRS NULL
 
 /**
-    Set a doctype for the document.
+   Set the doctype of the document.
 
-    @doq The xmq document.
-    @type The name of the new element.
+   @param doq The document.
+   @param name The doctype name.
+   @return XMQ_OK if the doctype was set.
 
-    @code
-    xmqSetDocType(doc, "html");
-    @endcode
+   @code
+   xmqSetDocType(doc, "html");
+   @endcode
 */
 XMQStatus xmqSetDocType(XMQDoc *doq, const char *name);
 
 /**
     Create a new root element.
 
-    @doq The xmq document.
-    @name The name of the new element.
-    @ns The namespace setting.
+    @param doq The xmq document.
+    @param name The name of the new element.
+    @param ns The namespace setting.
+    @param node Receives the new element, or NULL if not needed. Set to NULL on failure.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
 
     @code
-    xmqAddElement(doc, p, "el", NS_NONE); // No namespace.
-    xmqAddElement(doc, p, "el", NS_HERE("urn:myapp:driver"));
-    xmqAddElement(doc, p, "el", NS_HERE("{drv}urn:myapp:driver"));
+    xmqAddRootElement(doc, "el", NS_NONE, &root); // No namespace.
+    xmqAddRootElement(doc, "el", NS_HERE("urn:myapp:driver"), &root);
+    xmqAddRootElement(doc, "el", NS_HERE("{drv}urn:myapp:driver"), &root);
     @endcode
 
     NS_ANCESTOR is not permitted for the root node.
 */
-XMQReturnNode xmqAddRootElement(XMQDoc *doq, const char *name, XMQNS ns);
+XMQStatus xmqAddRootElement(XMQDoc *doq, const char *name, XMQNS ns, XMQNode **node);
 
 /**
     Create a new element node below an existing element.
 
-    @doq The xmq document.
-    @parent The exiting element.
-    @name The name of the new element.
-    @ns The namespace setting.
+    @param doq The xmq document.
+    @param parent The existing element.
+    @param name The name of the new element.
+    @param ns The namespace setting.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+
+    The node builders come in pairs: xmqAddElement gives no node, xmqAddElementOut gives
+    the new element through its last parameter.
 
     @code
     xmqAddElement(doc, p, "el", NS_NONE); // No namespace.
@@ -776,33 +840,64 @@ XMQReturnNode xmqAddRootElement(XMQDoc *doq, const char *name, XMQNS ns);
     xmqAddElement(doc, p, "el", NS_HERE("urn:myapp:driver"));
     xmqAddElement(doc, p, "el", NS_HERE("{drv}urn:myapp:driver"));
     xmqAddElement(doc, p, "el", NS_ANCESTOR("urn:myapp:driver"));
-    xmqAddElement(doc, p, "el", NS_ANCESTOR("{drv}urn:myapp:driver"));
+    xmqAddElementOut(doc, p, "el", NS_ANCESTOR("{drv}urn:myapp:driver"), &el);
     @endcode
 */
-XMQReturnNode xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns);
+XMQStatus xmqAddElement(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns);
+
+/**
+    Create a new element node below an existing element and give it, see xmqAddElement.
+
+    @param doq The xmq document.
+    @param parent The existing element.
+    @param name The name of the new element.
+    @param ns The namespace setting.
+    @param node Receives the new element, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddElementOut(XMQDoc *doq, XMQNode *parent, const char *name, XMQNS ns, XMQNode **node);
 
 /**
     Create a new element node below an existing element with attributes.
 
-    @doq The xmq document.
-    @parent The exiting element.
-    @name The name of the new element.
-    @ns The namespace setting.
-    @attrs An array of attribute objects
-    @num_attrs How many attribute objects.
+    @param doq The xmq document.
+    @param parent The existing element.
+    @param name The name of the new element.
+    @param ns The namespace setting.
+    @param attrs The attributes, see XMQ_ATTRS.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
 
     @code
-    xmqAddElementWithAttrs(doc, p, "div", NS_PARENT,
-                           XMQ_ATTRS( { "id", "123" },
-                                      { "class", "info" } ));
+    xmqAddElementWithAttrsOut(doc, p, "div", NS_PARENT,
+                              XMQ_ATTRS( { "id", "123" },
+                                         { "class", "info" } ), &div);
     xmqAddElementWithAttrs(doc, p, "a", NS_PARENT, XMQ_ATTRS( { "href", "https://libxmq.org" } ));
     @endcode
 */
-XMQReturnNode xmqAddElementWithAttrs(XMQDoc *doq,
-                                     XMQNode *parent,
-                                     const char *name,
-                                     XMQNS ns,
-                                     XMQAttrList attrs);
+XMQStatus xmqAddElementWithAttrs(XMQDoc *doq,
+                                 XMQNode *parent,
+                                 const char *name,
+                                 XMQNS ns,
+                                 XMQAttrList attrs);
+
+/**
+    Create a new element node below an existing element with attributes and give it,
+    see xmqAddElementWithAttrs.
+
+    @param doq The xmq document.
+    @param parent The existing element.
+    @param name The name of the new element.
+    @param ns The namespace setting.
+    @param attrs The attributes, see XMQ_ATTRS.
+    @param node Receives the new element, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddElementWithAttrsOut(XMQDoc *doq,
+                                    XMQNode *parent,
+                                    const char *name,
+                                    XMQNS ns,
+                                    XMQAttrList attrs,
+                                    XMQNode **node);
 
 
 /**
@@ -810,13 +905,14 @@ XMQReturnNode xmqAddElementWithAttrs(XMQDoc *doq,
     document or between two documents. The element will carry its
     namespace with it.
 
-    @from_doq The xmq document to move from.
-    @from_parent The parent holding the element to be moved.
-    @element The element to be moved.
-    @to_doq The xmq document to move to, can be the same as from_doq.
-    @to_parent The new parent for the element.
-    @where Where to place the element below the new parent.
-    @sibling If where is in relation to a sibling, this is the sibling. Can be NULL if not needed.
+    @param from_doq The xmq document to move from.
+    @param from_parent The parent holding the element to be moved.
+    @param element The element to be moved.
+    @param to_doq The xmq document to move to, can be the same as from_doq.
+    @param to_parent The new parent for the element.
+    @param where Where to place the element below the new parent.
+    @param sibling If where is in relation to a sibling, this is the sibling. Can be NULL if not needed.
+    @return True if the element was moved.
 
     @code
     xmqMoveElement(doc, chapter1, page, chapter2, XMQ_POSITION_LAST, NULL);
@@ -834,483 +930,1340 @@ bool xmqMoveElement(XMQDoc *from_doq,
 /**
     Create a key value under an existing node.
 
-    @doq The xmq document.
-    @parent The parent in which the key value is created.
-    @key The key.
-    @value The value.
-    @ns The namespace setting.
+    @param doq The xmq document.
+    @param parent The parent in which the key value is created.
+    @param key The key.
+    @param value The value.
+    @param ns The namespace setting.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
 
     @code
     xmqAddKeyValue(doc, p, "price", "123", NS_PARENT);
     @endcode
 */
-XMQReturnNode xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns);
+XMQStatus xmqAddKeyValue(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns);
 
 /**
-    Create a key value with attributes under an existing node.
-
-    @doq The xmq document.
-    @parent The parent in which the key value is created.
-    @key The key.
-    @value The value.
-    @ns The namespace setting.
-    @attrs
-
-    @code
-    xmqAddKeyValueWithAttrs(doc, p, "p", "hello", NS_NONE, XMQ_ATTRS( { "id", "123" } ));
-    // <p id="123">hello</p>
-    @endcode
-*/
-XMQReturnNode xmqAddKeyValueWithAttrs(XMQDoc *doq,
-                                      XMQNode *parent,
-                                      const char *key,
-                                      const char *value,
-                                      XMQNS ns,
-                                      XMQAttrList attrs);
-
-/**
-    Create/update an attribute in an existing node.
-
-    @code
-    xmqAddElement(doc, p, "el", NS_NONE); // No namespace.
-    xmqAddElement(doc, p, "el", NS_PARENT); // Inherit parent namespace.
-    xmqAddElement(doc, p, "el", NS_ANCESTOR("urn:myapp:driver"));
-    xmqAddElement(doc, p, "el", NS_ANCESTOR("{drv}urn:myapp:driver"));
-    @endcode
-
-    NS_HERE is not permitted for an attribute.
-*/
-XMQReturnAttr xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns);
-
-/**
-    Add a prefixed namespace to a node. It must have a prefix since the default namespace
-    can only be assigned when the node is created. If the prefix is already taken an error is returned.
+    Create a key value under an existing node and give it, see xmqAddKeyValue.
 
     @param doq The xmq document.
-    @param node The node into which the namespace declaration is put.
-    @param ns_uri The new namespace uri.
-    @param prefix The desired prefix.
+    @param parent The parent in which the key value is created.
+    @param key The key.
+    @param value The value.
+    @param ns The namespace setting.
+    @param node Receives the new node, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddKeyValueOut(XMQDoc *doq, XMQNode *parent, const char *key, const char *value, XMQNS ns, XMQNode **node);
 
-    @return XMQ_OK if all ok.
+/**
+    Add text last in an existing node. If the last child of the node is
+    already a text node, then the text is appended to it.
+
+    @param doq The xmq document.
+    @param parent The node to add the text to.
+    @param text The text, utf8, does not need to be zero terminated.
+    @param len The number of bytes of the text.
+    @return XMQ_OK if the text was added.
 
     @code
-    xmqAddNamespace(doc, p, "el", NS_HERE("{drv}urn:myapp:driver"));
+    xmqAddText(doc, p, "hello", 5);
+    @endcode
+*/
+XMQStatus xmqAddText(XMQDoc *doq, XMQNode *parent, const char *text, size_t len);
+
+/**
+    Check if an element has an attribute (without a namespace).
+
+    @param node The element.
+    @param name The attribute name.
+    @return True if the attribute exists.
+*/
+bool xmqHasAttribute(XMQNode *node, const char *name);
+
+/**
+    A position at the end of the current content (children and attributes)
+    of a node, used by xmqWrapContent. Treat the members as opaque.
+*/
+struct XMQContentMark
+{
+    void *child; // The last child when the mark was taken.
+    size_t text_len; // Its length if it is a text node, later text may be merged into it.
+    void *attr; // The last attribute when the mark was taken.
+};
+typedef struct XMQContentMark XMQContentMark;
+
+/**
+    Mark the end of the current content of a node.
+
+    @param node The node.
+    @return The mark, to be given to xmqWrapContent.
+*/
+XMQContentMark xmqContentMark(XMQNode *node);
+
+/**
+    Move the content (children and attributes) added to the node after the
+    mark into a new element, which is added last to the node. The mark stays
+    valid, so wrapping again nests the elements:
+
+    @code
+    XMQContentMark m = xmqContentMark(e);
+    xmqAddText(doc, e, "1", 1);
+    xmqWrapContent(doc, e, m, "sum"); // e { sum = 1 }
+    xmqAddText(doc, e, "+2", 2);
+    xmqWrapContent(doc, e, m, "sum"); // e { sum { sum = 1 '+2' } }
     @endcode
 
-    Only NS_HERE is allowed.
+    This is used by generated parsers to build the left nested ixml tree of
+    left recursive rules.
+
+    @param doq The xmq document.
+    @param node The node.
+    @param mark The mark from xmqContentMark on the same node.
+    @param name The name of the new element.
+    @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or XMQ_ERROR_OOM.
+*/
+XMQStatus xmqWrapContent(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name);
+
+/**
+    Move the content added after the mark into a new element and give it, see xmqWrapContent.
+
+    @param doq The xmq document.
+    @param node The node.
+    @param mark The mark from xmqContentMark on the same node.
+    @param name The name of the new element.
+    @param element Receives the new element, must not be NULL. Set to NULL on failure.
+    @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or XMQ_ERROR_OOM.
+*/
+XMQStatus xmqWrapContentOut(XMQDoc *doq, XMQNode *node, XMQContentMark mark, const char *name, XMQNode **element);
+
+/**
+   Create a key value with attributes under an existing node.
+
+   @param doq The document.
+   @param parent The parent in which the key value is created.
+   @param key The key.
+   @param value The value.
+   @param ns The namespace setting.
+   @param attrs The attributes, see XMQ_ATTRS.
+   @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+
+   @code
+   xmqAddKeyValueWithAttrs(doc, p, "p", "hello", NS_NONE, XMQ_ATTRS( { "id", "123" } ));
+   // <p id="123">hello</p>
+   @endcode
+*/
+XMQStatus xmqAddKeyValueWithAttrs(XMQDoc *doq,
+                                  XMQNode *parent,
+                                  const char *key,
+                                  const char *value,
+                                  XMQNS ns,
+                                  XMQAttrList attrs);
+
+/**
+   Create a key value with attributes under an existing node and give it,
+   see xmqAddKeyValueWithAttrs.
+
+   @param doq The document.
+   @param parent The parent in which the key value is created.
+   @param key The key.
+   @param value The value.
+   @param ns The namespace setting.
+   @param attrs The attributes, see XMQ_ATTRS.
+   @param node Receives the new node, must not be NULL. Set to NULL on failure.
+   @return XMQ_OK, or XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace.
+*/
+XMQStatus xmqAddKeyValueWithAttrsOut(XMQDoc *doq,
+                                     XMQNode *parent,
+                                     const char *key,
+                                     const char *value,
+                                     XMQNS ns,
+                                     XMQAttrList attrs,
+                                     XMQNode **node);
+
+/**
+   Create or update an attribute of an existing node.
+   NS_HERE is not permitted for an attribute.
+
+   @param doq The document.
+   @param node The node to set the attribute on.
+   @param name The attribute name.
+   @param value The attribute value.
+   @param ns The namespace setting.
+   @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace, or XMQ_ERROR_OOM.
+
+   @code
+   xmqSetAttribute(doc, node, "id", "123", NS_NONE); // No namespace.
+   xmqSetAttribute(doc, node, "id", "123", NS_PARENT); // The namespace of the node.
+   xmqSetAttributeOut(doc, node, "id", "123", NS_ANCESTOR("{drv}urn:myapp:driver"), &attr);
+   @endcode
+*/
+XMQStatus xmqSetAttribute(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns);
+
+/**
+   Create or update an attribute of an existing node and give it, see xmqSetAttribute.
+
+   @param doq The document.
+   @param node The node to set the attribute on.
+   @param name The attribute name.
+   @param value The attribute value.
+   @param ns The namespace setting.
+   @param attr Receives the attribute, must not be NULL. Set to NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_BAD_VALUE for a NULL argument or a bad namespace, or XMQ_ERROR_OOM.
+*/
+XMQStatus xmqSetAttributeOut(XMQDoc *doq, XMQNode *node, const char *name, const char *value, XMQNS ns, XMQAttr **attr);
+
+/**
+   Add a prefixed namespace declaration to a node. It must have a prefix, since the default
+   namespace can only be assigned when the node is created. Only NS_HERE is allowed.
+
+   @param doq The document.
+   @param node The node in which the namespace declaration is put.
+   @param ns The namespace, NS_HERE with the prefix encoded in the uri, eg NS_HERE("{drv}urn:myapp:driver").
+   @return XMQ_OK, or an error if the prefix is already taken.
 */
 XMQStatus xmqAddNamespace(XMQDoc *doq, XMQNode *node, XMQNS ns);
 
+/** The prefix of the default namespace, for xmqChangePrefix. */
+#define XMQ_NO_PREFIX NULL
+
 /**
-    Change the preferred prefix that was chosen automatically with xmqAddNamespace.
-    Pass XMQ_NO_PREFIX to change the default prefix.
-    If there is a conflict, the XMQ_ERROR_PREFIX_EXISTS is return.
+   Change the prefix of a namespace declaration, eg one that was chosen automatically
+   (ns1, ns2...). The declaration of ns_uri with old_prefix on node gets a new prefix, and
+   so do all the elements and attributes that use it. If new_prefix is already used, that
+   is declared on node or an ancestor, or declared anywhere below node, the first of
+   new_prefix1, new_prefix2... that is free is chosen instead. The default namespace,
+   XMQ_NO_PREFIX (NULL) or "", cannot get a counter: changing to it fails with
+   XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN if a default namespace is declared there already,
+   an attribute uses the namespace (an attribute cannot be in the default namespace), or
+   an element in no namespace would come into it.
+
+   @param doq The document.
+   @param node The element with the namespace declaration.
+   @param ns_uri The namespace uri.
+   @param old_prefix The current prefix, or NULL (XMQ_NO_PREFIX) for the default namespace.
+   @param new_prefix The requested prefix, or NULL (XMQ_NO_PREFIX) for the default namespace.
+   @param prefix Receives the prefix that was chosen, "" for the default namespace, which the
+                 caller frees, or NULL if not needed. Set to NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_NAMESPACE_NOT_FOUND if node has no such declaration,
+           XMQ_ERROR_NAMESPACE_PREFIX_ALREADY_TAKEN if the default namespace cannot be used,
+           or XMQ_ERROR_OOM.
 */
-XMQReturnString xmqChangePrefix(XMQDoc *doq,
-                                XMQNode *node,
-                                const char *ns_uri,
-                                const char *old_prefix,
-                                const char *new_prefix);
+XMQ_NODISCARD XMQStatus xmqChangePrefix(XMQDoc *doq,
+                                        XMQNode *node,
+                                        const char *ns_uri,
+                                        const char *old_prefix,
+                                        const char *new_prefix,
+                                        char **prefix);
+
 
 /**
-    xmqGetImplementationDoc:
+   Remove all content from the document, making it empty.
 
-    Get the underlying implementation doc, could be an xmlDocPtr from libxml2 for example.
-*/
-void *xmqGetImplementationDoc(XMQDoc *doq);
-
-/**
-    xmqSetImplementationDoc:
-
-    Set the underlying implementation doc, could be an xmlDocPtr from libxml2 for example.
-*/
-void xmqSetImplementationDoc(XMQDoc *doq, void *doc);
-
-/**
-    xmqClearDoc:
-
-    Clear out, make the document empty.
+   @param doc The document.
 */
 void xmqClearDoc(XMQDoc *doc);
 
 /**
-    xmqFreeDoc:
+   Free the document and all memory associated with it.
 
-    Free the document object and all associated memory.
+   @param doc The document to free.
 */
 void xmqFreeDoc(XMQDoc *doc);
 
 /**
-    xmqParseFile:
-    @doc: the xmq doc object
-    @file: file to load from file syste, or stdin if file is NULL
-    @implicit_root: the implicit root
+   Parse an xmq file and create the document (use xmqParseFileWithType to read stdin).
+   The xmq format permits multiple root nodes if an implicit root is supplied.
 
-    Parse a file, or if file is NULL, read from stdin.
+   @param doc The document to populate.
+   @param file The file to parse.
+   @param implicit_root The implicit root, or NULL.
+   @param flags The parse flags (XMQFlagBits), 0 for the defaults.
+   @return XMQ_OK, or the error, also stored in the document: read the message with
+           xmqDocError(doc). XMQ_ERROR_BAD_VALUE for a NULL argument.
 */
-bool xmqParseFile(XMQDoc *doc, const char *file, const char *implicit_root, int flags);
+XMQ_NODISCARD XMQStatus xmqParseFile(XMQDoc *doc, const char *file, const char *implicit_root, int flags);
 
 /**
-    xmqParseBuffer:
-    @doc: the xmq doc object
-    @start: start of buffer to parse
-    @stop: points to byte after last byte in buffer
-    @implicit_root: the implicit root
+   Parse a buffer and create the document.
+   The xmq format permits multiple root nodes if an implicit root is supplied.
 
-    Parse a buffer or a file and create a document.
-    The xmq format permits multiple root nodes if an implicit root is supplied.
+   @param doc The document to populate.
+   @param start Points to the first byte of the buffer.
+   @param stop Points to the byte after the buffer.
+   @param implicit_root The implicit root, or NULL.
+   @param flags The parse flags (XMQFlagBits), 0 for the defaults.
+   @return XMQ_OK, or the error, also stored in the document: read the message with
+           xmqDocError(doc). XMQ_ERROR_BAD_VALUE for a NULL argument.
 */
-bool xmqParseBuffer(XMQDoc *doc, const char *start, const char *stop, const char *implicit_root, int flags);
+XMQ_NODISCARD XMQStatus xmqParseBuffer(XMQDoc *doc, const char *start, const char *stop, const char *implicit_root, int flags);
 
 /**
-    Parse data fetched with a reader and create a document.
-    The xmq format permits multiple root nodes if an implicit root is supplied.
+   Parse xmq data fetched with a reader and create the document. The reader is called
+   with its reader_state until it returns 0, then the data is parsed like xmqParseBuffer.
+   The xmq format permits multiple root nodes if an implicit root is supplied.
 
-    @param doc The xmq doc object to populate with the parsed data.
-    @param reader Use this reader to fetch input data.
-    @param reader_state Pass this reader_state to the reader.
-    @param implicit_root The implicit root.
-    @param flags Specify parser settings.
+   @param doc The document to populate.
+   @param reader The reader that fetches the input data.
+   @param implicit_root The implicit root, or NULL.
+   @param flags The parse flags (XMQFlagBits), 0 for the defaults.
+   @return XMQ_OK, or the error, also stored in the document: read the message with
+           xmqDocError(doc). XMQ_ERROR_BAD_VALUE for a NULL argument.
 */
-bool xmqParseReader(XMQDoc *doc, XMQReader *reader, void *reader_state, const char *implicit_root, int flags);
+XMQ_NODISCARD XMQStatus xmqParseReader(XMQDoc *doc, XMQReader *reader, const char *implicit_root, int flags);
 
-/** Allocate the print settings structure and zero it. */
-XMQOutputSettings *xmqNewOutputSettings();
+/**
+   Rename anonymous elements (elements with name _ ) by inferring a name from the
+   parent element: an anonymous child of an element named for example 'items'
+   or 'branches' gets the name 'item' or 'branch' (the trailing 's' is dropped).
 
-/** Free the print settings structure. */
+   @param doq The document to modify in place.
+   @param root_name If not NULL and non-empty, and the root element is anonymous (_),
+                    the root element is renamed to root_name.
+   @return True if the document was processed.
+*/
+bool xmqInferMissingElementNames(XMQDoc *doq, const char *root_name);
+
+
+/**
+   Allocate output settings with the defaults: xmq, mono, an indentation of 4 and a final newline.
+
+   @param settings Receives the new settings, free them with xmqFreeOutputSettings. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if settings is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqNewOutputSettings(XMQOutputSettings **settings);
+
+/**
+   Free the output settings.
+
+   @param os The settings to free, or NULL.
+*/
 void xmqFreeOutputSettings(XMQOutputSettings *os);
 
+/**
+   Set the number of spaces to indent each level when pretty printing.
+   The xmq tool uses 4 (2 for json and yaml) and 0 together with compact.
+
+   @param os The output settings to modify.
+   @param add_indent The number of spaces per indentation level.
+*/
 void xmqSetAddIndent(XMQOutputSettings *os, int add_indent);
+
+/**
+   Set compact printing, the whole document on a single line with the whitespace
+   between tokens minimized, eg a=('line one'&#10;'line two')b=2
+
+   @param os The output settings to modify.
+   @param compact If true print compact, if false pretty print.
+*/
 void xmqSetCompact(XMQOutputSettings *os, bool compact);
+
+/**
+   Set if and how the output is colorized when rendering to the terminal, html or tex.
+
+   @param os The output settings to modify.
+   @param color_mode No color, colors for a dark or a light background, or automatic.
+*/
 void xmqSetColorMode(XMQOutputSettings *os, XMQColorMode color_mode);
+
+/**
+   Set if the terminal supports truecolor (24 bit ansi colors), otherwise the colors
+   are approximated with the 256 color palette.
+
+   @param os The output settings to modify.
+   @param truecolor If true use 24 bit ansi color codes.
+*/
 void xmqSetTrueColor(XMQOutputSettings *os, bool truecolor);
+
+/**
+   Set if quotes should use double quotes "..." instead of single quotes '...'
+   when the content permits it.
+
+   @param os The output settings to modify.
+   @param prefer_double_quotes If true prefer double quotes.
+*/
 void xmqSetPreferDoubleQuotes(XMQOutputSettings *os, bool prefer_double_quotes);
+
+/**
+   Set if the output ends with a newline. The default is true.
+
+   @param os The output settings to modify.
+   @param final_nl If true print a final newline.
+*/
 void xmqSetFinalNewline(XMQOutputSettings *os, bool final_nl);
+
+/**
+   Set if newlines inside quotes should be printed as the entity &#10; instead,
+   eg ( 'line one' &#10; 'line two' ) instead of a multiline quote.
+
+   @param os The output settings to modify.
+   @param escape_newlines If true escape newlines.
+*/
 void xmqSetEscapeNewlines(XMQOutputSettings *os, bool escape_newlines);
+
+/**
+   Set if characters outside of 7 bit ascii should be printed as entities,
+   eg Göteborg becomes ( 'G' &#246; 'teborg' ).
+
+   @param os The output settings to modify.
+   @param escape_non_7bit If true escape non 7 bit characters.
+*/
 void xmqSetEscapeNon7bit(XMQOutputSettings *os, bool escape_non_7bit);
+
+/**
+   Set if tabs inside quotes should be printed as the entity &#9; instead.
+
+   @param os The output settings to modify.
+   @param escape_tabs If true escape tabs.
+*/
 void xmqSetEscapeTabs(XMQOutputSettings *os, bool escape_tabs);
+
+/**
+   Set the format that xmqPrint prints the document in.
+
+   @param os The output settings to modify.
+   @param output_format XMQ_CONTENT_XMQ, HTMQ, XML, HTML, JSON, YAML, TEXT or CLINES.
+*/
 void xmqSetOutputFormat(XMQOutputSettings *os, XMQContentType output_format);
-void xmqSetOmitDecl(XMQOutputSettings *os, bool omit_decl);
+
+/**
+   Set if the xml declaration <?xml version="1.0" encoding="utf-8"?> should be
+   printed when printing xml. The default is to leave it out.
+
+   @param os The output settings to modify.
+   @param add_decl If true print the xml declaration.
+*/
+void xmqSetAddDecl(XMQOutputSettings *os, bool add_decl);
+
+/** The canonical xml forms that xmqSetCanonical can print. */
+typedef enum
+{
+    /** Print the xml as usual. */
+    XMQ_C14N_NONE = 0,
+    /** Canonical XML 1.0 (http://www.w3.org/TR/xml-c14n). */
+    XMQ_C14N_1_0 = 1,
+    /** Exclusive XML Canonicalization 1.0 (http://www.w3.org/TR/xml-exc-c14n). */
+    XMQ_C14N_EXCLUSIVE_1_0 = 2,
+    /** Canonical XML 1.1 (http://www.w3.org/TR/xml-c14n11). */
+    XMQ_C14N_1_1 = 3
+} XMQCanonical;
+
+/**
+   Print xml in a canonical form, the exact bytes that an xml signature signs and verifies:
+   no xml declaration or doctype, empty elements as <a></a>, sorted attributes and namespace
+   declarations, the c14n escapes and no final newline. The entity references are expanded
+   (in a copy, the document is not changed). An error, eg a relative namespace uri, gives
+   XMQ_ERROR_C14N with the message in xmqDocError.
+
+   @param os The output settings to modify.
+   @param mode The canonical form, XMQ_C14N_NONE (the default) prints the xml as usual.
+   @param with_comments If true keep the comments.
+   @param inclusive_prefixes For XMQ_C14N_EXCLUSIVE_1_0 the space or comma separated prefixes
+          (#default for the default namespace) that are handled as in Canonical XML 1.0, or NULL.
+*/
+void xmqSetCanonical(XMQOutputSettings *os, XMQCanonical mode, bool with_comments, const char *inclusive_prefixes);
+
+/**
+   Set how xmq output is rendered: plain, or colorized for the terminal, html, htmq or tex.
+
+   @param os The output settings to modify.
+   @param render_to The render format.
+*/
 void xmqSetRenderFormat(XMQOutputSettings *os, XMQRenderFormat render_to);
+
+/**
+   Set the theme used for rendering, a theme name with optional color overrides,
+   eg lightbg:C=ff0000_U:AKV=00ffff. The string is not copied, it must stay valid
+   while the settings are used.
+
+   @param os The output settings to modify.
+   @param theme_spec The theme specification, or NULL for the default theme.
+*/
 void xmqSetRenderTheme(XMQOutputSettings *os, const char *theme_spec);
+
+/**
+   Set if rendering should produce only the colorized content, without the surrounding
+   page and style, eg only the pre element of render-html (--nostyle).
+
+   @param os The output settings to modify.
+   @param render_raw If true render only the content.
+*/
 void xmqSetRenderRaw(XMQOutputSettings *os, bool render_raw);
+
+/**
+   Set if rendering should produce only the style, eg the css of render-html (--onlystyle).
+
+   @param os The output settings to modify.
+   @param only_style If true render only the style.
+*/
 void xmqSetRenderOnlyStyle(XMQOutputSettings *os, bool only_style);
+
+/**
+   Set the writer that receives the printed content.
+
+   @param os The output settings to modify.
+   @param content The writer function and its state.
+*/
 void xmqSetWriterContent(XMQOutputSettings *os, XMQWriter content);
+
+/**
+   Set the writer that receives the error messages.
+
+   @param os The output settings to modify.
+   @param error The writer function and its state.
+*/
 void xmqSetWriterError(XMQOutputSettings *os, XMQWriter error);
 
-/** Setup the printer to print content to stdout and errors to sderr. */
+/**
+   Set up the printer to print the content to stdout and the errors to stderr.
+
+   @param ps The output settings to modify.
+*/
 void xmqSetupPrintStdOutStdErr(XMQOutputSettings *ps);
 
-/** Setup the printer to print to a file. */
+/**
+   Set up the printer to print to a file. Each xmqPrint creates the file (or truncates it),
+   writes it and closes it. If the file cannot be opened, xmqPrint prints nothing and sets
+   the error of the document, XMQ_ERROR_CANNOT_WRITE_FILE. Errors are printed on stderr.
+
+   @param ps The output settings to modify.
+   @param file The file to print to, copied.
+*/
 void xmqSetupPrintFile(XMQOutputSettings *ps, const char *file);
 
-/** Setup the printer to print to a filedescriptor. */
+/**
+   Set up the printer to print to a file descriptor, which is not closed. Errors are
+   printed on stderr.
+
+   @param ps The output settings to modify.
+   @param fd The file descriptor to print to.
+*/
 void xmqSetupPrintFileDescriptor(XMQOutputSettings *ps, int fd);
 
-/** Setup the printer to print to a dynamically memory buffer. */
+/**
+   Set up the printer to print to a dynamically allocated memory buffer.
+   When xmqPrint is done, *start points to the NUL terminated output, which the caller frees,
+   and *stop to its terminating NUL.
+
+   @param ps The output settings to modify.
+   @param start Receives the start of the output.
+   @param stop Receives the end of the output.
+*/
 void xmqSetupPrintMemory(XMQOutputSettings *ps, char **start, char **stop);
 
-/** Setup where to store any potential skip. This is not an ideal solution. Fix? */
-void xmqSetupPrintSkip(XMQOutputSettings *ps, size_t *skip);
+/**
+   Print the document according to the output settings.
 
-/** Pretty print the document according to the settings. */
+   @param doc The document to print.
+   @param settings The output settings.
+*/
 void xmqPrint(XMQDoc *doc, XMQOutputSettings *settings);
 
-/** Recurse through the document and add offsets.
-    I.e. <root>ABC<a>DEF</a>GHIJ<b>xyz</b></root> wille become
-         <root o="0">ABC<a o="3">DEF</a>GHIJ<b o="10">xyz</b></root>
-    assuming attribute_name="o"
+/**
+   Add an attribute to each element with the offset of its text content.
+   For example <root>ABC<a>DEF</a>GHIJ<b>xyz</b></root> becomes
+   <root o="0">ABC<a o="3">DEF</a>GHIJ<b o="10">xyz</b></root> with the attribute name o.
+
+   @param doc The document to modify.
+   @param attribute_name The name of the attribute to add.
+   @param ns The namespace of the attribute, or NULL.
 */
 void xmqAnnotateOffsets(XMQDoc *doc, const char *attribute_name, const char *ns);
 
-/** Trim xml whitespace. */
+/**
+   Trim the whitespace of the text nodes and comments in the document.
+
+   @param doc The document to modify.
+   @param flags The trim flags, eg XMQ_FLAG_TRIM_HEURISTIC.
+*/
 void xmqTrimWhitespace(XMQDoc *doc, int flags);
 
 /**
-    Create a compact single line quote safely storing the content.
-    Output can for example be: 123, John, 'John Doe', "There's a light!", (&#10;'a line'&10;)
+   Create a compact single line quote that safely stores the content.
+   The output can for example be: 123, John, 'John Doe', "There's a light!" or ( &#10; 'a line' &#10; )
 
-    @param content The string to safely quote using xmq quoting and output on a single line.
-
-    @return Return a new null terminated buffer which the caller needs to free.
+   @param content The string to quote.
+   @return A new NUL terminated string that the caller frees.
 */
 char *xmqCompactQuote(const char *content);
 
 /**
-   Extract the parsing error.
+   Get the error message of a failed parse or operation on the document.
 
-   @param doc The document which we tried to parse.
-
-   @return An explanatory text of the error. Is freed when the document itself is freed.
+   @param doc The document, or NULL: a function that could not allocate the document
+              (XMQ_ERROR_OOM) gives NULL, and then the message is "out of memory".
+   @return The error message, owned by the document, or NULL if there is none. Some errors are
+           only reported through a message callback or stderr (eg those of the xml parser),
+           then the status is in xmqDocErrno and the text of it in xmqParseErrorToString.
 */
 const char *xmqDocError(XMQDoc *doc);
 
 /**
-   The error as status enum.
+   Get the error status of a failed parse or operation on the document.
 
-   @param doc The document which we tried to parse.
-
+   @param doc The document, or NULL (then XMQ_ERROR_OOM, see xmqDocError).
    @return The error status code.
 */
 XMQStatus xmqDocErrno(XMQDoc *doc);
 
 /**
-    xmqGetName: get name of node
-    @node: Node
+   Get the name of a node, eg the element name.
+
+   @param node The node.
+   @return The name.
 */
 const char *xmqGetName(XMQNode *node);
 
 /**
-    xmqGetContent: get content of element node
-    @node: Node
+   Get the content of a node.
+   For an element, the content of its first child (the value of a key=value).
+   For a text, cdata, comment or processing instruction node, its own text.
+
+   @param node The node.
+   @return The content, or NULL.
 */
 const char *xmqGetContent(XMQNode *node);
 
+/** The kind of a node, see xmqGetNodeType. */
+typedef enum
+{
+    XMQ_NODE_UNKNOWN = 0,
+    XMQ_NODE_ELEMENT = 1,
+    XMQ_NODE_TEXT = 3,
+    XMQ_NODE_CDATA = 4,
+    /** An entity reference that has not been expanded. The name is the entity name,
+        a character reference has a name starting with #, e.g. #10 */
+    XMQ_NODE_ENTITY_REF = 5,
+    /** A processing instruction, the name is the target and the content the data. */
+    XMQ_NODE_PI = 7,
+    XMQ_NODE_COMMENT = 8,
+    /** The document node, the parent of the root element and of the other top level nodes. */
+    XMQ_NODE_DOCUMENT = 9,
+    /** The doctype, the name is the doctype name. */
+    XMQ_NODE_DOCTYPE = 14
+} XMQNodeType;
+
 /**
-    xmqSetContent: set the raw content of element node
-    @node: Node
+   Get the kind of a node, eg element, text or comment.
+
+   @param node The node.
+   @return The node type.
+*/
+XMQNodeType xmqGetNodeType(XMQNode *node);
+
+/**
+   Get the document node, whose children are the top level nodes
+   (the root element, comments, processing instructions and the doctype).
+
+   @param doq The document.
+   @return The document node.
+*/
+XMQNode *xmqGetDocNode(XMQDoc *doq);
+
+/**
+   Get the parent node.
+
+   @param node The node.
+   @return The parent node, the document node for a top level node, or NULL for the document node.
+*/
+XMQNode *xmqGetParent(XMQNode *node);
+/**
+   Get the first child node. Attributes are not children, see xmqFirstAttr.
+
+   @param node The node.
+   @return The first child node, or NULL if there are no children.
+*/
+XMQNode *xmqFirstChild(XMQNode *node);
+/**
+   Get the last child node.
+
+   @param node The node.
+   @return The last child node, or NULL if there are no children.
+*/
+XMQNode *xmqLastChild(XMQNode *node);
+/**
+   Get the next sibling node.
+
+   @param node The node.
+   @return The next sibling node, or NULL if it is the last.
+*/
+XMQNode *xmqNextSibling(XMQNode *node);
+/**
+   Get the previous sibling node.
+
+   @param node The node.
+   @return The previous sibling node, or NULL if it is the first.
+*/
+XMQNode *xmqPrevSibling(XMQNode *node);
+
+/**
+   Get the namespace uri of an element.
+
+   @param node The element.
+   @return The namespace uri, or NULL if it has no namespace.
+*/
+const char *xmqGetNamespaceUri(XMQNode *node);
+
+/**
+   Get the namespace prefix of an element.
+
+   @param node The element.
+   @return The prefix, or NULL if it has no prefix.
+*/
+const char *xmqGetNamespacePrefix(XMQNode *node);
+
+/**
+   Get the line number in the source where the node was found.
+
+   @param node The node.
+   @return The line number, or 0 if unknown.
+*/
+int xmqGetLine(XMQNode *node);
+
+/**
+   Get the first attribute of an element.
+   Namespace declarations (xmlns, xmlns:prefix) are not attributes.
+
+   @param node The element.
+   @return The first attribute, or NULL if there are no attributes.
+
+   @code
+   for (XMQAttr *a = xmqFirstAttr(node); a; a = xmqNextAttr(a))
+   {
+       printf("%s=%s\n", xmqGetAttrName(a), xmqGetAttrValue(a));
+   }
+   @endcode
+*/
+XMQAttr *xmqFirstAttr(XMQNode *node);
+
+/**
+   Get the next attribute of the same element.
+
+   @param attr The attribute.
+   @return The next attribute, or NULL if it is the last.
+*/
+XMQAttr *xmqNextAttr(XMQAttr *attr);
+
+/**
+   Find an attribute by its name (without prefix), regardless of namespace, like xmqHasAttribute.
+
+   @param node The element.
+   @param name The attribute name.
+   @return The first matching attribute, or NULL.
+*/
+XMQAttr *xmqGetAttr(XMQNode *node, const char *name);
+
+/**
+   Get the name of an attribute, without prefix.
+
+   @param attr The attribute.
+   @return The name.
+*/
+const char *xmqGetAttrName(XMQAttr *attr);
+
+/**
+   Get the value of an attribute.
+   The value is NULL if it contains entity references that have not been expanded
+   (only possible when xml with a DTD was parsed), use xmqExpandEntities first.
+
+   @param attr The attribute.
+   @return The value, or NULL.
+*/
+const char *xmqGetAttrValue(XMQAttr *attr);
+
+/**
+   Get the namespace uri of an attribute.
+
+   @param attr The attribute.
+   @return The namespace uri, or NULL if it has no namespace.
+*/
+const char *xmqGetAttrNamespaceUri(XMQAttr *attr);
+
+/**
+   Get the namespace prefix of an attribute.
+
+   @param attr The attribute.
+   @return The prefix, or NULL if it has no prefix.
+*/
+const char *xmqGetAttrNamespacePrefix(XMQAttr *attr);
+
+/**
+   Get the element that an attribute belongs to.
+
+   @param attr The attribute.
+   @return The element.
+*/
+XMQNode *xmqGetAttrOwner(XMQAttr *attr);
+
+/**
+   Set the content of a node, replacing its children with the text.
+
+   @param node The node.
+   @param raw_content The new content.
 */
 void xmqSetContent(XMQNode *node, const char *raw_content);
 
 /**
-    xmqGetNode:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be returned as a node ptr.
+   A query reads values from a document with the getters (xmqGetString, xmqGetInt, xmqGetLong,
+   xmqGetDouble, xmqGetNode and their Rel forms), like the Query class of Java (D150).
+   It is created by xmqNewQuery and freed with xmqFreeQuery.
+
+   The query keeps the strings that the getters join, so the caller frees nothing a getter
+   returns, only the query. It also keeps the message of the last failed getter
+   (xmqQueryError) and the first error other than XMQ_ERROR_NOT_FOUND (xmqQueryStatus), so
+   the getters never change the document and many getters can be checked once at the end.
+
+   @code
+   XMQQuery *q = NULL;
+   const char *model = NULL, *color = "black";   // A default that nobody frees.
+   int32_t wheels = 4;
+   if (xmqNewQuery(doc, NULL, &q) != XMQ_OK) return 1;
+   xmqGetString(q, "/car/model", &model);
+   xmqGetString(q, "/car/color", &color);         // XMQ_ERROR_NOT_FOUND keeps "black".
+   xmqGetInt(q, "/car/num_wheels", &wheels);
+   if (xmqQueryStatus(q) != XMQ_OK) fprintf(stderr, "%s", xmqQueryError(q));
+   else printf("%s %s %d\n", model, color, wheels);
+   xmqFreeQuery(q);
+   @endcode
+
+   The strings are valid until the query is freed and the document is not changed. Free the
+   query before the document.
 */
-XMQNode *xmqGetNode(XMQDoc *doc, const char *xpath);
+typedef struct XMQQuery XMQQuery;
 
 /**
-    xmqGetNodeRel:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be returned as a node ptr.
-    @relative: the xpath is search using this node as the starting point.
+   Create a query of a document.
+
+   @param doc The document.
+   @param base The node the xpaths start at, NULL for the document (no context node).
+   @param query Receives the query, free it with xmqFreeQuery.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if doc or query is NULL.
 */
-XMQNode *xmqGetNodeRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+XMQ_NODISCARD XMQStatus xmqNewQuery(XMQDoc *doc, XMQNode *base, XMQQuery **query);
 
 /**
-    xmqGetInt:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as an 32 bit signed integer.
+   Free the query and every string its getters joined.
+
+   @param query The query, may be NULL.
 */
-int32_t xmqGetInt(XMQDoc *doc, const char *xpath);
+void xmqFreeQuery(XMQQuery *query);
 
 /**
-    xmqGetIntRel:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as an 32 bit signed integer.
-    @relative: the xpath is search using this node as the starting point.
+   The message of the last failed getter of the query, eg "xmq: Could not find /car/model".
+
+   @param query The query, may be NULL.
+   @return The message, owned by the query, NULL if no getter failed, "out of memory" for NULL.
 */
-int32_t xmqGetIntRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+const char *xmqQueryError(XMQQuery *query);
 
 /**
-    xmqGetLong:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as an 64 bit signed integer.
+   The first error of the getters of the query, other than XMQ_ERROR_NOT_FOUND.
+
+   @param query The query, may be NULL.
+   @return XMQ_OK if no getter failed (or only with XMQ_ERROR_NOT_FOUND), else the first error,
+           XMQ_ERROR_OOM for NULL.
 */
-int64_t xmqGetLong(XMQDoc *doc, const char *xpath);
+XMQStatus xmqQueryStatus(XMQQuery *query);
 
 /**
-    xmqGetLongRel:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as an 64 bit signed integer.
-    @relative: the xpath is search using this node as the starting point.
+   Get the content of the single node that matches the xpath as a string,
+   eg the value of a key=value. The other getters work the same way.
+
+   Exactly one node must match. The out-parameter is written only when XMQ_OK is
+   returned, so it can be initialized with a default value for XMQ_ERROR_NOT_FOUND.
+
+   The content of an element is its text and cdata children joined (other children are
+   skipped), "" when there are none. The content of an attribute is its value, of a text,
+   cdata, comment or processing instruction its own content.
+
+   The statuses are XMQ_OK, XMQ_ERROR_NOT_FOUND (nothing matches, also for an xpath that is
+   not a node set, eg count(//a)), XMQ_ERROR_TOO_MANY (more than one node matches),
+   XMQ_ERROR_XPATH (the xpath cannot be compiled or evaluated), XMQ_ERROR_OOM and
+   XMQ_ERROR_BAD_VALUE (an argument is NULL). The number getters also return
+   XMQ_ERROR_DECODING when the content is not a number and XMQ_ERROR_BAD_RANGE when the
+   number does not fit the type. Every failure is also remembered by the query, see
+   xmqQueryError and xmqQueryStatus.
+
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
+   @param value Receives the content, owned by the document or the query.
+   @return The status, see above.
 */
-int64_t xmqGetLongRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+XMQStatus xmqGetString(XMQQuery *q, const char *xpath, const char **value);
 
 /**
-    xmqGetDouble:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as double float.
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
+   as a string, see xmqGetString.
+
+   @param q The query.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
+   @param value Receives the content, owned by the document or the query.
+   @return The status, see xmqGetString.
 */
-double xmqGetDouble(XMQDoc *doc, const char *xpath);
+XMQStatus xmqGetStringRel(XMQQuery *q, const char *xpath, XMQNode *relative, const char **value);
 
 /**
-    xmqGetDoubleRel:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as double float.
-    @relative: the xpath is search using this node as the starting point.
+   Get the single node that matches the xpath.
+
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
+   @param node Receives the node, owned by the document.
+   @return The status, see xmqGetString.
 */
-double xmqGetDoubleRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+XMQStatus xmqGetNode(XMQQuery *q, const char *xpath, XMQNode **node);
 
 /**
-    xmqGetString:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as string.
+   Get the single node that matches the xpath, evaluated relative to a node.
+
+   @param q The query.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
+   @param node Receives the node, owned by the document.
+   @return The status, see xmqGetString.
 */
-const char *xmqGetString(XMQDoc *doc, const char *xpath);
+XMQStatus xmqGetNodeRel(XMQQuery *q, const char *xpath, XMQNode *relative, XMQNode **node);
 
 /**
-    xmqGetStringRel:
-    @doc: the xmq doc object
-    @xpath: the location of the content to be parsed as string.
-    @relative: the xpath is search using this node as the starting point.
+   Get the content of the single node that matches the xpath as a 32 bit signed integer.
+   Surrounding whitespace is allowed, a leading 0x is parsed as hex and a leading 0 as octal.
+
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
 */
-const char *xmqGetStringRel(XMQDoc *doc, const char *xpath, XMQNode *relative);
+XMQStatus xmqGetInt(XMQQuery *q, const char *xpath, int32_t *value);
 
 /**
-   xmqForeach: Find all locations matching the xpath.
-   @xpath: the xpath pattern.
-   @cb: the function to call for each found node. Can be NULL.
-   @user_data: the user_data supplied to the function.
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
+   as a 32 bit signed integer, see xmqGetInt.
 
-   Returns the number of hits.
+   @param q The query.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
 */
-int xmqForeach(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data);
+XMQStatus xmqGetIntRel(XMQQuery *q, const char *xpath, XMQNode *relative, int32_t *value);
 
 /**
-   xmqForeachRel: Find all locations matching the xpath.
-   @xpath: the xpath pattern.
-   @cb: the function to call for each found node. Can be NULL.
-   @user_data: the user_data supplied to the function.
-   @relative: find nodes relative to this node.
+   Get the content of the single node that matches the xpath as a 64 bit signed integer.
+   Surrounding whitespace is allowed, a leading 0x is parsed as hex and a leading 0 as octal.
 
-   Returns the number of hits.
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
 */
-int xmqForeachRel(XMQDoc *doq, const char *xpath, XMQNodeCallback cb, void *user_data, XMQNode *relative);
+XMQStatus xmqGetLong(XMQQuery *q, const char *xpath, int64_t *value);
 
 /**
-   xmqReplaceEntity: Replace the selected entity with the supplied content.
-   @entity: the entity
-   @content: the string content to be inserted
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
+   as a 64 bit signed integer, see xmqGetLong.
 
-   Returns the number of replacements.
+   @param q The query.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
+   @param value Receives the integer.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetLongRel(XMQQuery *q, const char *xpath, XMQNode *relative, int64_t *value);
+
+/**
+   Get the content of the single node that matches the xpath as a double, as read by strtod.
+   Surrounding whitespace is allowed.
+
+   @param q The query.
+   @param xpath The xpath to search for, from the base node of the query.
+   @param value Receives the double.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetDouble(XMQQuery *q, const char *xpath, double *value);
+
+/**
+   Get the content of the single node that matches the xpath, evaluated relative to a node,
+   as a double, see xmqGetDouble.
+
+   @param q The query.
+   @param xpath The xpath to search for.
+   @param relative The node the xpath is evaluated from, NULL for the base node of the query.
+   @param value Receives the double.
+   @return The status, see xmqGetString.
+*/
+XMQStatus xmqGetDoubleRel(XMQQuery *q, const char *xpath, XMQNode *relative, double *value);
+
+
+/**
+   The nodes selected by an xpath, created by xmqSelect and freed with xmqFreeSelection.
+
+   The xpath is evaluated once, when the selection is created, and the nodes are then
+   taken one at a time with xmqSelectionNext. No code of the caller runs inside libxmq,
+   so a C++ wrapper can free the selection in a destructor (RAII) and an exception thrown
+   while handling a node cannot leak it:
+
+   @code
+   XMQSelection *sel = NULL;
+   if (xmqSelect(doc, "//book", &sel) == XMQ_ERROR_OOM) return;
+   XMQNode *node;
+   while (xmqSelectionNext(sel, &node))
+   {
+       // use node
+   }
+   if (xmqSelectionStatus(sel) != XMQ_OK) printf("%s\n", xmqSelectionError(sel));
+   xmqFreeSelection(sel);
+   @endcode
+
+   The nodes belong to the document. The selection must be freed before the document, and
+   the document must not be changed while the selection is used.
+*/
+typedef struct XMQSelection XMQSelection;
+
+/**
+   Select the nodes that match the xpath. The xpath is evaluated without a context node,
+   so a relative path selects nothing.
+
+   @param doc The document.
+   @param xpath The xpath.
+   @param selection Receives the selection, free it with xmqFreeSelection. When the xpath
+                    is wrong it is a selection without nodes, whose message is read with
+                    xmqSelectionError. NULL for XMQ_ERROR_OOM and XMQ_ERROR_BAD_VALUE.
+                    An xpath that is not a node set, eg count(//a), selects no nodes.
+   @return XMQ_OK, XMQ_ERROR_XPATH, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if an argument is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqSelect(XMQDoc *doc, const char *xpath, XMQSelection **selection);
+
+/**
+   Select the nodes that match the xpath, evaluated relative to a node.
+
+   @param doc The document.
+   @param xpath The xpath.
+   @param relative The node the xpath is evaluated from, NULL for no context node (like xmqSelect).
+   @param selection Receives the selection, see xmqSelect.
+   @return The status, see xmqSelect.
+*/
+XMQ_NODISCARD XMQStatus xmqSelectRel(XMQDoc *doc, const char *xpath, XMQNode *relative, XMQSelection **selection);
+
+/**
+   Take the next node of the selection, the nodes come in document order.
+
+   @param selection The selection, may be NULL (then there are no nodes).
+   @param node Set to the next node, or to NULL when there are no more nodes.
+   @return True if a node was taken, false when the selection is exhausted (or failed).
+*/
+bool xmqSelectionNext(XMQSelection *selection, XMQNode **node);
+
+/**
+   The number of nodes in the selection, independent of how many have been taken.
+
+   @param selection The selection, may be NULL.
+   @return The number of nodes, 0 for NULL or a failed xpath.
+*/
+size_t xmqSelectionCount(XMQSelection *selection);
+
+/**
+   Get a node of the selection by its position, without changing what xmqSelectionNext returns.
+
+   @param selection The selection, may be NULL.
+   @param index The position, 0 is the first node.
+   @return The node, or NULL if the index is not less than xmqSelectionCount.
+*/
+XMQNode *xmqSelectionAt(XMQSelection *selection, size_t index);
+
+/**
+   Start over, the next call to xmqSelectionNext returns the first node again.
+
+   @param selection The selection, may be NULL.
+*/
+void xmqSelectionReset(XMQSelection *selection);
+
+/**
+   The status of the selection.
+
+   @param selection The selection, may be NULL.
+   @return XMQ_OK, or XMQ_ERROR_XPATH if the xpath could not be compiled or evaluated.
+           XMQ_ERROR_OOM for NULL.
+*/
+XMQStatus xmqSelectionStatus(XMQSelection *selection);
+
+/**
+   The error message of a failed selection, like the xpath errors of libxml2, eg
+   "XPath error : Invalid expression" followed by the xpath and a ^ below the error.
+
+   @param selection The selection, may be NULL.
+   @return The message, owned by the selection, or NULL if there is no error.
+*/
+const char *xmqSelectionError(XMQSelection *selection);
+
+/**
+   Free the selection. The nodes are not freed, they belong to the document.
+
+   @param selection The selection, may be NULL.
+*/
+void xmqFreeSelection(XMQSelection *selection);
+
+/**
+   Replace each reference to an entity, in content and in attribute values, with a text.
+   The text is merged with the texts next to it.
+
+   @param doq The document.
+   @param entity The entity name.
+   @param content The text to insert, NULL removes the references.
+   @return The number of replacements.
 */
 int xmqReplaceEntity(XMQDoc *doq, const char *entity, const char *content);
 
 /**
-   xmqReplaceEntity: Replace the selected entity with the supplied content node.
-   @entity: the entity
-   @content: the string content to be inserted
+   Replace each reference to an entity, in content and in attribute values, with a copy
+   of a node, eg the root element of another document. The node itself is not changed.
 
-   Returns the number of replacements.
+   @param doq The document.
+   @param entity The entity name.
+   @param idoq The document with the node to insert.
+   @param inode The node to insert, NULL removes the references.
+   @return The number of replacements.
 */
 int xmqReplaceEntityWithNode(XMQDoc *doq, const char *entity, XMQDoc *idoq, XMQNode *inode);
 
 /**
-    xmqVersion:
+   Expand the entities declared in the doctype.
 
-    Return the current xmq version in this library.
+   Entities are never expanded when parsing, a reference &name; to a declared entity
+   stays as an entity node (and contributes nothing to xpath string values) until this
+   is called. Every reference to an internal entity, also inside attribute values, is
+   replaced with its replacement text parsed as content (text, elements, comments...).
+   References inside the replacement text are expanded too. Character references,
+   undeclared entities and external entities (which are never loaded) are kept.
+
+   Entity loops, more than 19 nested entities and an expansion larger than 1MB and
+   five times the size of the parsed source are errors (the limits of libxml2).
+   After an error the references expanded so far stay expanded.
+
+   @param doq The document.
+   @return XMQ_OK, or XMQ_ERROR_ENTITY_EXPANSION with the message in xmqDocError.
+*/
+XMQStatus xmqExpandEntities(XMQDoc *doq);
+
+/**
+   Get the version of this library.
+
+   @return The version string.
 */
 const char *xmqVersion();
 
 /**
-    xmqSetVerbose:
+   Get the optional parts compiled into this library, space separated, from
+   "xmq-printing json yaml xslt xsd ixml html xpath31". A part is missing when it was
+   excluded with XMQ_NO_XMQ_PRINTING, XMQ_NO_JSON, XMQ_NO_YAML, XMQ_NO_LIBXSLT, XMQ_NO_XSD,
+   XMQ_NO_IXML, XMQ_NO_HTML or XMQ_NO_XPATH31.
 
-    Enable/Disable verbose logging.
+   @return The compiled in parts.
+*/
+const char *xmqFeatures();
+
+/**
+   Enable or disable verbose logging.
+
+   @param e True to enable.
 */
 void xmqSetVerbose(bool e);
 
 /**
-    xmqSetDebug:
+   Enable or disable printing the progress on stderr, eg while parsing a large input with ixml.
 
-    Enable/Disable debugging.
+   @param e True to enable.
+*/
+void xmqSetProgress(bool e);
+
+/**
+   Enable or disable debug logging.
+
+   @param e True to enable.
 */
 void xmqSetDebug(bool e);
 
 /**
-    xmqSetTrace:
+   Enable or disable trace logging.
 
-    Enable/Disable tracing.
+   @param e True to enable.
 */
 void xmqSetTrace(bool e);
 
 /**
-    xmqLogFilter
+   Only log the debug and trace messages that start with a prefix, eg "xmq=".
 
-    Enable/Disable debug/trace logging for certain prefixes.
+   @param log_filter The prefix, or NULL to log all messages.
 */
 void xmqLogFilter(const char *log_filter);
 
 /**
-   xmqDebugging:
+   Check if debug logging is enabled.
 
-   Return whether debugging is enabled or not.
+   @return True if enabled.
 */
 bool xmqDebugging();
 
 /**
-   xmqTracing:
+   Check if trace logging is enabled.
 
-   Return whether tracing is enabled or not.
+   @return True if enabled.
 */
 bool xmqTracing();
 
 /**
-    xmqSetLogHumanReadable:
+   Set if the verbose, debug and trace logging is human readable. The default is xmq.
 
-    Enable/Disable verbose/debug/tracing output as human readable.
-    The default is in xmq format.
+   @param e True for human readable.
 */
 void xmqSetLogHumanReadable(bool e);
 
 /**
-   xmqLogXMQ:
+   Parse a buffer with a given content type and create the document.
 
-   Return whether logging in pure xmq is enabled or not.
+   @param doc The document to populate.
+   @param start Points to the first byte of the buffer.
+   @param stop Points to the byte after the buffer.
+   @param implicit_root The implicit root, or NULL.
+   @param ct The content type, or XMQ_CONTENT_DETECT to detect it.
+   @param flags The parse flags (XMQFlagBits), 0 for the defaults.
+   @return XMQ_OK, or the error, also stored in the document: read the message with
+           xmqDocError(doc). XMQ_ERROR_BAD_VALUE for a NULL argument.
 */
-bool xmqLoggingXMQ();
+XMQ_NODISCARD XMQStatus xmqParseBufferWithType(XMQDoc *doc,
+                                               const char *start,
+                                               const char *stop,
+                                               const char *implicit_root,
+                                               XMQContentType ct,
+                                               int flags);
 
 /**
-    xmqParseBufferWithType:
+   Create a document from an xmq buffer, a xmqNewDoc and a
+   xmqParseBufferWithType with XMQ_CONTENT_XMQ in one call.
 
-    Parse buffer.
+   @code
+   XMQDoc *doc = NULL;
+   if (xmqOf("car { model = Volvo }", &doc) != XMQ_OK) fprintf(stderr, "%s", xmqDocError(doc));
+   xmqFreeDoc(doc);
+   @endcode
+
+   @param s The xmq to parse.
+   @param doc Receives the document, also when the parse fails, so that the message can be
+              read with xmqDocError(doc); it is NULL only for XMQ_ERROR_OOM. Free it with
+              xmqFreeDoc in both cases.
+   @return XMQ_OK, the parse error, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if s is NULL.
 */
-bool xmqParseBufferWithType(XMQDoc *doc,
-                            const char *start,
-                            const char *stop,
-                            const char *implicit_root,
-                            XMQContentType ct,
-                            int flags);
+XMQ_NODISCARD XMQStatus xmqOf(const char *s, XMQDoc **doc);
 
 /**
-    xmqParseFileWithType:
+   Parse a file with a given content type and create the document, or read from stdin
+   if file is NULL.
 
-    Load and parse file. If file is NULL read from stdin.
+   @param doc The document to populate.
+   @param file The file to parse, or NULL for stdin.
+   @param implicit_root The implicit root, or NULL.
+   @param ct The content type, or XMQ_CONTENT_DETECT to detect it.
+   @param flags The parse flags (XMQFlagBits), 0 for the defaults.
+   @return XMQ_OK, or the error, also stored in the document: read the message with
+           xmqDocError(doc). XMQ_ERROR_BAD_VALUE for a NULL argument.
 */
-bool xmqParseFileWithType(XMQDoc *doc,
-                          const char *file,
-                          const char *implicit_root,
-                          XMQContentType ct,
-                          int flags);
+XMQ_NODISCARD XMQStatus xmqParseFileWithType(XMQDoc *doc,
+                                             const char *file,
+                                             const char *implicit_root,
+                                             XMQContentType ct,
+                                             int flags);
 
 /**
-    xmqParseBufferWithIXML:
+   Parse a buffer with an ixml grammar and create the document.
 
-    Parse buffer using the supplied IXML grammar.
+   @param doc The document to populate.
+   @param start Points to the first byte of the buffer.
+   @param stop Points to the byte after the buffer.
+   @param ixml_grammar The grammar, a document parsed with XMQ_CONTENT_IXML.
+   @param flags The parse flags (XMQFlagBits), 0 for the defaults.
+   @return XMQ_OK, or the error, also stored in the document: read the message with
+           xmqDocError(doc). XMQ_ERROR_BAD_VALUE for a NULL argument.
 */
-bool xmqParseBufferWithIXML(XMQDoc *doc,
-                            const char *start,
-                            const char *stop,
-                            XMQDoc *ixml_grammar,
-                            int flags);
+XMQ_NODISCARD XMQStatus xmqParseBufferWithIXML(XMQDoc *doc,
+                                               const char *start,
+                                               const char *stop,
+                                               XMQDoc *ixml_grammar,
+                                               int flags);
 
 /**
-    xmqParseFileWithIXML:
+   Take the trace of the last parse of doc with xmqParseBufferWithIXML and the flag
+   XMQ_FLAG_IXML_TRACE. The trace is:
+   trace(engine=yaep) {
+       grammar { rule(name rhs) ... }
+       input { token(pos) = 1 ... token(pos) = ω }
+       steps { read(pos) item(id from to state rule matched expected) ... }
+       tree { node(id from to rule rhs) ... } }
+   where state is predicted, partial, complete or blocked.
 
-    Load a file and parse it using the supplied IXML grammar. If file is NULL read from stdin.
+   @param doc The parsed document.
+   @return The trace document, owned by the caller who frees it with xmqFreeDoc, or NULL.
 */
-bool xmqParseFileWithIXML(XMQDoc *doc,
-                          const char *file,
-                          XMQDoc *ixml_grammar,
-                          int flags);
+XMQDoc *xmqTakeIXMLTrace(XMQDoc *doc);
 
 /**
-   xmqSetupDefaultColors:
+   Get the ixml text of a grammar in xml form, ie the parse tree of the grammar with
+   the ixml grammar, eg ixml{rule(name=S){alt{literal(string=a)}}}, read from xml, xmq
+   or json. Parse the text with xmqParseBufferWithType(..., XMQ_CONTENT_IXML, ...).
 
-   Set the default colors for settings based on the theme and background color.
+   @param grammar The grammar in xml form.
+   @param error Receives an error message, that the caller frees, if NULL is returned, or NULL
+                when the message is not wanted.
+   @return The ixml text, that the caller frees, or NULL if the document is not such a grammar.
+*/
+char *xmqIXMLFromDoc(XMQDoc *grammar, char **error);
+
+/**
+   Take what could follow the input of the last parse of doc with xmqParseBufferWithIXML
+   and the flag XMQ_FLAG_IXML_COMPLETE. One line for each, sorted by rule:
+     string<TAB>rule<TAB>text     the characters text can follow, eg verb gives
+     char<TAB>rule<TAB>#a         a control character, written as in an ixml grammar
+     charset<TAB>rule<TAB>['a'-'z']  a character from the set can follow
+     end<TAB><TAB>                the input can end here
+   where rule is the named grammar rule (a generated rule gives the rule it was made for).
+   ixml has no tokens, so text is the characters up to the next character set or rule,
+   eg the rest of a word: with the input "a man gi" the line is: string verb ves
+
+   @param doc The parsed document.
+   @return The completions, that the caller frees, or NULL if the input could not be parsed up to its end.
+*/
+char *xmqTakeIXMLCompletions(XMQDoc *doc);
+
+/**
+   Parse a file with an ixml grammar and create the document, or read from stdin if
+   file is NULL.
+
+   @param doc The document to populate.
+   @param file The file to parse, or NULL for stdin.
+   @param ixml_grammar The grammar, a document parsed with XMQ_CONTENT_IXML.
+   @param flags The parse flags (XMQFlagBits), 0 for the defaults.
+   @return XMQ_OK, or the error, also stored in the document: read the message with
+           xmqDocError(doc). XMQ_ERROR_BAD_VALUE for a NULL argument.
+*/
+XMQ_NODISCARD XMQStatus xmqParseFileWithIXML(XMQDoc *doc,
+                                             const char *file,
+                                             XMQDoc *ixml_grammar,
+                                             int flags);
+
+/**
+   Set up the colors of the output settings from the theme and the color mode.
+
+   @param settings The output settings to modify.
 */
 void xmqSetupDefaultColors(XMQOutputSettings *settings);
 
 /**
-   xmqOverrideSetting: Change the default strings for spaces etc.
-   @settings: The output settings to modify.
-   @indentation_space: If NULL use " ".
-   @explicit_space: If NULL use " ".
-   @explicit_tab: If NULL use "\t"
-   @explicit_cr: If NULL use "\r".
-   @explicit_nl: If NULL use "\n".
-   @prefix_line: If NULL do not print any prefix.
-   @postfix_line: If NULL do not print any postfix.
+   Change the strings printed for indentation and explicit whitespace.
+
+   @param settings The output settings to modify.
+   @param indentation_space The indentation, if NULL use " ".
+   @param explicit_space An explicit space, if NULL use " ".
+   @param explicit_tab An explicit tab, if NULL use "\t".
+   @param explicit_cr An explicit carriage return, if NULL use "\r".
+   @param explicit_nl An explicit newline, if NULL use "\n".
 */
 void xmqOverrideSettings(XMQOutputSettings *settings,
                          const char *indentation_space,
@@ -1320,22 +2273,25 @@ void xmqOverrideSettings(XMQOutputSettings *settings,
                          const char *explicit_nl);
 
 /**
-   xmqRenderHtmlSettings: Change the id or clas for the rendered html.
-   @settings: The output settings to modify.
-   @use_id: Mark the pre tag with this id.
-   @use_class: Mark the pre tag with this class.
+   Set the id and class of the pre element of the rendered html.
+
+   @param settings The output settings to modify.
+   @param use_id The id of the pre element, or NULL.
+   @param use_class The class of the pre element, or NULL.
 */
 void xmqRenderHtmlSettings(XMQOutputSettings *settings,
                            const char *use_id,
                            const char *use_class);
 
 /**
-   xmqOverrideColor:
-   @settings:
-   @render_style: Use "" for the default render_style
-   @sc: The syntax element you want to change the color for.
+   Change the color strings of a syntax element. Currently this does nothing.
 
-   Change the color strings for the given color type. You have to run xmqSetupDefaultColors first.
+   @param settings The output settings to modify.
+   @param render_style The render style, "" for the default.
+   @param cn The syntax element to change the color for.
+   @param pre The string printed before the element.
+   @param post The string printed after the element.
+   @param ns The color of the namespace prefix.
 */
 void xmqOverrideColor(XMQOutputSettings *settings,
                       const char *render_style,
@@ -1346,52 +2302,266 @@ void xmqOverrideColor(XMQOutputSettings *settings,
 
 
 /**
-    xmqNewLineConfig:
+   Allocate a line configuration with the defaults, used to generate single line xmq for logging.
 
-    Allocate a default XMQLineConfig.
+   @param lc Receives the new line configuration, free it with xmqFreeLineConfig. NULL on failure.
+   @return XMQ_OK, XMQ_ERROR_OOM, or XMQ_ERROR_BAD_VALUE if lc is NULL.
 */
-XMQLineConfig *xmqNewLineConfig();
+XMQ_NODISCARD XMQStatus xmqNewLineConfig(XMQLineConfig **lc);
 
 /**
-    xmqFreeLineConfig:
+   Free the line configuration.
 
-    Free the XMQLineConfig structure.
+   @param lc The line configuration to free, or NULL.
 */
 void xmqFreeLineConfig(XMQLineConfig *lc);
 
 /**
-    xmqSetLineHumanReadable(XMQLineConfig *lc, bool enable);
+   Set if the generated log lines should be more human readable.
 
-    If enable is true then generate a more human readable log line.
+   @param lc The line configuration.
+   @param enable True for more human readable lines.
 */
 void xmqSetLineHumanReadable(XMQLineConfig *lc, bool enable);
 
 /**
-   xmqLineDoc:
+   Generate a compact single line xmq string, without any newlines, from a document, for logging.
 
-   Generate from the doc a compact single line xmq string containing no newlines at all, for logging.
+   @param lc The line configuration.
+   @param doc The document.
+   @return A new string that the caller frees.
 */
 char *xmqLineDoc(XMQLineConfig *lc, XMQDoc *doc);
 
 /**
-   xmqLinePrintf:
-
-   Generate a compact single line xmq string containing no newlines at all, for logging.
+   Generate a compact single line xmq string, without any newlines, for logging.
    The content is constructed from printf formatted strings:
+
+   @code
    xmqLinePrintf(&lc,
                  "car{",
                  "model=", "%s", modelstring,
                  "id=", "%d", idnumber,
                  "description=", "desc: %s", multilinedescription,
                  "}");
-   Generates:
-   car{model=Volvo id=123 description=('desc: lines of'&#10;'next line')}
+   @endcode
+
+   generates: car{model=Volvo id=123 description=('desc: lines of'&#10;'next line')}
+
+   @param lc The line configuration.
+   @param element_name The element name, eg "car{", followed by key, format and value arguments.
+   @return A new string that the caller frees.
 */
 char *xmqLinePrintf(XMQLineConfig *lc, const char *element_name, ...);
+
+/**
+   The same as xmqLinePrintf but with the arguments as a va_list.
+
+   @param lc The line configuration.
+   @param element_name The element name, eg "car{", followed by the arguments in ap.
+   @param ap The key, format and value arguments, see xmqLinePrintf.
+   @return A new string that the caller must free.
+*/
 char *xmqLineVPrintf(XMQLineConfig *lc, const char *element_name, va_list ap);
+
+/////////////////////////////////////////////////////////////////////////////////////
+// XSLT
+
+/** A compiled XSLT stylesheet. The version attribute of the stylesheet chooses the engine:
+    XSLT 1.0 for 1.0 and 1.1, XSLT 3.0 for 2.0 and later. */
+typedef struct XMQXslt XMQXslt;
+
+/** Load the document at uri for xsl:import, xsl:include and document(), and in XSLT 3.0 also
+    for fn:doc() and the documents of fn:collection(). Return NULL if it cannot be loaded. The
+    uri is absolute, or as written when it has a scheme, eg xmq:name. The returned document is
+    owned by the caller of the loader. */
+typedef XMQDoc *(*XMQXsltLoader)(void *user_data, const char *uri);
+
+/** Receives the messages of compilation and transformation (errors, warnings, xsl:message). */
+typedef void (*XMQXsltMessageCallback)(void *user_data, const char *message);
+
+/** Receives a result of xsl:result-document. The uri is absolute, the href is resolved against the
+    output directory, see xmqSetXsltOutputDir. The text is the result serialized as the stylesheet
+    asks for, in the encoding it asks for (so it can contain zeros), len is its length in bytes. The
+    result and the text are only valid during the call. Return false when the result cannot be stored,
+    then the transform fails. */
+typedef bool (*XMQXsltResultCallback)(void *user_data, const char *uri, XMQDoc *result, const char *text, size_t len);
+
+/**
+    The settings for compiling a stylesheet, how to load imported files, where
+    the messages go and where the results of xsl:result-document go. Zero it before
+    filling in the parts that are used.
+*/
+struct XMQXsltSettings
+{
+    /** NULL loads the files with xmqParseFileWithType (content detection, no trimming). */
+    XMQXsltLoader loader;
+    void *loader_user_data;
+    /** NULL prints the messages on stderr (like libxslt). */
+    XMQXsltMessageCallback message_callback;
+    void *message_user_data;
+    /** Called for every result of xsl:result-document when the whole transform has succeeded, in
+        the order of the stylesheet. NULL writes them to files and makes the directories that are
+        missing. Only for XSLT 3.0, xsl:document of XSLT 1.1 always writes its file. */
+    XMQXsltResultCallback result_callback;
+    void *result_user_data;
+    /** The packages that xsl:use-package (XSLT 3.0) can use, parsed in any format. The name and
+        version are read from their xsl:package, the highest version that matches is used. The
+        documents are only read while the stylesheet is compiled. Ignored for XSLT 1.0. */
+    XMQDoc **packages;
+    size_t num_packages;
+};
+typedef struct XMQXsltSettings XMQXsltSettings;
+
+/**
+   Compile an xslt stylesheet. A copy of the stylesheet is compiled, the document is not changed.
+   The relative uris in the stylesheet (xsl:import, xsl:include, document()) are resolved
+   against its source name, which xmqParseFile and xmqParseFileWithType set to the file
+   name (or set it with xmqSetDocSourceName), so they are relative to the stylesheet file.
+   Without a source name, or with - for stdin, they are relative to the current directory.
+
+   @param stylesheet The stylesheet document.
+   @param settings The loader and message settings, or NULL for the defaults.
+   @param xslt Receives the compiled stylesheet, free it with xmqFreeXslt. NULL on failure.
+   @return XMQ_OK, or XMQ_ERROR_XSLT_COMPILE with the messages also in xmqDocError(stylesheet),
+           XMQ_ERROR_OOM, XMQ_ERROR_EXCLUDED_FROM_BUILD, or XMQ_ERROR_BAD_VALUE if xslt is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqCompileXslt(XMQDoc *stylesheet, XMQXsltSettings *settings, XMQXslt **xslt);
+
+/**
+   Set a top level parameter of the stylesheet.
+
+   @param xslt The compiled stylesheet.
+   @param name The parameter name.
+   @param value The value.
+   A name in a namespace is written {uri}local.
+   @param is_xpath If true the value is an xpath expression (like NAME:=VALUE on the command line), otherwise a string (like NAME=VALUE).
+*/
+void xmqSetXsltParam(XMQXslt *xslt, const char *name, const char *value, bool is_xpath);
+
+/**
+   Set the directory that the href of xsl:result-document is relative to. An href can still
+   lead outside it. The directory is made when a file is written there.
+
+   @param xslt The compiled stylesheet, of version 2.0 or later.
+   @param dir The directory, relative to the current directory, or a uri like https://example.com/out
+              for a result callback. NULL for the current directory, which is the default.
+   @return XMQ_OK, or XMQ_ERROR_BAD_VALUE if xslt is NULL or has the version 1.0.
+*/
+XMQStatus xmqSetXsltOutputDir(XMQXslt *xslt, const char *dir);
+
+/**
+   Apply the stylesheet to a document. Whitespace may be stripped from the document by xsl:strip-space.
+   The result gets the xsl:output method as its original content type (XMQ_CONTENT_XML,
+   XMQ_CONTENT_HTML or XMQ_CONTENT_TEXT).
+   The results of xsl:result-document are written to files, or given to the result callback, when
+   the transform has succeeded. A transform that fails writes nothing, but when a file cannot be
+   written then those before it have been.
+
+   @param xslt The compiled stylesheet.
+   @param doc The document to transform.
+   @param result Receives the result document, free it with xmqFreeDoc. NULL on failure.
+   @return XMQ_OK, or XMQ_ERROR_XSLT_TRANSFORM with the messages also in xmqDocError(doc),
+           XMQ_ERROR_OOM, XMQ_ERROR_EXCLUDED_FROM_BUILD, or XMQ_ERROR_BAD_VALUE if result is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqTransform(XMQXslt *xslt, XMQDoc *doc, XMQDoc **result);
+
+/**
+   Serialize a result of xmqTransform as the xsl:output of the stylesheet asks for (method,
+   encoding, indent, doctype, xml declaration), like libxslt xsltSaveResultToString.
+   The result of a stylesheet of version 2.0 or later with the method json or adaptive is
+   a document with the serialized text, since a map or an array is not a tree.
+
+   @param xslt The compiled stylesheet.
+   @param result The result of xmqTransform.
+   @param len Receives the length, the string may contain zeros for UTF-16.
+   @return A new string that the caller frees.
+*/
+char *xmqSaveXsltResult(XMQXslt *xslt, XMQDoc *result, size_t *len);
+
+/**
+   Free a compiled stylesheet.
+
+   @param xslt The compiled stylesheet to free.
+*/
+void xmqFreeXslt(XMQXslt *xslt);
+
+/////////////////////////////////////////////////////////////////////////////////////
+// XSD 1.0
+
+/** A compiled XSD 1.0 schema. */
+typedef struct XMQXsd XMQXsd;
+
+/** Load the schema document at uri for xs:include, xs:import and xs:redefine, return NULL if it
+    cannot be loaded. The returned document is owned by the caller of the loader. */
+typedef XMQDoc *(*XMQXsdLoader)(void *user_data, const char *uri);
+
+/** Receives the messages of compilation and validation, exactly as libxml2 formats them for
+    its plain error callbacks. is_warning is true for warnings. */
+typedef void (*XMQXsdMessageCallback)(void *user_data, const char *message, bool is_warning);
+
+/**
+    The settings for compiling a schema, how to load included files and where
+    the messages go.
+*/
+struct XMQXsdSettings
+{
+    /** NULL reads the files and parses them as xml with entities substituted (like libxml2). */
+    XMQXsdLoader loader;
+    void *loader_user_data;
+    /** NULL prints the messages on stderr in the libxml2 format (file:line: element x: ...). */
+    XMQXsdMessageCallback message_callback;
+    void *message_user_data;
+};
+typedef struct XMQXsdSettings XMQXsdSettings;
+
+/**
+   Compile an xsd schema. A copy of the schema is compiled, the document is not changed.
+   The message callback of the settings is also used by xmqValidate. The relative uris in the
+   schema (xs:include, xs:import, xs:redefine) are resolved against its source name, like
+   those of a stylesheet in xmqCompileXslt.
+
+   @param schema The schema document.
+   @param settings The loader and message settings, or NULL for the defaults.
+   @param xsd Receives the compiled schema, free it with xmqFreeXsd. NULL on failure.
+   @return XMQ_OK, or XMQ_ERROR_XSD_COMPILE with the messages also in xmqDocError(schema),
+           XMQ_ERROR_OOM, XMQ_ERROR_EXCLUDED_FROM_BUILD, or XMQ_ERROR_BAD_VALUE if xsd is NULL.
+*/
+XMQ_NODISCARD XMQStatus xmqCompileXsd(XMQDoc *schema, XMQXsdSettings *settings, XMQXsd **xsd);
+
+/**
+   Change where the messages of xmqValidate go.
+
+   @param xsd The compiled schema.
+   @param callback The function that receives the messages, or NULL to print them on stderr.
+   @param user_data The user data passed to the callback.
+*/
+void xmqSetXsdMessageCallback(XMQXsd *xsd, XMQXsdMessageCallback callback, void *user_data);
+
+/**
+   Validate a document against a schema.
+
+   @param xsd The compiled schema.
+   @param doc The document to validate.
+   @return XMQ_OK if it is valid, XMQ_ERROR_XSD_INVALID if it is not (the messages are also available
+           with xmqDocError(doc)) or XMQ_ERROR_XSD_COMPILE if the schema cannot be used.
+*/
+XMQ_NODISCARD XMQStatus xmqValidate(XMQXsd *xsd, XMQDoc *doc);
+
+/**
+   Free a compiled schema.
+
+   @param xsd The compiled schema to free.
+*/
+void xmqFreeXsd(XMQXsd *xsd);
+
+#if defined(__GNUC__) && !defined(_WIN32)
+#pragma GCC visibility pop
+#endif
 
 #ifdef __cplusplus
 _hideRBfromEditor
 #endif
+
 
 #endif

@@ -8,14 +8,20 @@ This file provides guidance to AI coding agents when working with code in this r
 # First-time setup (run once after clone)
 ./configure
 
-# Standard build
+# Standard build, build/<host>/release/wmbusmeters, the latest build is linked from build/wmbusmeters
 make
 
-# Debug build (ASAN + gcov coverage)
-make DEBUG=true
+# Another compiler is chosen when configuring, eg Fil-C
+CXX=/opt/fil/bin/fil++ ./configure && make
+
+# Debug build (-O0 + gcov coverage), also make DEBUG=true
+make debug
+
+# AddressSanitizer + UBSan build (not with Fil-C)
+make asan
 
 # Cross-compile for Raspberry Pi ARM
-make HOST=arm
+./configure --host=arm-linux-gnueabihf && make HOST=arm
 
 # Remove build artifacts
 make clean
@@ -89,6 +95,31 @@ Version 3.0.0 2026-06-17
 
 Prefix with `fix:`, `test:`, `chore:`, or `build(deps):` when it applies. Short imperative sentences without prefix are also accepted. No strict enforcement.
 
+## Project Documentation
+
+The `doc/` directory keeps the state of the project for the people and agents working on it.
+Keep these files current as part of the work, not afterwards:
+
+- **`doc/TODO.md`**: known bugs, limitations and deferred work. Each entry is a
+  `## title` and a self-contained description that someone else can act on, with a
+  minimal repro: usually a `build/wmbusmeters` command with the telegram hex (and key),
+  or the input that shows the problem, and the actual and expected result. Refer to the
+  GitHub issue when there is one. When asked to "add X to TODO", write such an entry.
+- **`doc/HISTORY.md`**: completed work. When a task in TODO.md (or the work in progress)
+  is done, remove it there and add an entry here: when (the date), why and what was done,
+  at most four sentences, under a `## <date>: <title> (<version>)` heading, oldest first.
+- **`doc/DECISIONS.md`**: important design decisions, and important changes of behaviour
+  (eg how drivers are auto detected, or a performance problem that forced a design), as
+  `## D<n> <YYYY-MM-DD> <title>` with at most three lines. Record a decision when it is
+  made, and do not reopen a recorded decision.
+- **`WORK_IN_PROGRESS.md`** (in the root, ignored by git): an optional private plan for
+  the current work, created from the owner's instructions. Never commit it and never
+  refer to it from code, tests, doc or commit messages. Do not start a step of the plan
+  unless the owner says so.
+- **`CHANGES`**: the user visible changes of each release, newest first. Add a line for
+  a fix or feature that users will notice. Fredrik adds thanks to each contributor
+  before a release.
+
 ## Driver Development
 
 Drivers live in `drivers/src/*.xmq` and are written in XMQ format (a human-friendly XML/JSON alternative). The files `src/generated_database.cc` and `tests/generated_tests.xmq` are auto-generated from those XMQ sources — never edit them by hand.
@@ -140,6 +171,13 @@ driver {
         use = flow_temperature_c  // comma-separated list also accepted
     }
 
+    flags {
+        // If a field has quantity=Flags then all looked up strings BURST DRY LEAK etc must be pre-declared here.
+        flag {
+            name = BURST
+            info = 'The flow of water has been consistently high for half an hour, which indicates a pipe burst.'
+        }
+    }
     templates {
         // Reusable field templates, referenced from a field via `template = <name>`.
         // Only the field's lookup{} is templated (see `field { template = ... }` below) —
@@ -161,7 +199,7 @@ driver {
         field {
             name              = total
             deprecated_by     = 'newdriver, upgrade before 2222-02-22' // Mark the driver for removal, upgrade to newdriver.
-            quantity          = Volume    // Volume|Energy|Power|Temperature|Flow|
+            quantity          = Volume    // Flags|Volume|Energy|Power|Temperature|Flow|
                                           // PointInTime|Text|Counter|Pressure|RH|
                                           // HCA|Dimensionless|Voltage|Amperage|...
             info              = 'Human-readable description of what this field measures.'
@@ -176,6 +214,8 @@ driver {
             force_scale       = 0.001     // override the VIF-derived scale factor
             force_unit        = gcal      // override the VIF-derived unit
             null_value        = 0xffff    // treat this raw value as null in output
+            decimals          = 15        // print at most this many decimals, 0-15 (default 6), but never
+                                          // more than the 15 significant digits a double keeps exactly
             calculate         = 'expr'    // formula expression (see Formula System below)
             match_entire_payload = true   // rare: parse raw mfct payload as ixml
             attributes        = STATUS    // comma-separated PrintProperty flags:
@@ -255,12 +295,27 @@ driver {
 - The string "target" is used for the measurement at the end of the previous billing period. Typically
 the end of the previous month. So `total` `Volume` defaults to `total_m3` and means the instantaneous/current meter value, whereas the `target` `Volume` defaults to `target_m3` and means the meter measurement when the previous month switch the to the current month. The target is used for billing and can be collected at any time during the next month.
 - `force_scale` overrides the scale factor normally derived from the VIF byte. Use it when a meter encodes a value with a non-standard scale (e.g. `force_scale = 0.001` when the meter sends milliwatts but the VIF says watts).
+- `decimals` sets the maximum number of decimals printed for a numeric field, 0-15, default 6. A double keeps
+  15 significant digits exactly, so the decimals are cut further when the integer part is large: with
+  `decimals = 15` the value 63.8618038717 prints all its digits, 123456789.123456789 prints 123456789.123457.
+  Trailing zeros are never printed. Use it for meters that really measure with a high resolution.
 - `null_value` specifies a raw numeric value that should be treated as missing/null in output (e.g. `null_value = -327.68` for a sensor that uses that sentinel when disconnected).
 - `mfct_tpl_status_bits` decodes manufacturer-specific error flags in the transport-layer header byte. The result is automatically merged into any `STATUS`/`INCLUDE_TPL_STATUS` field.
 - `lookup { pre_shift_right = N }` right-shifts the raw value by `N` bits before `mask_bits`/`map` matching. Use it to reuse the same `map{}` table (eg. a duration-bucket encoding) at several different bit offsets within the same status word instead of duplicating the table once per offset.
 - `driver { templates { template_field { name = foo  lookup { ... } } } }` declares a reusable field template; a `field { template = foo ... }` starts from that template's `lookup{}` and can override individual properties (eg. `pre_shift_right`, `mask_bits`). The template's `map{}` entries are inherited and merged with any the field declares itself: a field's own `map{}` entry for a given `bit`/`value` wins over the template's, entries for bits/values the field doesn't mention are still taken from the template. Only `lookup{}` is templated — `name`, `quantity`, `info`, `match`, `attributes` etc. must always be declared on the field itself.
 - `match_entire_payload = true` is for unusual meters that use a proprietary ixml-format payload instead of standard DIF/VIF records.
 - New drivers must be written in XMQ. No new C++ drivers are accepted.
+- A driver belongs to one manufacturer. Do not add an mvt with a different manufacturer code to an existing driver,
+  even if the telegram decodes fine with it (e.g. JGF Janz in the IMT Integra driver aquastream). Create a new driver
+  for that manufacturer instead (janzeregister), it may copy the fields. The manufacturers can change their meters
+  in different directions in the future and their status bits can have different meanings.
+  Exception: when a manufacturer is bought by another manufacturer, the same meter (with the old or a new
+  trademark/name) can start sending the new owner's manufacturer code. Then the new code belongs in the same driver.
+  E.g. the izar was originally made by Sappel (SAP), then Hydrus (HYD) bought Sappel and Diehl (DME) bought Hydrus.
+- Never rename or remove a field in an existing driver. Fields can only be added, unless a serious bug must be fixed.
+  A wmbusmeters user must always be able to update wmbusmeters without risking breaking their setup.
+  If the field names need to change, create a new driver with a new name, e.g. iperlv2 or kamwaterv3.
+- Old drivers keep their old field names. New drivers must follow the naming instructions in `drivers/library.xmq`.
 
 **lookup `map_type` values:**
 - `BitToString` — each `map` entry tests whether a specific bit in the value is set or clear; matched names are concatenated
@@ -383,20 +438,20 @@ Each driver's `tests { test { ... } }` block specifies: raw telegram hex, expect
 USE_MELD=true cd drivers && make testonly DRIVER=<name>
 ```
 
-To manually reproduce what the test does:
+To manually reproduce what the test does (the file must be named `simulation*` to be treated as a simulation file):
 ```bash
-echo "telegram=AABBCCDD..." > build/sim.txt
-build/wmbusmeters --driver=mydriver --format=json build/sim.txt metername mydriver meterid NOKEY
+echo "telegram=AABBCCDD..." > build/simulation.txt
+build/wmbusmeters --driver=drivers/src/mydriver.xmq --format=json build/simulation.txt metername mydriver meterid NOKEY
 ```
 
 **Updating test expectations after changing field logic:** There is no automated way to capture new expected output — you must update the `json` and `fields` values in the `.xmq` test block by hand.
 
 1. Run the binary against the telegram and capture the new output:
    ```bash
-   echo "telegram=AABBCCDD..." > build/sim.txt
-   build/wmbusmeters --driver=mydriver --format=json build/sim.txt metername mydriver meterid NOKEY \
+   echo "telegram=AABBCCDD..." > build/simulation.txt
+   build/wmbusmeters --driver=drivers/src/mydriver.xmq --format=json build/simulation.txt metername mydriver meterid NOKEY \
      | jq --sort-keys .
-   build/wmbusmeters --driver=mydriver --format=fields build/sim.txt metername mydriver meterid NOKEY
+   build/wmbusmeters --driver=drivers/src/mydriver.xmq --format=fields build/simulation.txt metername mydriver meterid NOKEY
    ```
 2. Verify the output is correct, then paste it into the `json = '...'` and `fields = '...'` lines of the test block.
 3. Re-run `cd drivers && make testonly DRIVER=<name>` to confirm the test now passes.
@@ -438,7 +493,7 @@ To reproduce CI locally: `./configure && make && make test` plus `cd drivers && 
 ## Dependencies
 - `xmq` CLI tool in PATH — required by `drivers/generate.sh`, `drivers/Makefile`, and all test scripts; built from `3rdparty/xmq/` via `make build/xmq`
 - `jq` — required by `test.sh`
-- `librtlsdr`, `libusb`, `libxml2`, `libxslt` — required by `./configure`
+- `librtlsdr`, `libusb` — required by `./configure`
 - C++17 compiler (g++ or clang++)
 
 ## Writing pull requests

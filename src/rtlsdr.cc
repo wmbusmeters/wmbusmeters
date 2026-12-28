@@ -21,7 +21,9 @@
 // Include rtl-sdr which is licensed under GPL v2 or later
 // so it happily relicenses with wmbusmeters under GPL v3 or later.
 
+#ifdef HAVE_RTLSDR
 #include<rtl-sdr.h>
+#endif
 
 // Include libusb, we do not currently make use of this,
 // but the intention is to have better detection of usb
@@ -30,6 +32,28 @@
 //#include<libusb-1.0/libusb.h>
 
 using namespace std;
+
+#ifndef HAVE_RTLSDR
+
+// Built without librtlsdr (./configure --without-rtlsdr, or a Fil-C build where
+// no Fil-C librtlsdr exists). No rtlsdr dongles are ever found.
+
+vector<string> listRtlSdrDevices()
+{
+    return vector<string>();
+}
+
+int indexFromRtlSdrSerial(string serialnr)
+{
+    return -1;
+}
+
+AccessCheck detectRTLSDR(string serialnr, Detected *detected)
+{
+    return AccessCheck::NoSuchDevice;
+}
+
+#else
 
 /*
 struct StaticLibUSB
@@ -131,6 +155,8 @@ AccessCheck detectRTLSDR(string serialnr, Detected *detected)
     // Something is wrong.
     return AccessCheck::NoSuchDevice;
 }
+
+#endif
 
 /*
 Find /dev/swradio0 1 2 3 etc

@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2017-2021 Fredrik Öhrström (gpl-3.0-or-later)
+ Copyright (C) 2017-2026 Fredrik Öhrström (gpl-3.0-or-later)
 
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -177,6 +177,15 @@ shared_ptr<BusDevice> BusManager::createWmbusObject(Detected *detected, Configur
 
     shared_ptr<SerialDevice> serial_override;
 
+    if (usesTTY(detected->found_type) && detected->specified_device.command != "")
+    {
+        string identifier = "cmd_" + to_string(detected->specified_device.index);
+        vector<string> args = { "-c", detected->specified_device.command };
+        vector<string> envs;
+        serial_override = serial_manager_->createSerialDeviceCommand(identifier, "/bin/sh", args, envs,
+                                                                     "override " + identifier, true);
+    }
+
     if (detected->found_tty_override)
     {
         serial_override = serial_manager_->createSerialDeviceFile(detected->specified_device.file,
@@ -187,7 +196,7 @@ shared_ptr<BusDevice> BusManager::createWmbusObject(Detected *detected, Configur
     switch (detected->found_type)
     {
     case DEVICE_AUTO:
-        error(EXIT_BUS_DEVICE_ERROR, "Internal error DEVICE_AUTO should not be used here!\n");
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "Internal error DEVICE_AUTO should not be used here!\n");
         break;
     case DEVICE_MBUS:
         verbose("(mbus) on %s\n", detected->found_file.c_str());
@@ -212,6 +221,10 @@ shared_ptr<BusDevice> BusManager::createWmbusObject(Detected *detected, Configur
     case DEVICE_AMB3665:
         verbose("(amb3665) on %s\n", detected->found_file.c_str());
         wmbus = openAMB3665(*detected, serial_manager_, serial_override);
+        break;
+    case DEVICE_METISE:
+        verbose("(metise) on %s\n", detected->found_file.c_str());
+        wmbus = openMETISE(*detected, serial_manager_, serial_override);
         break;
     case DEVICE_SIMULATION:
         verbose("(simulation) in %s\n", detected->found_file.c_str());
@@ -241,6 +254,12 @@ shared_ptr<BusDevice> BusManager::createWmbusObject(Detected *detected, Configur
         wmbus = openCUL(*detected, serial_manager_, serial_override);
         break;
     }
+    case DEVICE_EFR32:
+    {
+        verbose("(efr32) on %s\n", detected->found_file.c_str());
+        wmbus = openEFR32(*detected, serial_manager_, serial_override);
+        break;
+    }
     case DEVICE_RC1180:
     {
         verbose("(rc1180) on %s\n", detected->found_file.c_str());
@@ -260,13 +279,18 @@ shared_ptr<BusDevice> BusManager::createWmbusObject(Detected *detected, Configur
         break;
     }
     case DEVICE_UNKNOWN:
-        error(EXIT_BUS_DEVICE_ERROR, "(main) internal error! cannot create an unknown device! exiting!\n");
         if (config->daemon) {
             // If starting as a daemon, wait a bit so that systemd have time to catch up.
             sleep(1);
         }
-        exit(EXIT_BUS_DEVICE_ERROR);
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(main) internal error! cannot create an unknown device! exiting!\n");
         break;
+    }
+
+    if (wmbus == NULL)
+    {
+        warning("Failed to open wmbus device %s\n", detected->specified_device.str().c_str());
+        return NULL;
     }
 
     if (detected->found_device_id != "" &&  !detected->found_tty_override)
@@ -324,11 +348,11 @@ void BusManager::checkForDeadWmbusDevices(Configuration *config)
 
     if (bus_devices_.size() == 0)
     {
-        if (config->single_device_override)
+        if (config->single_device_override || config->command_override)
         {
             if (!config->simulation_found)
             {
-                // Expect stdin/file to work.
+                // Expect stdin/file/command to work.
                 // Simulation is special since it will self stop the serial manager.
                 serial_manager_->expectDevicesToWork();
             }
@@ -502,7 +526,7 @@ void BusManager::detectAndConfigureWmbusDevices(Configuration *config, Detection
                 !checkFileExists(specified_device.file.c_str()) &&
                 specified_device.file != "stdin")
             {
-                trace("Cannot open %s, no such device.\n", specified_device.file.c_str(),
+                trace("Cannot open %s, no such device. (%s)\n", specified_device.file.c_str(),
                         specified_device.str().c_str());
                 continue;
             }
@@ -774,7 +798,7 @@ SpecifiedDevice *BusManager::find_specified_device_from_detected(Configuration *
     // This will find specified devices like: im871a[12345678]
     for (SpecifiedDevice & sd : c->supplied_bus_devices)
     {
-        if (sd.file == "" && sd.id != "" && sd.id == d->found_device_id &&
+        if (sd.file == "" && sd.command == "" && sd.id != "" && sd.id == d->found_device_id &&
             (sd.type == d->found_type ||
              (sd.type == DEVICE_RTL433 && d->found_type == DEVICE_RTLWMBUS)))
         {
@@ -786,7 +810,7 @@ SpecifiedDevice *BusManager::find_specified_device_from_detected(Configuration *
     // This will find specified devices like: im871a, rtlwmbus
     for (SpecifiedDevice & sd : c->supplied_bus_devices)
     {
-        if (sd.file == "" && sd.id == "" &&
+        if (sd.file == "" && sd.command == "" && sd.id == "" &&
             (sd.type == d->found_type ||
              (sd.type == DEVICE_RTL433 && d->found_type == DEVICE_RTLWMBUS)))
         {
@@ -844,7 +868,7 @@ void BusManager::sendQueue()
             continue;
         }
         bus->sendTelegram(sbc.link_mode, sbc.format, content);
-        notice("Sent %d bytes to bus %s\n", sbc.content.length()/2, sbc.bus.c_str());
+        notice("Sent %zu bytes to bus %s\n", sbc.content.length()/2, sbc.bus.c_str());
     }
     bus_send_queue_.clear();
 }

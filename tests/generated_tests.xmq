@@ -22,27 +22,27 @@ test {
     args     = 'MyElectricity9 amiplus 12345678 NOKEY'
     comment  = 'Elgama Elektronika Gama 350 with TM-16 radio module reporting 4 tariffs for both consumption and production, reactive power and the power upper limit register.'
     telegram = BE44ED147856341201027A2700B0052F2F_066D7432945737800C78785634120E038301210200008E10038301210200008E20030000000000008E30030000000000008E8010030000000000000E833C0000000000008E10833C0000000000008E20833C0000000000008E30833C0000000000008E8010833C0000000000000B2B8901000BAB3C0000000BFB143200000BFB943C4901000AFDC9FC0126020AFDC9FC0225020AFDC9FC0326020BABC8FC100000072F2F2F2F2F2F2F2F2F2F2F2F
-    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity9","id":"12345678","current_power_consumption_kw":0.189,"current_power_production_kw":0,"device_datetime":"2026-07-23 20:50","absolute_max_power_consumption_kw":70,"reactive_power_capacitive_kvar":0.149,"reactive_power_inductive_kvar":0.032,"total_energy_consumption_kwh":2210.183,"total_energy_consumption_tariff_1_kwh":2210.183,"total_energy_consumption_tariff_2_kwh":0,"total_energy_consumption_tariff_3_kwh":0,"total_energy_consumption_tariff_4_kwh":0,"total_energy_production_kwh":0,"total_energy_production_tariff_1_kwh":0,"total_energy_production_tariff_2_kwh":0,"total_energy_production_tariff_3_kwh":0,"total_energy_production_tariff_4_kwh":0,"voltage_at_phase_1_v":226,"voltage_at_phase_2_v":225,"voltage_at_phase_3_v":226,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity9","id":"12345678","current_power_consumption_kw":0.189,"current_power_production_kw":0,"device_datetime":"2026-07-23 20:50","absolute_max_power_consumption_kw":70,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":70,"reactive_power_capacitive_kvar":0.149,"reactive_power_inductive_kvar":0.032,"total_energy_consumption_kwh":2210.183,"total_energy_consumption_tariff_1_kwh":2210.183,"total_energy_consumption_tariff_2_kwh":0,"total_energy_consumption_tariff_3_kwh":0,"total_energy_consumption_tariff_4_kwh":0,"total_energy_production_kwh":0,"total_energy_production_tariff_1_kwh":0,"total_energy_production_tariff_2_kwh":0,"total_energy_production_tariff_3_kwh":0,"total_energy_production_tariff_4_kwh":0,"voltage_at_phase_1_v":226,"voltage_at_phase_2_v":225,"voltage_at_phase_3_v":226,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity9;12345678;2210.183;0.189;0;0;226;225;226;2210.183;0;0;0;0;0;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyElectricity8 amiplus 30584551 fba95687613b73604c320a16aa8892ea'
     comment  = 'Apator Gama 350 (issue 2036) reporting reactive power. This meter does not send the reactive energy registers.'
     telegram = be44ed145145583001027ae700b005_a3c60e5d52ab6b2c2cfdd8368f408830f50f6d698041d61a76fd4e01988dde5d601f0e425682c43566156c932fc9d5661d01832707d90236c6ea2fddd6579a1533fe1b637082c2458939e96cc2cbd46410e6880a7990f7219a4b2c546b21eb2cddfda202aaf448ba01ab92e07ac68dd339d860b483fecdbd25851d938c002a3fe654875a0e6d8fa6692de3a66afc2dc3cff669d6a581ae7903f299e037ea81a7ae842fd4fe4ba4c9f5f01b60277a6861
-    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity8","id":"30584551","absolute_max_power_consumption_kw":70,"total_energy_consumption_tariff_4_kwh":0,"total_energy_production_tariff_4_kwh":0,"current_power_consumption_kw":0.445,"current_power_production_kw":0,"reactive_power_capacitive_kvar":0.434,"reactive_power_inductive_kvar":0,"device_datetime":"2026-07-28 00:40","total_energy_consumption_kwh":15948.218,"total_energy_consumption_tariff_1_kwh":15948.218,"total_energy_consumption_tariff_2_kwh":0,"total_energy_consumption_tariff_3_kwh":0,"total_energy_production_kwh":0.023,"total_energy_production_tariff_1_kwh":0.023,"total_energy_production_tariff_2_kwh":0,"total_energy_production_tariff_3_kwh":0,"voltage_at_phase_1_v":236,"voltage_at_phase_2_v":235,"voltage_at_phase_3_v":238,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity8","id":"30584551","absolute_max_power_consumption_kw":70,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":70,"total_energy_consumption_tariff_4_kwh":0,"total_energy_production_tariff_4_kwh":0,"current_power_consumption_kw":0.445,"current_power_production_kw":0,"reactive_power_capacitive_kvar":0.434,"reactive_power_inductive_kvar":0,"device_datetime":"2026-07-28 00:40","total_energy_consumption_kwh":15948.218,"total_energy_consumption_tariff_1_kwh":15948.218,"total_energy_consumption_tariff_2_kwh":0,"total_energy_consumption_tariff_3_kwh":0,"total_energy_production_kwh":0.023,"total_energy_production_tariff_1_kwh":0.023,"total_energy_production_tariff_2_kwh":0,"total_energy_production_tariff_3_kwh":0,"voltage_at_phase_1_v":236,"voltage_at_phase_2_v":235,"voltage_at_phase_3_v":238,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity8;30584551;15948.218;0.445;0.023;0;236;235;238;15948.218;0;0;0.023;0;0;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyElectricity7 amiplus 56859196 NOKEY'
     comment  = 'Apator Otus 3 reporting reactive energy and reactive power (registers under mfct specific FB VIFEs).'
     telegram = CE4401069691855601027AC600C005_2F2F066D4073124234800C78969185560E032050260600008E10032050260600000E833C9299930700008E10833C9299930700000EFB82736461630100008E10FB82736461630100000EFB82F33C9248050500008E10FB82F33C9248050500000B2B6800000BAB3C0300000BFB142303000BFB943C1803000AFDC8FC0197220AFDC8FC0231230AFDC8FC035123146DADAA423414ED3C80AB42340BFDDAFC011400000BFDDAFC023401000BFDDAFC030302002F2F2F2F2F2F2F2F2F2F2F2F2F2F
-    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity7","id":"56859196","current_power_consumption_kw":0.068,"current_power_production_kw":0.003,"reactive_power_capacitive_kvar":0.318,"reactive_power_inductive_kvar":0.323,"device_datetime":"2026-04-02 18:51","total_energy_consumption_kwh":6265.02,"total_energy_consumption_tariff_1_kwh":6265.02,"total_energy_production_kwh":7939.992,"total_energy_production_tariff_1_kwh":7939.992,"total_reactive_energy_capacitive_kvarh":5054.892,"total_reactive_energy_inductive_kvarh":1636.164,"voltage_at_phase_1_v":229.7,"voltage_at_phase_2_v":233.1,"voltage_at_phase_3_v":235.1,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity7","id":"56859196","amperage_at_phase_1_a":0.14,"amperage_at_phase_2_a":1.34,"amperage_at_phase_3_a":2.03,"current_power_consumption_kw":0.068,"current_power_production_kw":0.003,"reactive_power_capacitive_kvar":0.318,"reactive_power_inductive_kvar":0.323,"device_datetime":"2026-04-02 18:51","total_energy_consumption_kwh":6265.02,"total_energy_consumption_tariff_1_kwh":6265.02,"total_energy_production_kwh":7939.992,"total_energy_production_tariff_1_kwh":7939.992,"total_reactive_energy_capacitive_kvarh":5054.892,"total_reactive_energy_inductive_kvarh":1636.164,"voltage_at_phase_1_v":229.7,"voltage_at_phase_2_v":233.1,"voltage_at_phase_3_v":235.1,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity7;56859196;6265.02;0.068;7939.992;0.003;229.7;233.1;235.1;6265.02;null;null;7939.992;null;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyElectricity6 amiplus 00086426 NOKEY'
     telegram = 8F44B3382664080003027A090080052F2F_066D37090E2232050C78266408000AFDC9FC0142020AFDC9FC0240020AFDC9FC0338028E30833C0000000000008E20833C0000000000008E10833C0000000000000BABC8FC100000008E10030750030000008E20035379060000008E30030000000000000B2B1307000BAB3C0000002F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F
-    json     = '{"_": "telegram","current_power_consumption_kw": 0.713,"current_power_production_kw": 0,"device_datetime": "2025-02-02 14:09","id": "00086426","absolute_max_power_consumption_kw": 0,"media": "electricity","driver": "amiplus","name": "MyElectricity6","timestamp": "1111-11-11T11:11:11Z","total_energy_consumption_tariff_1_kwh": 35.007,"total_energy_consumption_tariff_2_kwh": 67.953,"total_energy_consumption_tariff_3_kwh": 0,"total_energy_production_tariff_1_kwh": 0,"total_energy_production_tariff_2_kwh": 0,"total_energy_production_tariff_3_kwh": 0,"voltage_at_phase_1_v": 242,"voltage_at_phase_2_v": 240,"voltage_at_phase_3_v": 238}'
+    json     = '{"_": "telegram","current_power_consumption_kw": 0.713,"current_power_production_kw": 0,"device_datetime": "2025-02-02 14:09","id": "00086426","absolute_max_power_consumption_kw": 0,"absolute_max_power_consumption_kw_deprecated_by": "power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw": 0,"media": "electricity","driver": "amiplus","name": "MyElectricity6","timestamp": "1111-11-11T11:11:11Z","total_energy_consumption_tariff_1_kwh": 35.007,"total_energy_consumption_tariff_2_kwh": 67.953,"total_energy_consumption_tariff_3_kwh": 0,"total_energy_production_tariff_1_kwh": 0,"total_energy_production_tariff_2_kwh": 0,"total_energy_production_tariff_3_kwh": 0,"voltage_at_phase_1_v": 242,"voltage_at_phase_2_v": 240,"voltage_at_phase_3_v": 238}'
     fields   = 'MyElectricity6;00086426;null;0.713;null;0;242;240;238;35.007;67.953;0;0;0;0;1111-11-11 11:11.11'
 }
 test {
@@ -61,27 +61,27 @@ test {
     args     = 'MyElectricity4 amiplus 55090884 NOKEY'
     comment  = 'amiplus/apator electricity meter with single phase voltage - Otus 1'
     telegram = 7E4401068408095501027A7C1070052F2F_066DDE5E150D39800C78840809550AFDC9FC0139028E30833C0000000000008E20833C0000000000008E10833C4301000000000BABC8FC100000008E10035336420200008E20030000000000008E30030000000000000B2B9502000BAB3C0000002F2F2F2F2F2F2F2F2F2F2F2F2F
-    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity4","id":"55090884","absolute_max_power_consumption_kw":0,"current_power_consumption_kw":0.295,"current_power_production_kw":0,"total_energy_consumption_tariff_1_kwh":2423.653,"total_energy_consumption_tariff_2_kwh":0,"total_energy_consumption_tariff_3_kwh":0,"total_energy_production_tariff_1_kwh":0.143,"total_energy_production_tariff_2_kwh":0,"total_energy_production_tariff_3_kwh":0,"voltage_at_phase_1_v":239,"device_datetime":"2024-09-13 21:30","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity4","id":"55090884","absolute_max_power_consumption_kw":0,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":0,"current_power_consumption_kw":0.295,"current_power_production_kw":0,"total_energy_consumption_tariff_1_kwh":2423.653,"total_energy_consumption_tariff_2_kwh":0,"total_energy_consumption_tariff_3_kwh":0,"total_energy_production_tariff_1_kwh":0.143,"total_energy_production_tariff_2_kwh":0,"total_energy_production_tariff_3_kwh":0,"voltage_at_phase_1_v":239,"device_datetime":"2024-09-13 21:30","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity4;55090884;null;0.295;null;0;239;null;null;2423.653;0;0;0.143;0;0;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyElectricity3 amiplus 86064864 NOKEY'
     comment  = 'amiplus/apator electricity meter with three phase voltages and 2 tariffs.'
     telegram = 804401066448068602027A000070052F2F_066D1E5C11DA21400C78644806868E10036110012500008E20038106531800008E10833C9949000000008E20833C8606000000001B2B5228020B2B3217000BAB3C0000000AFDC9FC0131020AFDC9FC0225020AFDC9FC0331020BABC8FC100000002F2F2F2F2F2F2F2F2F2F2F2F2FDE47
-    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity3","id":"86064864","absolute_max_power_consumption_kw":0,"current_power_consumption_kw":1.732,"current_power_production_kw":0,"voltage_at_phase_1_v":231,"voltage_at_phase_2_v":225,"voltage_at_phase_3_v":231,"device_datetime":"2022-01-26 17:28","total_energy_consumption_tariff_1_kwh":25011.061,"total_energy_consumption_tariff_2_kwh":18530.681,"total_energy_production_tariff_1_kwh":4.999,"total_energy_production_tariff_2_kwh":0.686,"max_power_consumption_kw":22.852,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity3","id":"86064864","absolute_max_power_consumption_kw":0,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":0,"current_power_consumption_kw":1.732,"current_power_production_kw":0,"voltage_at_phase_1_v":231,"voltage_at_phase_2_v":225,"voltage_at_phase_3_v":231,"device_datetime":"2022-01-26 17:28","total_energy_consumption_tariff_1_kwh":25011.061,"total_energy_consumption_tariff_2_kwh":18530.681,"total_energy_production_tariff_1_kwh":4.999,"total_energy_production_tariff_2_kwh":0.686,"max_power_consumption_kw":22.852,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity3;86064864;null;1.732;null;0;231;225;231;25011.061;18530.681;null;4.999;0.686;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyElectricity2 amiplus 00254358 NOKEY'
     comment  = 'amiplus/apator electricity meter with three phase voltages'
     telegram = 5E44B6105843250000027A2A005005_2F2F0C7835221400066D404708AC2A400E032022650900000E833C0000000000001B2B9647000B2B5510000BAB3C0000000AFDC9FC0135020AFDC9FC0245020AFDC9FC0339020BABC8FC100000002F2F
-    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity2","id":"00254358","absolute_max_power_consumption_kw":0,"total_energy_consumption_kwh":9652.22,"current_power_consumption_kw":1.055,"total_energy_production_kwh":0,"current_power_production_kw":0,"voltage_at_phase_1_v":235,"voltage_at_phase_2_v":245,"voltage_at_phase_3_v":239,"max_power_consumption_kw":4.796,"device_datetime":"2021-10-12 08:07","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity2","id":"00254358","absolute_max_power_consumption_kw":0,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":0,"total_energy_consumption_kwh":9652.22,"current_power_consumption_kw":1.055,"total_energy_production_kwh":0,"current_power_production_kw":0,"voltage_at_phase_1_v":235,"voltage_at_phase_2_v":245,"voltage_at_phase_3_v":239,"max_power_consumption_kw":4.796,"device_datetime":"2021-10-12 08:07","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity2;00254358;9652.22;1.055;0;0;235;245;239;null;null;null;null;null;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyElectricity1 amiplus 10101010 NOKEY'
     telegram = 4E4401061010101002027A00004005_2F2F0E035040691500000B2B300300066D00790C7423400C78371204860BABC8FC100000000E833C8074000000000BAB3C0000000AFDC9FC0136022F2F2F2F2F
-    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity1","id":"10101010","absolute_max_power_consumption_kw":0,"total_energy_consumption_kwh":15694.05,"current_power_consumption_kw":0.33,"total_energy_production_kwh":7.48,"current_power_production_kw":0,"voltage_at_phase_1_v":236,"device_datetime":"2019-03-20 12:57","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"amiplus","name":"MyElectricity1","id":"10101010","absolute_max_power_consumption_kw":0,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":0,"total_energy_consumption_kwh":15694.05,"current_power_consumption_kw":0.33,"total_energy_production_kwh":7.48,"current_power_production_kw":0,"voltage_at_phase_1_v":236,"device_datetime":"2019-03-20 12:57","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity1;10101010;15694.05;0.33;7.48;0;236;null;null;null;null;null;null;null;null;1111-11-11 11:11.11'
 }
 test {
@@ -98,115 +98,135 @@ test {
     fields   = 'test_apator082;00149c06;457.579333;1111-11-11 11:11.11'
 }
 test {
+    args     = 'MeterD apator162 26202020 NOKEY'
+    comment  = 'Timestamp, working days and two month end values, with an 84 record.'
+    telegram = 3E4401062020202605077AAC0060852F2F_0F5F6BAC9A18020043250284AF453788975917330000100EB602007101C4A50200177A0200A045F8D004FFFF00F1
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MeterD","id":"26202020","meter_datetime":"2026-12-11 11:59","operating_time_d":549,"target_m3":173.508,"target_h1_m3":162.327,"total_m3":177.678,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'MeterD;26202020;177.678;1111-11-11 11:11.11'
+}
+test {
+    args     = 'MeterA apator162 26202020 NOKEY'
+    comment  = 'Timestamp, working days and two month end values, with an 83 record.'
+    telegram = 3E4401062020202605077AAC0060852F2F_0F676BAC9A9800004320038300111AB07D0A013BAB01101FF11200710102D01200926E1200A0E5CDCB04FFFF9873
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MeterA","id":"26202020","meter_datetime":"2026-12-11 12:59","operating_time_d":800,"target_m3":1232.898,"target_h1_m3":1207.954,"total_m3":1241.375,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'MeterA;26202020;1241.375;1111-11-11 11:11.11'
+}
+test {
+    args     = 'has70 apator162 01282096 00000000000000000000000000000000'
+    telegram = 3e4401069620280105077a7400308588f90b4dbd012bd789d7b4fb8536b889425b8624aee20a4862e60223427e24a9060d0db7b112cdd42a0a825130f3858a
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"has70","id":"01282096","meter_datetime":"2026-10-14 12:36","operating_time_d":144,"target_m3":7.507,"total_m3":7.512,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'has70;01282096;7.512;1111-11-11 11:11.11'
+}
+test {
     args     = 'has79 apator162 04960212 NOKEY'
     telegram = 5E4401061202960405077A790050852F2F0F78A599983B0200435000805771165771160103000010653A00007919321E0000620000006200000000000000000000000000000000000000000000000000000000000000A0422C6004FFFF2FBF
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"has79","id":"04960212","total_m3":14.949,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"has79","id":"04960212","meter_datetime":"2024-09-05 15:05","operating_time_d":80,"target_m3":7.73,"target_h1_m3":0.098,"target_h2_m3":0.098,"target_h3_m3":0,"target_h4_m3":0,"target_h5_m3":0,"target_h6_m3":0,"target_h7_m3":0,"target_h8_m3":0,"target_h9_m3":0,"total_m3":14.949,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'has79;04960212;14.949;1111-11-11 11:11.11'
 }
 test {
     args     = 'has80 apator162 04040404 NOKEY'
     telegram = 704401060404040405077A0E0060852F2F_0F766DFB96010000430600808F67DB8F67DB01010000102F1F01007B01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000A05F5C1804FFFFFFFFFFFFFFFFFFFF26BCD649
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"has80","id":"04040404","total_m3":73.519,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"has80","id":"04040404","meter_datetime":"2022-11-13 14:51","operating_time_d":6,"target_m3":0,"target_h1_m3":0,"target_h10_m3":0,"target_h11_m3":0,"target_h2_m3":0,"target_h3_m3":0,"target_h4_m3":0,"target_h5_m3":0,"target_h6_m3":0,"target_h7_m3":0,"target_h8_m3":0,"target_h9_m3":0,"total_m3":73.519,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'has80;04040404;73.519;1111-11-11 11:11.11'
 }
 test {
     args     = 'NewAndOld apator162 00148686 NOKEY'
     telegram = 4E4401068686140005077A350040852F2F_0F005B599600000010AA66000041545A42850BD800437D037301C5500000564B00009E4600006A410000A01778EC03FFFFFFFFFFFFFFFFFFFFFFFFFFE393
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"NewAndOld","id":"00148686","total_m3":26.282,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"NewAndOld","id":"00148686","meter_datetime":"2022-09-27 00:02","operating_time_d":893,"target_m3":20.677,"target_h1_m3":19.286,"target_h2_m3":18.078,"target_h3_m3":16.746,"total_m3":26.282,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'NewAndOld;00148686;26.282;1111-11-11 11:11.11'
 }
 test {
     args     = 'NewAndOld apator162 00148686 NOKEY'
     comment  = 'New apator162 telegram which can be decoded.'
     telegram = 4E4401068686140005077A350040852F2F_0F005B599600000010AA55000041545A42850BD800437D037301C5500000564B00009E4600006A410000A01778EC03FFFFFFFFFFFFFFFFFFFFFFFFFFE393
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"NewAndOld","id":"00148686","total_m3":21.93,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"NewAndOld","id":"00148686","meter_datetime":"2022-09-27 00:02","operating_time_d":893,"target_m3":20.677,"target_h1_m3":19.286,"target_h2_m3":18.078,"target_h3_m3":16.746,"total_m3":21.93,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'NewAndOld;00148686;21.93;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWaterg apator162 27202020 NOKEY'
     telegram = 6E4401062020202705077A3D0060852F2F|0F|151794|94|0A0200|43|0403|81|D87F57D87F5701010000|10|783E0000|7B01223C00009137000098320000392D000010290000F02600004C2400003422000004220000CB21000017200000C51C0000|A0|9AD9A103|FFFFFFFFFFFFFFFFFFFF367E
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterg","id":"27202020","total_m3":15.992,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterg","id":"27202020","meter_datetime":"2020-04-23 02:40","operating_time_d":772,"target_m3":15.394,"target_h1_m3":14.225,"target_h10_m3":8.215,"target_h11_m3":7.365,"target_h2_m3":12.952,"target_h3_m3":11.577,"target_h4_m3":10.512,"target_h5_m3":9.968,"target_h6_m3":9.292,"target_h7_m3":8.756,"target_h8_m3":8.708,"target_h9_m3":8.651,"total_m3":15.992,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWaterg;27202020;15.992;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWaterf apator162 03410514 NOKEY'
     telegram = 3E4401061405410305077A190030852F2F|0F|86B4B8|95|290200|40|C6C1|B4|F0F3F3|41|5559|42|FA701000|F0|01010000|10|BC780000|FFFFFFFFFFFFFFFFFFFFFF2483
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterf","id":"03410514","total_m3":30.908,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterf","id":"03410514","meter_datetime":"2021-08-20 16:53","total_m3":30.908,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWaterf;03410514;30.908;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWatere apator162 26202020 NOKEY'
     telegram = 6E4401062020202605077AAE0060852F2F|0F|0F4442|94|1A0000|43|B502|81|D87F57D87F5701010000|10|AB440000|7B|012C440000BE3E00008838000072340000493000009B2C00001D2C0000822B00007428000010250000B7200000261C0000|A0|A4D9A103|FFFFFFFFFFFFFFFFFFFF5F22
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"26202020","total_m3":17.579,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"26202020","meter_datetime":"2020-02-04 01:58","operating_time_d":693,"target_m3":17.452,"target_h1_m3":16.062,"target_h10_m3":8.375,"target_h11_m3":7.206,"target_h2_m3":14.472,"target_h3_m3":13.426,"target_h4_m3":12.361,"target_h5_m3":11.419,"target_h6_m3":11.293,"target_h7_m3":11.138,"target_h8_m3":10.356,"target_h9_m3":9.488,"total_m3":17.579,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWatere;26202020;17.579;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWatere apator162 26202020 NOKEY'
     telegram = 6E4401062020202605077AAD0060852F2F|0F|0E4442|94|1A0000|43|B502|84|4265594C655901010000|10|AB440000|7B|012C440000BE3E00008838000072340000493000009B2C00001D2C0000822B00007428000010250000B7200000261C0000|A0|A4D9A103|FFFFFFFFFFFFFFFFFFFF6C1B
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"26202020","total_m3":17.579,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"26202020","meter_datetime":"2020-02-04 01:50","operating_time_d":693,"target_m3":17.452,"target_h1_m3":16.062,"target_h10_m3":8.375,"target_h11_m3":7.206,"target_h2_m3":14.472,"target_h3_m3":13.426,"target_h4_m3":12.361,"target_h5_m3":11.419,"target_h6_m3":11.293,"target_h7_m3":11.138,"target_h8_m3":10.356,"target_h9_m3":9.488,"total_m3":17.579,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWatere;26202020;17.579;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWatere apator162 26202020 NOKEY'
     telegram = 6E4401062020202605077AAC0060852F2F|0F|0C4442|94|1A0000|43|B502|83|000A549B4159029C290F|10|AB440000|7B|012C440000BE3E00008838000072340000493000009B2C00001D2C0000822B00007428000010250000B7200000261C0000|A0|A4D9A103|FFFFFFFFFFFFFFFFFFFF7823
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"26202020","total_m3":17.579,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"26202020","meter_datetime":"2020-02-04 01:34","operating_time_d":693,"target_m3":17.452,"target_h1_m3":16.062,"target_h10_m3":8.375,"target_h11_m3":7.206,"target_h2_m3":14.472,"target_h3_m3":13.426,"target_h4_m3":12.361,"target_h5_m3":11.419,"target_h6_m3":11.293,"target_h7_m3":11.138,"target_h8_m3":10.356,"target_h9_m3":9.488,"total_m3":17.579,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWatere;26202020;17.579;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWatere apator162 25202020 NOKEY'
     telegram = 4E4401062020202505077AEF0040852F2F|0F|071122|94|100200|43|6103|84|8B745953486C09100000|10|81920200|75|01F1800200E5640200534A02003431020080150200D9000200|A0|DC939703|FFFFA434
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"25202020","total_m3":168.577,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatere","id":"25202020","meter_datetime":"2020-02-17 00:56","operating_time_d":865,"target_m3":164.081,"target_h1_m3":156.901,"target_h2_m3":150.099,"target_h3_m3":143.668,"target_h4_m3":136.576,"target_h5_m3":131.289,"total_m3":168.577,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWatere;25202020;168.577;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWaterd apator162 24202020 NOKEY'
     telegram = 4E4401062020202405077A6C0040852F2F|0F73B3E19410000084E15381E553810101000010|FA41010041555942BF4E8A00433B027301AD380100BC2601005C180100CB0A0100A0F56C2602FFFFD0D7
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterd","id":"24202020","total_m3":82.426,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterd","id":"24202020","meter_datetime":"2020-01-19 14:29","operating_time_d":571,"target_m3":80.045,"target_h1_m3":75.452,"target_h2_m3":71.772,"target_h3_m3":68.299,"total_m3":82.426,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWaterd;24202020;82.426;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWaterc apator162 23202020 NOKEY'
     telegram = 4E4401062020202305077A9D004085|2F2F0F81902C9300000010|B82F010041555942BD2882004319027301BC2601005C180100CB0A0100DFF60000A0F56C2602FFFFFFFFFFFFFFFFFFFFFFFFFF5B7C
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterc","id":"23202020","total_m3":77.752,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterc","id":"23202020","meter_datetime":"2019-12-16 16:12","operating_time_d":537,"target_m3":75.452,"target_h1_m3":71.772,"target_h2_m3":68.299,"target_h3_m3":63.199,"total_m3":77.752,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWaterc;23202020;77.752;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWaterb apator162 22202020 NOKEY'
     telegram = 4E4401062020202205077A4B004085|2F2F0FE566B99390000087C0B24B732679FF75350010|FCFB00004155594265086A0043B4017301DFF600006AE70000BFD5000051BC0000A0F56C2602FFFF1B1B
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterb","id":"22202020","total_m3":64.508,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWaterb","id":"22202020","meter_datetime":"2019-09-07 04:43","operating_time_d":436,"target_m3":63.199,"target_h1_m3":59.242,"target_h2_m3":54.719,"target_h3_m3":48.209,"total_m3":64.508,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWaterb;22202020;64.508;1111-11-11 11:11.11'
 }
 test {
     args     = 'Wasser5 apator162 00533603 NOKEY'
     comment  = 'Real meter telegram with woot_7C monthly history field (regression test for github issue).'
     telegram = 6E4401060336530005077A210060852F2F0F141F539A12000243EE0E84E3BDD9B6593A040500001082C800007C01B2C4000064C10000B3BD00000DB900000EB500009FB0000054AB0000EDA30000A39D0000BF980000E394000038900000488B0000A034CB8C04FFFFFFFFFFFFFA8A
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"Wasser5","id":"00533603","total_m3":51.33,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"Wasser5","id":"00533603","meter_datetime":"2026-03-31 02:32","operating_time_d":3822,"target_m3":50.354,"target_h1_m3":49.508,"target_h10_m3":38.115,"target_h11_m3":36.92,"target_h12_m3":35.656,"target_h2_m3":48.563,"target_h3_m3":47.373,"target_h4_m3":46.35,"target_h5_m3":45.215,"target_h6_m3":43.86,"target_h7_m3":41.965,"target_h8_m3":40.355,"target_h9_m3":39.103,"total_m3":51.33,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Wasser5;00533603;51.33;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyTapWatera apator162 21202020 NOKEY'
     telegram = 4E4401062020202105077A130040852F2F0F6D4C389300020043840210351F040075012C0B040048D603003E630300CD2C03001EF402000ACE0200A098A39603FFFFFFFFFFFFFFFFFFFFFFFFFF1977
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatera","id":"21202020","total_m3":270.133,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"MyTapWatera","id":"21202020","meter_datetime":"2019-08-12 13:42","operating_time_d":644,"target_m3":265.004,"target_h1_m3":251.464,"target_h2_m3":222.014,"target_h3_m3":208.077,"target_h4_m3":193.566,"target_h5_m3":183.818,"total_m3":270.133,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyTapWatera;21202020;270.133;1111-11-11 11:11.11'
 }
 test {
     args     = 'W3 apator162 02035240 NOKEY'
     comment  = 'Test telegram with no FF padding, last 2 bytes are checksum.'
     telegram = 2E4401064052030205077A320020852F2F0F354DA39A00000071011ABF0D00039A0D00A01053850310CECC0D005E6D
-    json     = '{"_": "telegram","id": "02035240","media": "water","driver": "apator162","name": "W3","timestamp": "1111-11-11T11:11:11Z","total_m3": 904.398}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"W3","id":"02035240","meter_datetime":"2026-03-13 06:42","target_m3":900.89,"target_h1_m3":891.395,"total_m3":904.398,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'W3;02035240;904.398;1111-11-11 11:11.11'
 }
 test {
     args     = 'W2 apator162 02035240 NOKEY'
     comment  = 'Test telegram with no FF padding, last 2 bytes are checksum.'
     telegram = 2E4401064052030205077A2D0020852F2F0F334DA39A00000071011ABF0D00039A0D00A01053850310CECC0D008943
-    json     = '{"_": "telegram","id": "02035240","media": "water","driver": "apator162","name": "W2","timestamp": "1111-11-11T11:11:11Z","total_m3": 904.398}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"W2","id":"02035240","meter_datetime":"2026-03-13 06:26","target_m3":900.89,"target_h1_m3":891.395,"total_m3":904.398,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'W2;02035240;904.398;1111-11-11 11:11.11'
 }
 test {
     args     = 'Wasser apator162 20202020 NOKEY'
     telegram = 6E4401062020202005077A9A006085|2F2F0F0A734393CC0000435B0183001A54E06F630291342510|030F00007B013E0B00003E0B00003E0B00003E0B00003E0B00003E0B00003E0B0000650000003D0000003D0000003D00000000000000A0910CB003FFFFFFFFFFFFFFFFFFFFA62B
-    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"Wasser","id":"20202020","total_m3":3.843,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"apator162","name":"Wasser","id":"20202020","meter_datetime":"2019-03-19 01:19","operating_time_d":347,"target_m3":2.878,"target_h1_m3":2.878,"target_h10_m3":0.061,"target_h11_m3":0,"target_h2_m3":2.878,"target_h3_m3":2.878,"target_h4_m3":2.878,"target_h5_m3":2.878,"target_h6_m3":2.878,"target_h7_m3":0.101,"target_h8_m3":0.061,"target_h9_m3":0.061,"total_m3":3.843,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Wasser;20202020;3.843;1111-11-11 11:11.11'
 }
 test {
@@ -238,6 +258,24 @@ test {
     telegram = 19440186313737370408A0A1000059001C270100322DE413B415
     json     = '{"_":"telegram","media":"heat cost allocation","driver":"apatoreitn","name":"HCA1","id":"37373731","current_hca":1,"previous_hca":89,"current_date":"2022-09-18","season_start_date":"2016-05-01","esb_date":"2019-08-28","status":"SEAL_BROKEN","temp_room_avg_c":21.703125,"temp_room_prev_avg_c":19.890625,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'HCA1;37373731;1;89;2022-09-18;2016-05-01;2019-08-28;21.703125;19.890625;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HCA3 apatoreitn40 00019913 NOKEY'
+    telegram = 40440106139901000908A00000A10000006D0100000000000000000000000000001A002F000E0006000000000000000000000000005D003F01C7002C3305000000
+    json     = '{"_":"telegram","current_date":"2025-09-12","current_hca":0,"current_month_hca":0,"driver":"apatoreitn40","id":"00019913","media":"heat cost allocation","name":"HCA3","previous_2y_hca":319,"previous_3y_hca":199,"previous_hca":93,"previous_month_02_hca":0,"previous_month_03_hca":0,"previous_month_04_hca":0,"previous_month_05_hca":0,"previous_month_06_hca":0,"previous_month_07_hca":26,"previous_month_08_hca":47,"previous_month_09_hca":14,"previous_month_10_hca":6,"previous_month_11_hca":0,"previous_month_12_hca":0,"previous_month_13_hca":0,"previous_month_14_hca":0,"previous_month_15_hca":0,"previous_month_hca":0,"season_start_date":"2000-05-01","status":"OK","temp_radiator_c":0,"temp_room_c":22.8125,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HCA3;00019913;0;93;319;199;0;0;0;0;0;0;0;26;47;14;6;0;0;0;0;0;2025-09-12;2000-05-01;0;22.8125;OK;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HCA2 apatoreitn40 00383207 NOKEY'
+    telegram = 40440106073238000D08A0000081000000F90007001000000000000000000000000000000000000000000000000000000000001700000000000000A83204000000
+    json     = '{"_":"telegram","current_date":"2025-05-08","current_hca":23,"current_month_hca":7,"driver":"apatoreitn40","id":"00383207","media":"heat cost allocation","name":"HCA2","previous_2y_hca":0,"previous_3y_hca":0,"previous_hca":0,"previous_month_02_hca":0,"previous_month_03_hca":0,"previous_month_04_hca":0,"previous_month_05_hca":0,"previous_month_06_hca":0,"previous_month_07_hca":0,"previous_month_08_hca":0,"previous_month_09_hca":0,"previous_month_10_hca":0,"previous_month_11_hca":0,"previous_month_12_hca":0,"previous_month_13_hca":0,"previous_month_14_hca":0,"previous_month_15_hca":0,"previous_month_hca":16,"season_start_date":"2000-04-01","status":"OK","temp_radiator_c":0,"temp_room_c":15.5625,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HCA2;00383207;23;0;0;0;7;16;0;0;0;0;0;0;0;0;0;0;0;0;0;0;2025-05-08;2000-04-01;0;15.5625;OK;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HCA1 apatoreitn40 00019913 NOKEY'
+    telegram = 40440106139901000908A00000A10081016B013F00A2004E00000000000000000000000000000018001E0007007800100002002F01C700000000002D3006000000
+    json     = '{"_":"telegram","current_date":"2024-01-13","current_hca":303,"current_month_hca":63,"driver":"apatoreitn40","id":"00019913","media":"heat cost allocation","name":"HCA1","previous_2y_hca":0,"previous_3y_hca":0,"previous_hca":199,"previous_month_02_hca":78,"previous_month_03_hca":0,"previous_month_04_hca":0,"previous_month_05_hca":0,"previous_month_06_hca":0,"previous_month_07_hca":0,"previous_month_08_hca":0,"previous_month_09_hca":0,"previous_month_10_hca":24,"previous_month_11_hca":30,"previous_month_12_hca":7,"previous_month_13_hca":120,"previous_month_14_hca":16,"previous_month_15_hca":2,"previous_month_hca":162,"season_start_date":"2000-05-01","status":"OK","temp_radiator_c":24.0625,"temp_room_c":22.6875,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HCA1;00019913;303;199;0;0;63;162;78;0;0;0;0;0;0;0;24;30;7;120;16;2;2024-01-13;2000-05-01;24.0625;22.6875;OK;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Issue 1215 cluster 3 recovery'
@@ -311,14 +349,21 @@ test {
 test {
     args     = 'W aptmbusna 00345157 NOKEY'
     telegram = 68565668086C7257513400010615072EF80000_0C7857513400046D0BAB5934041307590000023B00004413A2560000426C41340227CB0803FD175E0B0004FF0A0404010002FF0B000003FF0C9700B90F0004351BFF0001020100_A716
-    json     = '{"_": "telegram","fabrication_no": "00345157","id": "00345157","media": "water","driver": "aptmbusna","meter_datetime": "2026-04-25 11:11","name": "W","operating_time_h": 54024,"status": "PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_LEAK P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET P_REVERSE_FLOW P_STRONG_LIGHT TEMPORARY_ERROR UNKNOWN_E0","target_date": "2026-04-01","target_m3": 22.178,"timestamp": "1111-11-11T11:11:11Z","total_m3": 22.791,"volume_flow_m3h": 0}'
-    fields   = 'W;00345157;PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_LEAK P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET P_REVERSE_FLOW P_STRONG_LIGHT TEMPORARY_ERROR UNKNOWN_E0;22.791;22.178;1111-11-11 11:11.11'
+    json     = '{"_": "telegram","fabrication_no": "00345157","id": "00345157","media": "water","driver": "aptmbusna","meter_datetime": "2026-04-25 11:11","name": "W","operating_time_h": 54024,"status": "PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_DETECTOR_ERROR P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET P_REVERSE_FLOW P_STRONG_LIGHT TEMPORARY_ERROR TPL_STS_224","target_date": "2026-04-01","target_m3": 22.178,"timestamp": "1111-11-11T11:11:11Z","total_m3": 22.791,"volume_flow_m3h": 0}'
+    fields   = 'W;00345157;PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_DETECTOR_ERROR P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET P_REVERSE_FLOW P_STRONG_LIGHT TEMPORARY_ERROR TPL_STS_224;22.791;22.178;1111-11-11 11:11.11'
 }
 test {
     args     = 'W aptmbusna 00683775 NOKEY'
     telegram = 685656680800727537680001061507CCE800000C7875376800046D1DB458340413F73E0000023B0D00441385010000426C41340227090203FD171C030004FF0A0404000002FF0B000003FF0C1300B20F00042C1B1B00010200003716
-    json     = '{"_": "telegram","fabrication_no": "00683775","id": "00683775","media": "water","driver": "aptmbusna","meter_datetime": "2026-04-24 20:29","name": "W","operating_time_h": 12504,"status": "PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET UNKNOWN_E0","target_date": "2026-04-01","target_m3": 0.389,"timestamp": "1111-11-11T11:11:11Z","total_m3": 16.119,"volume_flow_m3h": 0.013}'
-    fields   = 'W;00683775;PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET UNKNOWN_E0;16.119;0.389;1111-11-11 11:11.11'
+    json     = '{"_": "telegram","fabrication_no": "00683775","id": "00683775","media": "water","driver": "aptmbusna","meter_datetime": "2026-04-24 20:29","name": "W","operating_time_h": 12504,"status": "PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET TPL_STS_224","target_date": "2026-04-01","target_m3": 0.389,"timestamp": "1111-11-11T11:11:11Z","total_m3": 16.119,"volume_flow_m3h": 0.013}'
+    fields   = 'W;00683775;PERMANENT_ERROR P_CLOCK_HAND_ERROR P_DETECTION_WITHOUT_CHANGES P_MBUS_DISCONNECTED P_MINIMUM_FLOW P_PROCESSOR_RESET TPL_STS_224;16.119;0.389;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Water aquastream 10194643 NOKEY'
+    comment  = IMT,10,07
+    telegram = 4244b4254346191010078c202e7a9900002004138a08000084101316000000043b00000000025ada00046d122cee2944138a080000426cff2802fd17800002fd741216
+    json     = '{"_":"telegram","media":"water","driver":"aquastream","name":"Water","id":"10194643","battery_y":15.479452,"flow_temperature_c":21.8,"target_m3":2.186,"target_date":"2023-08-31","total_m3":2.186,"total_backwards_m3":0.022,"flow_m3h":0,"meter_datetime":"2023-09-14 12:18","status":"NO_FLOW","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water;10194643;2.186;1111-11-11 11:11.11'
 }
 test {
     args     = 'AqWater aquastream 05933237 NOKEY'
@@ -343,6 +388,13 @@ test {
     telegram = 76442104710007612507727100076121042507B5006005E2E95A3C2A1279A5415E6732679B43369FD5FDDDD783EEEBB48236D34E7C94AF0A18A5FDA5F7D64111EB42D4D891622139F2952F9D12A20088DFA4CF8123871123EE1F6C1DCEA414879DDB4E05E508F1826D7EFBA6964DF804C9261EA23BBF03
     json     = '{"_":"telegram","media":"water","driver":"aventieswm","name":"Votten","id":"61070071","total_m3":466.472,"consumption_at_set_date_1_m3":465.96,"consumption_at_set_date_2_m3":458.88,"consumption_at_set_date_3_m3":449.65,"consumption_at_set_date_4_m3":442.35,"consumption_at_set_date_5_m3":431.07,"consumption_at_set_date_6_m3":423.98,"consumption_at_set_date_7_m3":415.23,"consumption_at_set_date_8_m3":409.03,"consumption_at_set_date_9_m3":400.79,"consumption_at_set_date_10_m3":393.2,"consumption_at_set_date_11_m3":388.63,"consumption_at_set_date_12_m3":379.26,"consumption_at_set_date_13_m3":371.26,"consumption_at_set_date_14_m3":357.84,"status":"OK","error_flags":"","error_flags":"","error_flags_deprecated_by": "status, update before 2026-12-01","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Votten;61070071;466.472;;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Heat baylanheat 00072284 NOKEY'
+    comment  = 'Baylan heat meter'
+    telegram = 15442c0b8422070040047a500000000506479452462f
+    json     = '{"_":"telegram","media":"heat","driver":"baylanheat","name":"Heat","id":"00072284","total_kwh":13477.069336,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Heat;00072284;OK;13477.069336;1111-11-11 11:11.11'
 }
 test {
     args     = 'bfwww bfw240radio 00707447 NOKEY'
@@ -431,6 +483,20 @@ test {
     fields   = 'Caltos;80081991;MODE_2F;225;99;2026-01-01;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Room2 cma10w 12345678 NOKEY'
+    comment  = 'CMa10w, battery level 3 and tx interval 6 minutes'
+    telegram = 6044961578563412031B7a010000202f2f02658c0842656a088201656a0822656a0812658c0862656a0852658c0802fB1a2c0142fB1a4a018201fB1a4a0122fB1a2B0112fB1a4a0162fB1a2B0152fB1a4a0102fd1B60030dfd0f05332e302e340f
+    json     = '{"_":"telegram","media":"room sensor","driver":"cma10w","name":"Room2","id":"12345678","relative_humidity_avg_1h_rh":33,"relative_humidity_avg_24h_rh":33,"temperature_avg_1h_c":21.54,"temperature_avg_24h_c":21.54,"battery_level_counter":3,"relative_humidity_rh":30,"temperature_c":21.88,"relative_humidity_max_1h_rh":33,"relative_humidity_max_24h_rh":33,"temperature_max_1h_c":21.88,"temperature_max_24h_c":21.88,"relative_humidity_min_1h_rh":29.9,"relative_humidity_min_24h_rh":29.9,"temperature_min_1h_c":21.54,"temperature_min_24h_c":21.54,"transmit_interval_min":6,"software_version":"4.0.3","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Room2;12345678;OK;21.88;30;3;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Room cma10w 61105538 NOKEY'
+    comment  = 'CMa10w, battery level 3 and tx interval 6 minutes'
+    telegram = 6044961538551061031B7a4f0000202f2f02656409426530098201654109226571011265ec09626571015265710a02fB1a470242fB1a47028201fB1a370222fB1a190212fB1aB70362fB1a0d0252fB1aB70302fd1B60430dfd0f05332e302e340f
+    json     = '{"_":"telegram","media":"room sensor","driver":"cma10w","name":"Room","id":"61105538","relative_humidity_avg_1h_rh":58.3,"relative_humidity_avg_24h_rh":56.7,"temperature_avg_1h_c":23.52,"temperature_avg_24h_c":23.69,"battery_level_counter":3,"relative_humidity_rh":58.3,"temperature_c":24.04,"relative_humidity_max_1h_rh":95.1,"relative_humidity_max_24h_rh":95.1,"temperature_max_1h_c":25.4,"temperature_max_24h_c":26.73,"relative_humidity_min_1h_rh":53.7,"relative_humidity_min_24h_rh":52.5,"temperature_min_1h_c":3.69,"temperature_min_24h_c":3.69,"transmit_interval_min":6,"software_version":"4.0.3","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Room;61105538;OK;24.04;58.3;3;1111-11-11 11:11.11'
+}
+test {
     args     = 'Tempo2 cma12w 68003902 NOKEY'
     telegram = 27449615023900681F1B7AC5000020_2F2F02651E094265210902FD1B30420DFD0F05352E302E330F
     json     = '{"_": "telegram","average_temperature_1h_c": 23.37,"battery": "BATTERY_4230","current_temperature_c": 23.34,"driver": "cma12w","id": "68003902","media": "room sensor","name": "Tempo2","software_version": "3.0.5","status": "OK","timestamp": "1111-11-11T11:11:11Z"}'
@@ -467,6 +533,19 @@ test {
     fields   = 'Heating;62626262;495;120;375;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Gas cyblegas 25938940 NOKEY'
+    comment  = 'Itron gas meter with Cyble radio, the telegram is one byte short'
+    telegram = 46449726220300121e03724089932597261e038b4830052f2f066d0e2b0bfc21000c943a734142000c943c000000000b3c0200004c943a25634100426ce12103fd971c010000
+    json     = '{"_":"telegram","media":"gas","driver":"cyblegas","name":"Gas","id":"25938940","error_code_counter":1,"target_m3":4163.25,"target_date":"2023-01-01","total_m3":4241.73,"total_backward_m3":0,"flow_m3h":0.02,"meter_datetime":"2023-01-28 11:43:14","status":"PERMANENT_ERROR TPL_STS_64","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Gas;25938940;PERMANENT_ERROR TPL_STS_64;4241.73;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Elen develco 90381832 NOKEY'
+    telegram = 3E44B6103218389003027A970030052F2F_066D46110D4438400C78321838900E035363160000000E833C9907190000000B2B0000000BAB3C1005002F2F2F2F
+    json     = '{"_": "telegram","driver": "develco","fabrication_no": "90381832","id": "90381832","media": "electricity","meter_datetime": "2026-08-04 13:17:06","name": "Elen","power_consumption_kw": 0,"power_production_kw": 0.51,"timestamp": "1111-11-11T11:11:11Z","total_energy_consumption_kwh": 166.353,"total_energy_production_kwh": 190.799}'
+    fields   = 'Elen;90381832;166.353;190.799;0;0.51;1111-11-11 11:11.11'
+}
+test {
     args     = 'dwater2 dme173 44334433 NOKEY'
     telegram = 5344A5113344334463078C002A900F002C25B7640000BAD0D4FB907B9BE17AFA003107102F2F_0C131717000004FD17000000000C933C000000004C1300020000426C3F3C84046D3B375F318C0413000200002F2F
     json     = '{"_": "telegram","id": "44334433","media": "water","driver": "dme173","name": "dwater2","set_date": "2025-12-31","status": "OK","target_datetime": "2026-01-31 23:59","target_m3": 0.2,"timestamp": "1111-11-11T11:11:11Z","total_at_set_date_m3": 0.2,"total_backward_m3": 0,"total_m3": 1.717}'
@@ -477,6 +556,27 @@ test {
     telegram = 5344A5113322332263078C0085900F002C256C1601004BB24778D6AC091E7ADF003107102F2F_0C138386000004FD17000000000A5A550002FD74EE114C1300020000426C3F3C84046D3B375F318C041374460000
     json     = '{"_": "telegram","flow_temperature_c": 5.5,"id": "22332233","media": "water","driver": "dme173","name": "dwater","set_date": "2025-12-31","status": "OK","target_datetime": "2026-01-31 23:59","target_m3": 4.674,"timestamp": "1111-11-11T11:11:11Z","total_at_set_date_m3": 0.2,"total_m3": 8.683}'
     fields   = 'dwater;22332233;OK;8.683;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Reported longer frame with injected TPL 0x2B and no ErrorFlags record'
+    args     = 'DME7 dme_07 73201878 NOKEY'
+    telegram = 3E44A511781820737B077A892B30052F2F0413EED603000FA5110100010100000000000031A21B5F38D8014306310B5B0C96093C09370A0000250F7D362334
+    json     = '{"_":"telegram","media":"water","driver":"dme_07","name":"DME7","id":"73201878","status":"ALARM PERMANENT_ERROR TPL_STS_32","total_m3":251.63,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'DME7;73201878;251.63;ALARM PERMANENT_ERROR TPL_STS_32;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Reported frame with injected TPL 0x2B and error flags 0x0010'
+    args     = 'DME7 dme_07 73201878 NOKEY'
+    telegram = 1E44A511781820737B077A892B10052F2F0413EED6030002FD1710002F2F2F
+    json     = '{"_":"telegram","media":"water","driver":"dme_07","name":"DME7","id":"73201878","status":"ALARM ERROR_FLAGS_10 PERMANENT_ERROR TPL_STS_32","total_m3":251.63,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'DME7;73201878;251.63;ALARM ERROR_FLAGS_10 PERMANENT_ERROR TPL_STS_32;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Reported normal frame'
+    args     = 'DME7 dme_07 73201878 NOKEY'
+    telegram = 1E44A511781820737B077A890010052F2F0413EED6030002FD1700002F2F2F
+    json     = '{"_":"telegram","media":"water","driver":"dme_07","name":"DME7","id":"73201878","status":"OK","total_m3":251.63,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'DME7;73201878;251.63;OK;1111-11-11 11:11.11'
 }
 test {
     args     = 'DigiWasser dme_07 93929190 NOKEY'
@@ -560,6 +660,13 @@ test {
     fields   = 'Hetta;01885619;3112.49977;0;201.364;69;58;37.64;ERROR_FLAGS_2000000;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Heat2 elf2 21400916 NOKEY'
+    comment  = 'Apator heat meter APA,42,0c, the telegram is truncated'
+    telegram = 4e44010616094021420c7a340040252f2f0c0e000000000c13000000004c0e00000000426cbf2c0b3b0000000b2d0000000a5a88010a5e7201046d3430c52102fd1700002f2f
+    json     = '{"_":"telegram","media":"heat volume at inlet","driver":"elf2","name":"Heat2","id":"21400916","current_power_kw":0,"current_volume_flow_m3h":0,"meter_datetime":"2022-01-05 16:52","t1_temperature_c":18.8,"t2_temperature_c":17.2,"total_energy_kwh":0,"total_energy_period_kwh":0,"total_volume_m3":0,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Heat2;21400916;OK;0;1111-11-11 11:11.11'
+}
+test {
     args     = 'Heato elf2 24271170 ACA5769E7902B8A770A7118C11D5F0F6'
     telegram = 6E44010670112724420D7A35006025B2F96D0306197B34C7E4E6F45F434FCB78BCBBE8837A2C253BEC3E958B3BBBFBE6AE465214941AF544237DB8A69E6C4CE8DFB7A1F64860200BB2E995F1A4F501E7702E0A581576F60B58CBDA39E1F150F29E04D689C38FD6C430ABD05DD789E0
     json     = '{"_":"telegram","media":"heat/cooling load","driver":"elf2","name":"Heato","id":"24271170","current_power_kw":0,"current_volume_flow_m3h":0,"input1_volume_m3":0.002,"input2_volume_m3":0.002,"meter_datetime":"2025-10-15 14:39","t1_temperature_c":22.5,"t2_temperature_c":22.6,"total_energy_kwh":144,"total_energy_cooling_kwh":1,"total_energy_cooling_period_kwh":1,"total_energy_period_kwh":72,"total_volume_m3":17.856,"total_volume_cooling_m3":1.576,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
@@ -570,6 +677,13 @@ test {
     telegram = 684E4E68080172280417230106420455000000_0C7828041723026C103902FD1700000E0A6342693401000C13634630000A3B00000A2D00000A5A49020A5E44020C22762101003C2215000000047E17090000_4116
     json     = '{"_":"telegram","current_power_kw": 0,"current_volume_flow_m3h": 0,"fabrication_no": "23170428","id": "23170428","media": "heat","driver": "elf2","meter_date": "2024-09-16","name": "Heato","on_time_at_error_h": 15,"on_time_h": 12176,"status": "OK","t1_temperature_c": 24.9,"t2_temperature_c": 24.4,"timestamp": "1111-11-11T11:11:11Z","total_energy_kwh": 3741.507306,"total_volume_m3": 304.663}'
     fields   = 'Heato;23170428;OK;3741.507306;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Gas2 elster 17092590 NOKEY'
+    comment  = 'Honeywell BK-G65A gas meter with an Elster ACM 5.6 radio module'
+    telegram = 3B4493153869000001378C202C900F002C252D0000001D3ECAE8A88184697290250917931540030C001007102F2F_0C943A143221032F2F2F2F2F2F2F
+    json     = '{"_":"telegram","media":"gas","driver":"elster","name":"Gas2","id":"17092590","total_m3":32132.14,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Gas2;17092590;32132.14;1111-11-11 11:11.11'
 }
 test {
     args     = 'Gas elster 05105025 NOKEY'
@@ -697,6 +811,21 @@ test {
     fields   = 'Votchka;79787776;1.798;OK;1.225;2020-12-31;1111-11-11 11:11.11'
 }
 test {
+    args        = 'Room fhkvdataiii 12128782 NOKEY'
+    auto_detect = false
+    comment     = 'OMS 0x08 telegram of the same meter: separate fields, current_hca is not overwritten and no dates are calculated from missing records.'
+    telegram    = 294468508287121294087A538810252F2F_036E980000436E440400426C3F3C0F0F0AE388E05EADCD9772
+    json        = '{"_":"telegram","media":"heat cost allocation","driver":"fhkvdataiii","name":"Room","id":"12128782","consumption_at_set_date_hca":1092,"current_date":null,"current_consumption_hca":152,"previous_date":null,"set_date":"2025-12-31","timestamp":"1111-11-11T11:11:11Z"}'
+    fields      = 'Room;12128782;null;null;null;null;null;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Room fhkvdataiii 12128782 NOKEY'
+    comment  = 'Version 0x94 proprietary telegram, the same meter also sends the OMS 0x08 telegram below.'
+    telegram = 33446850828712129480A2_0F9F3344042016960091E807DC0701030003030000000000000000010001020F05161635162A1B4018
+    json     = '{"_":"telegram","media":"heat cost allocator","driver":"fhkvdataiii","name":"Room","id":"12128782","current_date":"2026-11-02","current_hca":150,"previous_date":"2025-12-31","previous_hca":1092,"temp_radiator_c":20.12,"temp_room_c":20.24,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Room;12128782;150;2026-11-02;1092;2025-12-31;20.24;20.12;1111-11-11 11:11.11'
+}
+test {
     args     = 'Version01 fhkvdataiii 41059605 NOKEY'
     comment  = 'Test another, perhaps older, telegram which starts with 01 instead of 11.'
     telegram = 32446850059605416980A0_019F334805400CFE029808B1080000000000060F4F3467AEA9A88D7B8D503E000000000000000000
@@ -716,16 +845,86 @@ test {
     fields   = 'Room;11776622;131;2020-02-08;1026;2019-12-31;22.44;25.51;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Room fhkvdataiv 26275565 NOKEY'
+    comment  = 'Version 0x6a with ELL, AFL (AES-CMAC) and TPL security mode 7 (KDF), already decrypted.'
+    telegram = 3E446850655527266A088C2000900F002C25DC4A0500FDD3B109719CA3717A3C001007102F2F_036E6B0200436EE70100426C3F3C0F0F15380EC8D8592B0E14
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"fhkvdataiv","name":"Room","id":"26275565","status":"OK","current_consumption_hca":619,"set_date":"2025-12-31","consumption_at_set_date_hca":487,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Room;26275565;619;2025-12-31;487;1111-11-11 11:11.11'
+}
+test {
     args     = 'Rooom fhkvdataiv 14542076 FCF41938F63432975B52505F547FCEDF'
     telegram = 4E4468507620541494087AAD004005089D86B62A329B3439873999738F82461ABDE3C7AC78692B363F3B41EB68607F9C9160F550769B065B6EA00A2E44346E29FF5DC5CB86283C69324AD33D137F6F
     json     = '{"_":"telegram","media":"heat cost allocation","driver":"fhkvdataiv","name":"Rooom","id":"14542076","status":"OK","current_consumption_hca":2,"set_date":"2020-12-31","consumption_at_set_date_hca":25,"set_date_8":"2019-10-31","consumption_at_set_date_1_hca":22,"consumption_at_set_date_1":"2019-11-30","consumption_at_set_date_2_hca":3,"consumption_at_set_date_2":"2019-12-31","consumption_at_set_date_3_hca":0,"consumption_at_set_date_3":"2020-01-31","consumption_at_set_date_4_hca":0,"consumption_at_set_date_4":"2020-02-29","consumption_at_set_date_5_hca":0,"consumption_at_set_date_5":"2020-03-31","consumption_at_set_date_6_hca":0,"consumption_at_set_date_6":"2020-04-30","consumption_at_set_date_7_hca":0,"consumption_at_set_date_7":"2020-05-31","consumption_at_set_date_8_hca":0,"consumption_at_set_date_8":"2020-06-30","consumption_at_set_date_9_hca":0,"consumption_at_set_date_9":"2020-07-31","consumption_at_set_date_10_hca":0,"consumption_at_set_date_10":"2020-08-31","consumption_at_set_date_11_hca":0,"consumption_at_set_date_11":"2020-09-30","consumption_at_set_date_12_hca":0,"consumption_at_set_date_12":"2020-10-31","consumption_at_set_date_13_hca":0,"consumption_at_set_date_13":"2020-11-30","consumption_at_set_date_14_hca":0,"consumption_at_set_date_14":"2020-12-31","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Rooom;14542076;2;2020-12-31;25;1111-11-11 11:11.11'
 }
 test {
+    args     = 'fio2 fiowater 24007044 NOKEY'
+    comment  = 'Telegram with the target volume and date of the previous month'
+    telegram = 43442f194470002401078c200b900f002c25536b06004a7da158788da4a47a91002007102f2f0c1307250300046d2b272a3282016c2131830113ee5f000f5b002f2f2f2f
+    json     = '{"_":"telegram","media":"water","driver":"fiowater","name":"fio2","id":"24007044","target_m3":24.558,"target_date":"2025-01-01","total_m3":32.507,"meter_datetime":"2025-02-10 07:43","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'fio2;24007044;OK;32.507;1111-11-11 11:11.11'
+}
+test {
     args     = 'fio fiowater 25016914 NOKEY'
     telegram = 43442F191469012501078C2075900F002C257C690300FDD9AE90F019F1C07A47102007102F2F_0C1322921500046D3A2A3A390F60011907052F2F2F2F2F2F2F2F2F2F2F2F
     json     = '{"_":"telegram","media":"water","status":"TEMPORARY_ERROR","driver":"fiowater","name":"fio","id":"25016914","meter_datetime":"2025-09-26 10:58","total_m3":159.222,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'fio;25016914;TEMPORARY_ERROR;159.222;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 1609: warm water, logged 16 December 2025, target value 1 (0.1 m3).'
+    args     = 'Warm3 fmradio4 03798208 NOKEY'
+    telegram = 2F446850088279035262A2_06893301000039010004000001010000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm3","id":"03798208","meter_date":"2025-12-16","target_m3":0.1,"target_date":"2025-12-09","total_m3":0.1,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Warm3;03798208;0.1;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 1609: warm water, logged 21 October 2025'
+    args     = 'Warm2 fmradio4 02338564 NOKEY'
+    telegram = 2F446850648533025262A2_06213300005035000004000000000000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm2","id":"02338564","meter_date":"2025-10-21","target_m3":0,"target_date":"2025-09-01","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Warm2;02338564;0;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 2184: warm water, 19 November 2026'
+    args     = 'Warm fmradio4 21194664 NOKEY'
+    telegram = 2F446850644619215262A2_066A3500003017000004000000000000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-19","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 2184: warm water, 18 November 2026'
+    args     = 'Warm fmradio4 21194664 NOKEY'
+    telegram = 2F446850644619215262A2_066A3500002017000004000000000000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-18","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 2184: warm water, 17 November 2026'
+    args     = 'Warm fmradio4 21194664 NOKEY'
+    telegram = 2F446850644619215262A2_066A3500001017000004000000000000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"warm water","driver":"fmradio4","name":"Warm","id":"21194664","meter_date":"2026-11-17","target_m3":0,"target_date":"2026-11-10","total_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Warm;21194664;0;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 2184: cold water, 19 November 2026'
+    args     = 'Cold fmradio4 21070144 NOKEY'
+    telegram = 2F446850440107215272A2_066A3500003017040004000103030000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-19","target_m3":0,"target_date":"2026-11-10","total_m3":0.4,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Cold;21070144;0.4;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 2184: cold water, 18 November 2026'
+    args     = 'Cold fmradio4 21070144 NOKEY'
+    telegram = 2F446850440107215272A2_066A3500002017030004000003030000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-18","target_m3":0,"target_date":"2026-11-10","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Issue 2184: cold water, 17 November 2026'
+    args     = 'Cold fmradio4 21070144 NOKEY'
+    telegram = 2F446850440107215272A2_066A3500001017030004000003030000000000000000000000000000000000000000000000
+    json     = '{"_":"telegram","media":"cold water","driver":"fmradio4","name":"Cold","id":"21070144","meter_date":"2026-11-17","target_m3":0,"target_date":"2026-11-10","total_m3":0.3,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Cold;21070144;0.3;1111-11-11 11:11.11'
 }
 test {
     args     = 'Gran301 gransystems 20100117 NOKEY'
@@ -764,6 +963,27 @@ test {
     telegram = 3144E61E31102220010E8C04F47ABE0420452F2F_037410000004133E0000004413FFFFFFFF426CFFFF0F0120012F2F2F2F2F
     json     = '{"_":"telegram","actuality_duration_s": 16,"battery_y": 0,"id": "20221031","media": "bus/system component","driver": "gwfwater","name": "Wateroo","power_mode": "SAVING","status": "BATTERY_LOW POWER_LOW","target_date":null,"target_m3": -0.001,"timestamp": "1111-11-11T11:11:11Z","total_m3": 0.062}'
     fields   = 'Wateroo;20221031;0.062;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Smoke hagersmoke 51202055 NOKEY'
+    comment  = 'Hager smoke detector'
+    telegram = 4344272055202051181a8c2054900f002c2555a9010028870a79729900a27a54002007102f2f066d281b0f293b000f020f1055202051000006000000002f2f2f2f2f2f2f
+    json     = '{"_":"telegram","media":"smoke detector","driver":"hagersmoke","name":"Smoke","id":"51202055","meter_datetime":"2025-11-09 15:27:40","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Smoke;51202055;OK;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HCAe2b hcae2 81710547 NOKEY'
+    comment  = 'Engelmann HCAe2 EFE,29,08, the telegram is truncated'
+    telegram = c944c5144705718129087a510000202f2f046d0b2fc724036e000000426c0000436e00000082016caf2183016e000000c2016e000082026e0000c2026e000082036e0000c2036e000082046e0000c2046e000082056e0000c2056e000082066e0000c2066e000082076e0000c2076e000082086e0000
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"hcae2","name":"HCAe2b","id":"81710547","consumption_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_1_hca_deprecated_by":"target_hca update before 2026-12-01","current_consumption_hca":0,"current_consumption_hca_deprecated_by":"consumption_hca, update by 2026-12-01","delta_16_half_months_ago_hca":0,"delta_17_half_months_ago_hca":0,"delta_18_half_months_ago_hca":0,"delta_19_half_months_ago_hca":0,"delta_20_half_months_ago_hca":0,"delta_21_half_months_ago_hca":0,"delta_22_half_months_ago_hca":0,"delta_23_half_months_ago_hca":0,"delta_24_half_months_ago_hca":0,"delta_25_half_months_ago_hca":0,"delta_26_half_months_ago_hca":0,"delta_27_half_months_ago_hca":0,"delta_28_half_months_ago_hca":0,"delta_29_half_months_ago_hca":0,"delta_30_half_months_ago_hca":0,"half_month_history_start_date":"2021-01-15","target_date":"1999-11-30","target_hca":0,"meter_datetime":"2022-04-07 15:11","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HCAe2b;81710547;0;OK;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HCAe2 hcae2 73115983 NOKEY'
+    comment  = 'Engelmann HCAe2 EFE,25,08'
+    telegram = c944c5148359117325087a290000202f2f046d2130c724036e310000426c0000436e00000082016caf2183016e000000c2016e000082026e0000c2026e000082036e0000c2036e000082046e0000c2046e000082056e0000c2056e000082066e0000c2066e000082076e0000c2076e000082086e0000c2086e000082096e0000c2096e0000820a6e0000c20a6e0000820b6e0000c20b6e0000820c6e0000c20c6e0000820d6e0000c20d6e0b00820e6e0d00c20e6e1100820f6e0600c20f6e0100317f00346d00200000
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"hcae2","name":"HCAe2","id":"73115983","consumption_hca":49,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_1_hca_deprecated_by":"target_hca update before 2026-12-01","current_consumption_hca":49,"current_consumption_hca_deprecated_by":"consumption_hca, update by 2026-12-01","delta_10_half_months_ago_hca":0,"delta_11_half_months_ago_hca":0,"delta_12_half_months_ago_hca":0,"delta_13_half_months_ago_hca":0,"delta_14_half_months_ago_hca":0,"delta_15_half_months_ago_hca":0,"delta_16_half_months_ago_hca":0,"delta_17_half_months_ago_hca":0,"delta_18_half_months_ago_hca":0,"delta_19_half_months_ago_hca":0,"delta_1_half_months_ago_hca":1,"delta_20_half_months_ago_hca":0,"delta_21_half_months_ago_hca":0,"delta_22_half_months_ago_hca":0,"delta_23_half_months_ago_hca":0,"delta_24_half_months_ago_hca":0,"delta_25_half_months_ago_hca":0,"delta_26_half_months_ago_hca":0,"delta_27_half_months_ago_hca":0,"delta_28_half_months_ago_hca":0,"delta_29_half_months_ago_hca":0,"delta_2_half_months_ago_hca":6,"delta_30_half_months_ago_hca":0,"delta_3_half_months_ago_hca":17,"delta_4_half_months_ago_hca":13,"delta_5_half_months_ago_hca":11,"delta_6_half_months_ago_hca":0,"delta_7_half_months_ago_hca":0,"delta_8_half_months_ago_hca":0,"delta_9_half_months_ago_hca":0,"half_month_history_start_date":"2021-01-15","target_date":"1999-11-30","target_hca":0,"meter_datetime":"2022-04-07 16:33","meter_datetime_at_error":"2000-00-00 00:00","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HCAe2;73115983;49;OK;1111-11-11 11:11.11'
 }
 test {
     args     = 'ActiveLong hcae2 23412960 NOKEY'
@@ -863,6 +1083,27 @@ test {
     fields   = 'HCA;68036198;ERROR_FLAGS_4000 HEATER_TEMPERATURE_OUT_OF_RANGE TAMPERING;0;18.66;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Hydro hydroclimav34 67400445 NOKEY'
+    comment  = 'Long frame type 0x12, radiator off. Telegrams and display readings by pelik911. Display: C 0.0, U 13.9, tU 21.8.'
+    telegram = 2D44B009450440673408780FDD1200009CB133567C517A49EF4ECD461C47EF4EDE3F9954EF4EEF4E904EEF46134F
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"hydroclimav34","name":"Hydro","id":"67400445","allocation_hca":0,"target_hca":13.9,"average_ambient_temperature_c":21.42,"previous_average_ambient_temperature_c":21.85,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Hydro;67400445;0;13.9;21.42;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Hydro hydroclimav34 78240400 NOKEY'
+    comment  = 'Long frame type 0x13. Telegrams and display readings by pelik911. Display: C 51.7, U 93.8, tU 19.4.'
+    telegram = 2D44B009000424783408780F79130000E6F8DD118368CF6A1A6DE36B376E086C2C6E2C6E596B596B596B546B5933
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"hydroclimav34","name":"Hydro","id":"78240400","allocation_hca":51.7,"target_hca":93.8,"average_ambient_temperature_c":18.66,"previous_average_ambient_temperature_c":19.42,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Hydro;78240400;51.7;93.8;18.66;1111-11-11 11:11.11'
+}
+test {
+    args     = 'hydro8 hydrodigit 12345678 NOKEY'
+    comment  = 'Fraud block is 3 bytes: bcd year, fraud type bits + month, bcd day.'
+    telegram = 4E44B4097856341213077A1D0840052F2F0C1362713400046D1432533B0F171A23233100000000A46700956A00A56D006171001F7500967800687B00927E00F481007685005B63007C6500002F2F2F
+    json     = '{"_":"telegram","April_total_m3":290.25,"August_total_m3":324.02,"December_total_m3":259.8,"February_total_m3":272.85,"January_total_m3":265.32,"July_total_m3":315.92,"June_total_m3":308.7,"March_total_m3":280.69,"May_total_m3":299.83,"November_total_m3":254.35,"October_total_m3":341.66,"September_total_m3":332.68,"backflow_m3":0,"contents":"BACKFLOW BATTERY_VOLTAGE FRAUD_DATE MONTHLY_DATA","driver":"hydrodigit","fraud_date":"2023-03-31","fraud_type":"MODULE_REMOVED","id":"12345678","media":"water","meter_datetime":"2026-11-19 18:20","name":"hydro8","timestamp":"1111-11-11T11:11:11Z","total_m3":347.162,"voltage_v":3.05}'
+    fields   = 'hydro8;12345678;347.162;2026-11-19 18:20;1111-11-11 11:11.11'
+}
+test {
     args     = 'hydro7 hydrodigit 03122061 NOKEY'
     telegram = 4C44B4096120120317077AB90000000C1330000000046D132E3E360F8F000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
     json     = '{"_":"telegram","backflow_m3":0,"contents":"BACKFLOW BATTERY_VOLTAGE FRAUD_DATE LEAK_DATE","fraud_date":null,"fraud_type":"NO_TYPE_INFO","id":"03122061","leak_date":null,"media":"water","driver":"hydrodigit","meter_datetime":"2025-06-30 14:19","name":"hydro7","timestamp":"1111-11-11T11:11:11Z","total_m3":0.03,"voltage_v":3.7}'
@@ -900,6 +1141,34 @@ test {
     telegram = 4E44B4098686868613077AF0004005_2F2F0C1366380000046D27287E2A0F150E00000000C10000D10000E60000FD00000C01002F0100410100540100680100890000A00000B30000002F2F2F2F2F2F
     json     = '{"_":"telegram","April_total_m3":2.53,"August_total_m3":3.4,"December_total_m3":1.79,"February_total_m3":2.09,"January_total_m3":1.93,"July_total_m3":3.21,"June_total_m3":3.03,"March_total_m3":2.3,"May_total_m3":2.68,"November_total_m3":1.6,"October_total_m3":1.37,"September_total_m3":3.6,"backflow_m3":0,"contents":"BACKFLOW BATTERY_VOLTAGE MONTHLY_DATA","id":"86868686","media":"water","driver":"hydrodigit","meter_datetime":"2019-10-30 08:39","name":"HydrodigitWater","timestamp":"1111-11-11T11:11:11Z","total_m3":3.866,"voltage_v":3.7}'
     fields   = 'HydrodigitWater;86868686;3.866;2019-10-30 08:39;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Industrial hydrus 72162576 NOKEY'
+    comment  = 'Hydrus industrial DME,75,07'
+    telegram = 2e44a5117625167275077ae7402005e908429273aec91c92bc22c9c256fadf126382aba2cc97eacd2606cf6fa7f248
+    json     = '{"_":"telegram","media":"water","driver":"hydrus","name":"Industrial","id":"72162576","at_date":"2022-12-31","total_m3":144729.29,"total_at_date_m3":38469.65,"status":"TPL_STS_64","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Industrial;72162576;144729.29;38469.65;TPL_STS_64;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HiRes hydrus 10057129 NOKEY'
+    comment  = 'Hydrus 2.0 with high resolution volume scaled by combinable vif 71, issue #2204.'
+    telegram = 5344A5112971051061078C809C900F002C259BE504004713A882B5A88AEB7A9B803107102F2F_0C148663000084046D3B375E3B8C041437610000426CFFFF4C14AAAAAAAA04FD17000008000E9171178703188663
+    json     = '{"_":"telegram","media":"water","driver":"hydrus","name":"HiRes","id":"10057129","at_date":null,"target_m3":61.37,"target_datetime":"2026-11-30 23:59","total_m3":63.86,"total_at_date_m3":null,"total_hires_m3":63.8618038717,"status":"TPL_STS_128","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HiRes;10057129;63.86;null;TPL_STS_128;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Water2 hydrus 87181227 NOKEY'
+    comment  = 'Hydrus 2.0 DME,61,07'
+    telegram = 5344A5112712188761078C800E900F002C256802010073FC5191591F6CE47A68C03107102F2F0C139216010004FD17000000080A5A0502426CFFFF4C13AAAAAAAA4C933CAAAAAAAA2F2F2F2F2F2F2F2F2F2F2F2F
+    json     = '{"_":"telegram","media":"water","driver":"hydrus","name":"Water2","id":"87181227","at_date":null,"flow_temperature_c":20.5,"total_m3":11.692,"total_at_date_m3":null,"status":"TPL_STS_192","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water2;87181227;11.692;null;TPL_STS_192;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Water hydrus 81784558 NOKEY'
+    comment  = 'Hydrus 2.0 DME,61,07'
+    telegram = 5344a5115845788161078c80d2900f002c25ab3501008b8059231e99fcef7aab003107102f2f0c131794000084046d3b371f3a8c041309940000426cffff4c13aaaaaaaa04fd170000000002fd7448112f2f2f2f
+    json     = '{"_":"telegram","media":"water","driver":"hydrus","name":"Water","id":"81784558","at_date":null,"remaining_battery_life_y":12.112501,"target_m3":9.409,"target_datetime":"2024-10-31 23:59","total_m3":9.417,"total_at_date_m3":null,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water;81784558;9.417;null;OK;1111-11-11 11:11.11'
 }
 test {
     args     = 'Hydrus20 hydrus 86715606 NOKEY'
@@ -1054,6 +1323,34 @@ test {
     fields   = 'MyMeter;12345678;7972.38;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Electricity iometer 00001217 NOKEY'
+    comment  = 'Short telegram with error flag 0x20'
+    telegram = 2144ED251712000001378CE0907A120010A52F2F046D0F00010101FD17202F2F2F2F
+    json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"iometer","name":"Electricity","id":"00001217","meter_datetime":"2000-01-01 00:15","status":"ERROR_FLAGS_20","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Electricity;00001217;ERROR_FLAGS_20;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Electricity iometer 00001217 NOKEY'
+    comment  = 'Long telegram'
+    telegram = 4144ED251712000001378CE0957A170030A52F2F046D1E01010101FD090202FD0A5A1401FD0C010CFD0B253243010401C0D7E42301FD17002F2F2F2F2F2F2F2F2F2F
+    json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"iometer","name":"Electricity","id":"00001217","total_kwh":6022,"manufacturer":"EBZ","medium":"electricity","meter_datetime":"2000-01-01 01:30","model_version":"01","parameter_set":"01433225","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Electricity;00001217;OK;6022;1111-11-11 11:11.11'
+}
+test {
+    args     = 'SensusWater iperl 19117116 NOKEY'
+    comment  = 'Sensus water meter SEN,0b,07 sent through a radio converter SEN,38,37'
+    telegram = 2044ae4c0621050038377216711119ae4c0b076c0000000413b1f30200023b0000
+    json     = '{"_":"telegram","media":"water","driver":"iperl","name":"SensusWater","id":"19117116","max_flow_m3h":0,"total_m3":193.457,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'SensusWater;19117116;193.457;0;1111-11-11 11:11.11'
+}
+test {
+    args     = 'WaterWater iperl 33225544 NOKEY'
+    comment  = 'Synthetic test tpl error.'
+    telegram = 1844AE4C4455223368077A55060000_041389E20100023B0000
+    json     = '{"_":"telegram","media":"water","driver":"iperl","name":"WaterWater","id":"33225544","total_m3":123.529,"max_flow_m3h":0,"status":"ERROR POWER_LOW","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'WaterWater;33225544;123.529;0;1111-11-11 11:11.11'
+}
+test {
     args     = 'WaterWater iperl 33225544 NOKEY'
     comment  = 'Test iPerl T1 telegram not encrypted, which has no 2f2f markers.'
     telegram = 1844AE4C4455223368077A55000000_041389E20100023B0000
@@ -1124,17 +1421,30 @@ test {
     fields   = 'SomeWater;12345698;4.605;3.888;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Room itronhca 23203225 NOKEY'
+    telegram = 2C4497262532202300087AB00000A0_0B6E000000066D032B0C183A004B6E270100426C1E36067F2C008F290706
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"itronhca","name":"Room","id":"23203225","allocation_hca":0,"target_date":"2024-06-30","target_hca":127,"meter_datetime":"2024-10-24 12:43:03","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Room;23203225;OK;0;127;2024-06-30;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HeatCool itronheat 22140062 NOKEY'
+    comment  = 'Itron heat/cooling meter ITW,07,0d'
+    telegram = 4e44972662001422070d7a050000a00406000000000c1448022100066d19236c1b3300440600000000426cff2c0d7feb06000000160d0c7389013704863ca909000044863ca90900000c7994474523
+    json     = '{"_":"telegram","media":"heat/cooling load","driver":"itronheat","name":"HeatCool","id":"22140062","last_year_kwh":0,"last_year_date":"2023-12-31","target_cooling_energy_kwh":2473,"total_kwh":0,"total_m3":2102.48,"total_cooling_energy_kwh":2473,"enhanced_id":"23454794","meter_datetime":"2024-03-27 12:35:25","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatCool;22140062;OK;0;1111-11-11 11:11.11'
+}
+test {
     args     = 'Heat_lower_case itronheat 11755757 NOKEY'
     comment  = 'Itron Heatmeter with strange MFCT iTW instead of ITW'
     telegram = 404497A65757751100047A040000A00406494C0000041348318000066D2B0ED7EE2A0044069A360000426CDF2C0D7FEB0700000006040C5C7E034E0C7942502321
-    json     = '{"_":"telegram","id": "11755757","last_year_date": "2022-12-31","last_year_kwh": 13978,"media": "heat","driver": "itronheat","meter_datetime": "2023-10-14 23:14:43","name": "Heat_lower_case","status": "OK","timestamp": "1111-11-11T11:11:11Z","total_kwh": 19529,"total_m3": 8401.224}'
+    json     = '{"_":"telegram","id": "11755757","last_year_date": "2022-12-31","last_year_kwh": 13978,"media": "heat","driver": "itronheat","meter_datetime": "2023-10-14 23:14:43","name": "Heat_lower_case","status": "OK","timestamp": "1111-11-11T11:11:11Z","total_kwh": 19529,"enhanced_id": "21235042","total_m3": 8401.224}'
     fields   = 'Heat_lower_case;11755757;OK;19529;1111-11-11 11:11.11'
 }
 test {
     args     = 'Heat itronheat 23340485 NOKEY'
     comment  = 'Allmess UltraMaXX with ITRON EquaScan hMIU RF Module'
     telegram = 444497268504342300047AD00030A52F2F_04062C0100000C1429270000066D2D130AE12B007406FEFEFEFE426C1F010D7FEB0E00000006040C995500372F2F0C7951622223
-    json     = '{"_":"telegram","id": "23340485","last_year_date": "2000-01-31","media": "heat","driver": "itronheat","meter_datetime": "2023-11-01 10:19:45","name": "Heat","status": "OK","timestamp": "1111-11-11T11:11:11Z","total_kwh": 300,"total_m3": 27.29}'
+    json     = '{"_":"telegram","id": "23340485","last_year_date": "2000-01-31","media": "heat","driver": "itronheat","meter_datetime": "2023-11-01 10:19:45","name": "Heat","status": "OK","timestamp": "1111-11-11T11:11:11Z","total_kwh": 300,"enhanced_id": "23226251","total_m3": 27.29}'
     fields   = 'Heat;23340485;OK;300;1111-11-11 11:11.11'
 }
 test {
@@ -1198,6 +1508,20 @@ test {
     fields   = 'IzarWater;21242472;METER_BLOCKED UNDERFLOW;3.488;3.486;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Janz janzeregister 99999999 NOKEY'
+    comment  = 'Janz eRegister'
+    telegram = 2e44e6289999999910077a380020252f2f041335000000046d3b0b503b04fd1700000000441300000000426c01012f
+    json     = '{"_":"telegram","media":"water","driver":"janzeregister","name":"Janz","id":"99999999","target_m3":0,"target_date":"2000-01-01","total_m3":0.053,"meter_datetime":"2026-11-16 11:59","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Janz;99999999;OK;0.053;1111-11-11 11:11.11'
+}
+test {
+    args     = 'MyHCA joyh100 91842509 00112233445566778899AABBCCDDEEFF'
+    comment  = 'JOYH100 short frame, device firmware version 0D'
+    telegram = 3e44f9a9092584910d087afd00302546ee195724f92551319714718bbf8439798def4753d35d48897c719af85df48ad6267b15565ae1298d8b300a11d2a727
+    json     = '{"_": "telegram","consumption_hca": 0,"flow_temperature_c": 20.12,"id": "91842509","media": "heat cost allocation","driver": "joyh100","meter_datetime": "2026-12-13 17:49:54","name": "MyHCA","open_cover_alarm_date": "1999-11-30","return_temperature_c": 17.25,"status": "OK","target_date": "2025-01-01","target_hca": 0,"temp_sensor_alarm_date": "1999-11-30","timestamp": "1111-11-11T11:11:11Z"}'
+    fields   = 'MyHCA;91842509;OK;0;1111-11-11 11:11.11'
+}
+test {
     args     = 'MyHCA joyh100 91796365 00112233445566778899AABBCCDDEEFF'
     comment  = 'JOYH100 short frame (no history section), device firmware version 0C instead of 0B'
     telegram = 3e44f9a9656379910c087a71003025e52e9375d18368e6f3fa74b2b5f3ecfe9f7994ea68ed09abfdc77e99ca82ceee7d8a7a69db3a26773ddf6c1196f3f743
@@ -1257,6 +1581,13 @@ test {
     telegram = 4e448e2c1782221901077ab5004005339341ab7927f9337cd2175b2f0d121d9a56cbf3fcfcbf0d8ca57d0c6741a03a666d99467924a6dbf4de305960917afde729ac19d62a789dce1c66a323cc29cd
     json     = '{"_":"telegram","media":"water","driver":"kadenwater","name":"MyWater","id":"19228217","actuality_duration_s":0,"duration_b_s":0,"max_flow_m3h":1.715,"total_m3":81.0976,"volume_b_m3":0.0096,"volume_flow_m3h":0,"fabrication_no":"19228217","meter_datetime":"2026-06-13 19:36","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyWater;19228217;OK;81.0976;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'KAM,30,04 - MULTICAL 302, info code 2 (wrong flow direction), flow 0 and T1 below T2'
+    args     = 'HeatReverseFlow kamheat 67676769 NOKEY'
+    telegram = 68c7c76808d472696767672d2c3004010800000c7869676767040ef57b0000048eff020f00000004ff07cf2f070004ff0831050600041342c10e000422454600003422ab07000002591c09025dc10a02615bfe042d00000000142d05000000043b00000000143bbc00000002fd170200046d2d20493a440ef17b0000448eff020f00000044ff070b2f070044ff087704060044137abf0e00542d04000000543b0b010000426c5e3907ff0f61368f4b0000000004ff1182b4000004ff12f0f8ca0002ff1a011802fd0e01085a16
+    json     = '{"_":"telegram","media":"heat","driver":"kamheat","name":"HeatReverseFlow","id":"67676769","config_number_1_nr":46210,"config_number_2_nr":13302000,"customer_number_nr":1267676769,"flow_return_temperature_difference_c":-4.21,"forward_energy_m3c":470991,"max_flow_m3h":0.188,"max_power_kw":0.5,"on_time_h":17989,"on_time_at_error_h":1963,"power_kw":0,"return_energy_m3c":394545,"t1_temperature_c":23.32,"t2_temperature_c":27.53,"target_date":"2026-09-30","target_energy_kwh":8813.611111,"target_energy_cooling_kwh":4.166667,"target_forward_energy_m3c":470795,"target_max_flow_m3h":0.267,"target_max_power_kw":0.4,"target_return_energy_m3c":394359,"target_volume_m3":966.522,"total_energy_consumption_kwh":8814.722222,"total_energy_cooling_kwh":4.166667,"total_volume_m3":966.978,"volume_flow_m3h":0,"fabrication_no":"67676769","meter_datetime":"2026-10-09 00:45","meter_type":"1801","status":"PERMANENT_ERROR WRONG_FLOW_DIRECTION","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatReverseFlow;67676769;8814.722222;966.978;PERMANENT_ERROR WRONG_FLOW_DIRECTION;1111-11-11 11:11.11'
 }
 test {
     comment  = 'KAM,1c,04 - Compact Telegram'
@@ -1378,6 +1709,20 @@ test {
     fields   = 'Kamstrup_303;78787878;1111.6;461.706;OK;1111-11-11 11:11.11'
 }
 test {
+    comment  = 'KAM,30,04 - heat meter with the flow part in the return pipe, config_number_1 46210, config_number_2 13302000'
+    args     = 'HeatReturnFlow kamheat 67676768 NOKEY'
+    telegram = 68c7c76808d472686767672d2c3004670000000c7868676767040edc830000048eff021000000004ff07989f070004ff08f76106000413c0be0f000422fa4900003422ba07000002592413025db40b02617007042d00000000142d2c000000043b04000000143b6201000002fd170000046d002e513b440e467f0000448eff021000000044ff07c276070044ff082a4406004413006c0f00542d1d000000543bd6010000426c5f3a07ff0f60368f4b0000000004ff1182b4000004ff12f0f8ca0002ff1a011802fd0e01088616
+    json     = '{"_":"telegram","media":"heat","driver":"kamheat","name":"HeatReturnFlow","id":"67676768","config_number_1_nr":46210,"config_number_2_nr":13302000,"customer_number_nr":1267676768,"flow_return_temperature_difference_c":19.04,"forward_energy_m3c":499608,"max_flow_m3h":0.354,"max_power_kw":4.4,"on_time_h":18938,"on_time_at_error_h":1978,"power_kw":0,"return_energy_m3c":418295,"t1_temperature_c":49,"t2_temperature_c":29.96,"target_date":"2026-10-31","target_energy_kwh":9050.555556,"target_energy_cooling_kwh":4.444444,"target_forward_energy_m3c":489154,"target_max_flow_m3h":0.47,"target_max_power_kw":2.9,"target_return_energy_m3c":410666,"target_volume_m3":1010.688,"total_energy_consumption_kwh":9376.666667,"total_energy_cooling_kwh":4.444444,"total_volume_m3":1031.872,"volume_flow_m3h":0.004,"fabrication_no":"67676768","meter_datetime":"2026-11-17 14:00","meter_type":"1801","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatReturnFlow;67676768;9376.666667;1031.872;OK;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'KAM,30,0c - heat meter with the flow part in the supply pipe (heat volume at inlet), config_number_1 36210, config_number_2 13302000'
+    args     = 'HeatSupplyFlow kamheat 67676767 NOKEY'
+    telegram = 68c7c76808cc72676767672d2c300c7d0000000c7867676767040efb240100048eff023000000004ff07516f0e0004ff0871a90b000413ca461f000422fb4900003422650500000259ff13025dbd1002614203042d10000000142d2b000000043ba7000000143ba701000002fd170000046d382d513b440ee61a0100448eff023000000044ff07a6e60d0044ff0836390b00441380311e00542d29000000543bae010000426c5f3a07ff0f5f2ee01b0000000004ff11728d000004ff12f0f8ca0002ff1a011802fd0e0108d816
+    json     = '{"_":"telegram","media":"heat volume at inlet","driver":"kamheat","name":"HeatSupplyFlow","id":"67676767","config_number_1_nr":36210,"config_number_2_nr":13302000,"customer_number_nr":467676767,"flow_return_temperature_difference_c":8.34,"forward_energy_m3c":946001,"max_flow_m3h":0.423,"max_power_kw":4.3,"on_time_h":18939,"on_time_at_error_h":1381,"power_kw":1.6,"return_energy_m3c":764273,"t1_temperature_c":51.19,"t2_temperature_c":42.85,"target_date":"2026-10-31","target_energy_kwh":20117.222222,"target_energy_cooling_kwh":13.333333,"target_forward_energy_m3c":911014,"target_max_flow_m3h":0.43,"target_max_power_kw":4.1,"target_return_energy_m3c":735542,"target_volume_m3":1978.752,"total_energy_consumption_kwh":20834.166667,"total_energy_cooling_kwh":13.333333,"total_volume_m3":2049.738,"volume_flow_m3h":0.167,"fabrication_no":"67676767","meter_datetime":"2026-11-17 13:56","meter_type":"1801","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatSupplyFlow;67676767;20834.166667;2049.738;OK;1111-11-11 11:11.11'
+}
+test {
     args     = 'Heater kamheat 80808081 NOKEY'
     comment  = Multical803
     telegram = 88442D2C8180808039048D208640513220EA7978_040FA000000004FF070200000004FF08090000000414FF000000844014000000008480401400000000043B0000000002590000025D0000142D0000000084100F0000000084200F0000000004FF2260000100026C892B440F00000000441400000000C4401400000000C480401400000000426C812B
@@ -1469,6 +1814,34 @@ test {
     fields   = 'Pressing;77000317;LOW;1.02;1.03;1.02;1111-11-11 11:11.11'
 }
 test {
+    comment  = 'syntetic: error propagation from TPL with different error in status'
+    args     = 'synth-tpl-dry kamwater 52525252 NOKEY'
+    telegram = 1E44372C525252523A168D203894DF7920_4bf4_7a44020000_04FF2301000000
+    json     = '{"_":"telegram","media":"cold water","driver":"kamwater","id":"52525252","name":"synth-tpl-dry","status": "DRY ERROR","time_bursting":"","time_dry":"","time_flow_above_q4":"","time_leaking":"","time_low_ambient_temperature":"","time_reversed":"","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'synth-tpl-dry;52525252;DRY ERROR;null;null;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'syntetic: error propagation from TPL with no status'
+    args     = 'synth-tpl-no-status kamwater 52525252 NOKEY'
+    telegram = 1D44372C525252523A168D203894DF7920_5053_7a44020000_441301000000
+    json     = '{"_":"telegram","media":"cold water","driver":"kamwater","id":"52525252","name":"synth-tpl-no-status","status":"ERROR","target_m3":0.001,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'synth-tpl-no-status;52525252;ERROR;null;0.001;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'synthetic: hot env, dry, high ambient with some duration'
+    args     = 'synth-hot-dry-high kamwater 52525252 NOKEY'
+    telegram = 2044372C525252523A168D203894DF7920_898b_78_04FF2401000001
+    json     = '{"_":"telegram","media":"cold water","driver":"kamwater","id":"52525252","name":"synth-hot-dry-high","status":"DRY","time_bursting":"","time_dry":"","time_flow_above_q4":"","time_leaking":"","time_high_ambient_temperature":"9-24 hours","time_reversed":"","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'synth-hot-dry-high;52525252;DRY;null;null;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'synthetic: cold env, dry, low ambient with some duration'
+    args     = 'synth-cold-dry-low kamwater 52525252 NOKEY'
+    telegram = 2044372C525252523A168D203894DF7920_1b42_78_04FF2301000001
+    json     = '{"_":"telegram","media":"cold water","driver":"kamwater","id":"52525252","name":"synth-cold-dry-low","status":"DRY","time_bursting":"","time_dry":"","time_flow_above_q4":"","time_leaking":"","time_low_ambient_temperature":"9-24 hours","time_reversed":"","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'synth-cold-dry-low;52525252;DRY;null;null;1111-11-11 11:11.11'
+}
+test {
     comment  = 'Security mode 10 (OMS security profile D), AES-CCM with message counter, valid tag.'
     args     = 'MoreDWater kamwater 53820306 BF902DD6DFADAFE83E4AE6832B5FA14C'
     telegram = 4544372c060382533c16_8c20307a3010ff2a10018c570e006da7632471f42b0a3ceccd461353573ed02b87118bc5ffe982f7f00a0274543bc51938f8b9c8bb8928114d60788a
@@ -1490,7 +1863,7 @@ test {
 }
 test {
     args     = 'Votten kamwater 23813076 NOKEY'
-    telegram = 3244372C763081233C168D2057D2ED11205a817905095480_0008000000000000000008900008F0FFC12B0A1B23001F0F000013
+    telegram = 3244372C763081233C168D2057D2ED112005387905095D33_0008000000000000000008900008F0FFC12B0A1B23001F0F000013
     json     = '{"_":"telegram","media":"cold water","driver":"kamwater","name":"Votten","id":"23813076","min_external_temperature_last_month_c":10,"flow_m3h":0.035,"max_external_temperature_last_month_c":27,"max_flow_last_month_m3h": 0,"target_m3":0,"target_date":"2022-11-01","total_m3":3.871,"accoustic_noise":"08900008F0FF","status":"OK","time_bursting":"","time_dry":"1-8 hours","time_flow_above_q4":"","time_leaking":"","time_low_ambient_temperature":"","time_reversed":"","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Votten;23813076;OK;3.871;0;1111-11-11 11:11.11'
 }
@@ -1531,15 +1904,28 @@ test {
     fields   = 'MyTapWater;76348799;DRY;6.408;6.408;1111-11-11 11:11.11'
 }
 test {
+    args     = 'Water2 kayonwater 33333333 NOKEY'
+    telegram = ca442e2f3333333301077a1b0000a004130000000004933c00000000046da72f553801fd174041fd17028101fd1702c101fd17008102fd1700c102fd17008103fd170044130000000084011300000000c401130000000084021300000000c402130000000084031300000000c403130000000084041300000000c404130000000084051300000000c40513000000008406130000000044933c000000008401933c00000000c401933c000000008402933c00000000c402933c000000008403933c0000000003ff00004b00
+    json     = '{"_":"telegram","media":"water","driver": "kayonwater","name":"Water2","id":"33333333","target_backward_m3":0,"target_backward_h1_m3":0,"target_backward_h2_m3":0,"target_backward_h3_m3":0,"target_backward_h4_m3":0,"target_backward_h5_m3":0,"target_m3":0,"target_h9_m3":0,"target_h10_m3":0,"target_h11_m3":0,"target_h1_m3":0,"target_h2_m3":0,"target_h3_m3":0,"target_h4_m3":0,"target_h5_m3":0,"target_h6_m3":0,"target_h7_m3":0,"target_h8_m3":0,"total_m3":0,"total_backward_m3":0,"meter_datetime":"2026-08-21 15:39","status":"ERROR_FLAGS_40","target_status":"ERROR_FLAGS_2","target_status_h1":"ERROR_FLAGS_2","target_status_h2":"OK","target_status_h3":"OK","target_status_h4":"OK","target_status_h5":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water2;33333333;ERROR_FLAGS_40;0;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Water1 kayonwater 22222222 NOKEY'
+    comment  = 'The trailing 03FF00 manufacturer specific record is not yet decoded.'
+    telegram = ca442e2f2222222201077ab60000a004130300000004933c00000000046da52f553801fd174041fd17028101fd1702c101fd17008102fd1700c102fd17008103fd170044130000000084011300000000c401130000000084021300000000c402130000000084031300000000c403130000000084041300000000c404130000000084051300000000c40513000000008406130000000044933c000000008401933c00000000c401933c000000008402933c00000000c402933c000000008403933c0000000003ff00004a00
+    json     = '{"_":"telegram","media":"water","driver": "kayonwater","name":"Water1","id":"22222222","target_backward_m3":0,"target_backward_h1_m3":0,"target_backward_h2_m3":0,"target_backward_h3_m3":0,"target_backward_h4_m3":0,"target_backward_h5_m3":0,"target_m3":0,"target_h9_m3":0,"target_h10_m3":0,"target_h11_m3":0,"target_h1_m3":0,"target_h2_m3":0,"target_h3_m3":0,"target_h4_m3":0,"target_h5_m3":0,"target_h6_m3":0,"target_h7_m3":0,"target_h8_m3":0,"total_m3":0.003,"total_backward_m3":0,"meter_datetime":"2026-08-21 15:37","status":"ERROR_FLAGS_40","target_status":"ERROR_FLAGS_2","target_status_h1":"ERROR_FLAGS_2","target_status_h2":"OK","target_status_h3":"OK","target_status_h4":"OK","target_status_h5":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water1;22222222;ERROR_FLAGS_40;0.003;1111-11-11 11:11.11'
+}
+test {
     args     = 'Dooro lansendw 00010205 NOKEY'
     telegram = 2e44333005020100071d7ab66800002f2f02fd1b550002fd971d01000efd3a2300000000008e40fd3a000000000000
-    json     = '{"_":"telegram","media":"reserved","driver":"lansendw","name":"Dooro","id":"00010205","status":"OPEN","a_counter":23,"b_counter":0,"error_flags":"ERROR_FLAGS_1 PERMANENT_ERROR UNKNOWN_60","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"reserved","driver":"lansendw","name":"Dooro","id":"00010205","status":"OPEN","a_counter":23,"b_counter":0,"error_flags":"ERROR_FLAGS_1 PERMANENT_ERROR TPL_STS_96","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Dooro;00010205;OPEN;1111-11-11 11:11.11'
 }
 test {
     args     = 'Dooro lansendw 00010205 NOKEY'
     telegram = 2e44333005020100071d7ab54800002f2f02fd1b110002fd971d01000efd3a2200000000008e40fd3a000000000000
-    json     = '{"_":"telegram","media":"reserved","driver":"lansendw","name":"Dooro","id":"00010205","status":"CLOSED","a_counter":22,"b_counter":0,"error_flags":"ERROR_FLAGS_1 PERMANENT_ERROR UNKNOWN_40","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"reserved","driver":"lansendw","name":"Dooro","id":"00010205","status":"CLOSED","a_counter":22,"b_counter":0,"error_flags":"ERROR_FLAGS_1 PERMANENT_ERROR TPL_STS_64","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Dooro;00010205;CLOSED;1111-11-11 11:11.11'
 }
 test {
@@ -1597,6 +1983,27 @@ test {
     fields   = 'Tempoo;00010203;21.8;43;1111-11-11 11:11.11'
 }
 test {
+    args     = 'WarmWater lse_07_17 09967781 NOKEY'
+    comment  = 'Siemens WFH36 warm water LSE,d8,06'
+    telegram = 2d44653281779609d8067af5000000046d000eed2b0c13124608004c1329320700426cdf2c326cffff02bb560000
+    json     = '{"_":"telegram","media":"warm water","driver":"lse_07_17","name":"WarmWater","id":"09967781","device_datetime":"2023-11-13 14:00","due_m3":73.229,"due_date":"2022-12-31","error_date":null,"total_m3":84.612,"error_code":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'WarmWater;09967781;84.612;73.229;2022-12-31;OK;null;2023-11-13 14:00;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Water lse_07_17 17654606 NOKEY'
+    comment  = 'LSE,33,07 Siemens WFZ661 radio module'
+    telegram = 2e4465b20646651733077ad70000000c13113655004c1359604600426cff2c326cffff046d0115193c0c7864622835
+    json     = '{"_":"telegram","media":"water","driver":"lse_07_17","name":"Water","id":"17654606","device_datetime":"2024-12-25 21:01","due_m3":466.059,"due_date":"2023-12-31","error_date":null,"total_m3":553.611,"fabrication_no":"35286264","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water;17654606;553.611;466.059;2023-12-31;null;null;2024-12-25 21:01;1111-11-11 11:11.11'
+}
+test {
+    args     = 'WarmWater lse_07_17 12121258 NOKEY'
+    comment  = LSE,17,06
+    telegram = 2d4465325812121217067a910000000c13049205004c1381680400426cff2c02bb560000326cffff046d09131f3c
+    json     = '{"_":"telegram","media":"warm water","driver":"lse_07_17","name":"WarmWater","id":"12121258","device_datetime":"2024-12-31 19:09","due_m3":46.881,"due_date":"2023-12-31","error_date":null,"total_m3":59.204,"error_code":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'WarmWater;12121258;59.204;46.881;2023-12-31;OK;null;2024-12-31 19:09;1111-11-11 11:11.11'
+}
+test {
     args     = 'Water2 lse_07_17 09993623 NOKEY'
     telegram = 2d44653223369909d8077a80000000046d130aed2B0c13233332004c1351762700426cdf2c326cffff02BB560000
     json     = '{"_":"telegram","device_datetime":"2023-11-13 10:19","due_date":"2022-12-31","due_m3":277.651,"error_code":"OK","error_date":null,"id":"09993623","media":"water","driver":"lse_07_17","name":"Water2","timestamp":"1111-11-11T11:11:11Z","total_m3":323.323}'
@@ -1623,13 +2030,27 @@ test {
 test {
     args     = 'HCA2 lse_08 04998541 NOKEY'
     telegram = 294465324185990401087a0080000082046c7f018b046e210300046d1a0e6f0202fdac7e012301fd0c01
-    json     = '{"_":"telegram","media":"heat cost allocation","driver":"lse_08","name":"HCA2","id":"04998541","status":"UNKNOWN_80","set_date":"2003-01-31","consumption_at_set_date_hca":321,"device_datetime":"2003-02-15 14:26","duration_since_readout_h":2.489167,"model_version":"01","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"lse_08","name":"HCA2","id":"04998541","status":"TPL_STS_128","set_date":"2003-01-31","consumption_at_set_date_hca":321,"device_datetime":"2003-02-15 14:26","duration_since_readout_h":2.489167,"model_version":"01","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'HCA2;04998541;2003-01-31;321;1111-11-11 11:11.11'
+}
+test {
+    args     = 'ElecTo maddalena 25032912 NOKEY'
+    comment  = 'ElecTo MVM MAD,04,07'
+    telegram = 2E4424341229032504077A7C0020252F2F0413122A0000046D128D3A3804FD1700000000441300000000426C01012F
+    json     = '{"_":"telegram","media":"water","driver":"maddalena","name":"ElecTo","id":"25032912","target_m3":0,"target_date":"2000-01-01","total_m3":10.77,"meter_datetime":"2025-08-26 13:18","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'ElecTo;25032912;OK;10.77;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Water maddalena 23336703 NOKEY'
+    comment  = MAD,88,07
+    telegram = AC4424340367332388077A1C0000202F2F04134C340900046D0B0E423604FD17000001000E7803673323FFFF4413C4330900426C41368401132F33090082016C5F35E3013B000000C4016D000E42368104FD280182046C5F358404132F330900C40413A0180900840513F0FE0800C4051385E708008406139FD10800C4061322BA080084071364A00800C40713808A0800840813A96D0800C40813805D0800840913A7420800C4091300000000
+    json     = '{"_":"telegram","media":"water","driver":"maddalena","name":"Water","id":"23336703","target_m3":603.076,"target_date":"2026-06-01","target_10_m3":589.552,"target_11_m3":583.557,"target_12_m3":577.951,"target_13_m3":571.938,"target_14_m3":565.348,"target_15_m3":559.744,"target_16_m3":552.361,"target_17_m3":548.224,"target_18_m3":541.351,"target_19_m3":0,"target_2_m3":602.927,"target_2_date":"2026-05-31","target_8_m3":602.927,"target_8_date":"2026-05-31","target_9_m3":596.128,"total_m3":603.212,"fabrication_no":"FFFF23336703","meter_datetime":"2026-06-02 14:11","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water;23336703;OK;603.212;1111-11-11 11:11.11'
 }
 test {
     args     = 'mywater maddalena 24018699 NOKEY'
     telegram = 4E4424349986012401077AF2000020_2F2F0413A7000000046D0E0C163B04FD17000000000E789986012401FF441300000000426C01018401134A00000082016C1F3AD3013B470500C4016D1B14153B
-    json     = '{"_":"telegram","media":"water","driver":"maddalena","name":"mywater","id":"24018699","target_m3":0,"target_date":"2000-01-01","total_m3":0.167,"status":"OK","fabrication_no":"FF0124018699","meter_datetime":"2024-11-22 12:14","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"water","driver":"maddalena","name":"mywater","id":"24018699","target_m3":0,"target_date":"2000-01-01","target_2_m3":0.074,"target_2_date":"2024-10-31","total_m3":0.167,"status":"OK","fabrication_no":"FF0124018699","meter_datetime":"2024-11-22 12:14","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'mywater;24018699;OK;0.167;1111-11-11 11:11.11'
 }
 test {
@@ -1637,6 +2058,20 @@ test {
     telegram = 3E44F5362814380002087A430020252F2F_046E3C030000026C5C38426C3F3C446E080300002F2F2F2F2F2F2F2F2F2F0F800C000109003DBF0100209A1E0603
     json     = '{"_": "telegram","status":"OK","consumption_hca": 828,"driver": "metronahca","id": "00381428","media": "heat cost allocation","meter_date": "2026-08-28","name": "MO","target_date": "2025-12-31","target_hca": 776,"timestamp": "1111-11-11T11:11:11Z"}'
     fields   = 'MO;00381428;OK;828;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Cool microclima 30758972 NOKEY'
+    comment  = 'MAD,00,0d heat/cooling meter'
+    telegram = 9c44243472897530000d7ad20000002f2f046d25271a3c8410069e030000426cff2cc410064e000000c411069b030000c4120698030000c4130697030000c4140688030000c4150619010000c4160608010000c41706d2000000c41806cf000000c41906cf000000c41a06ad000000c41b0674000000c41c064e000000c41d060d000000c41e0602000000c41f060000000003fd0c05010002fd0b0122
+    json     = '{"_":"telegram","media":"heat/cooling load","driver":"microclima","name":"Cool","id":"30758972","cooling_consumption_at_set_date_1_kwh":78,"cooling_consumption_at_set_date_11_kwh":281,"cooling_consumption_at_set_date_13_kwh":264,"cooling_consumption_at_set_date_15_kwh":210,"cooling_consumption_at_set_date_17_kwh":207,"cooling_consumption_at_set_date_19_kwh":207,"cooling_consumption_at_set_date_21_kwh":173,"cooling_consumption_at_set_date_23_kwh":116,"cooling_consumption_at_set_date_25_kwh":78,"cooling_consumption_at_set_date_27_kwh":13,"cooling_consumption_at_set_date_29_kwh":2,"cooling_consumption_at_set_date_3_kwh":923,"cooling_consumption_at_set_date_31_kwh":0,"cooling_consumption_at_set_date_5_kwh":920,"cooling_consumption_at_set_date_7_kwh":919,"cooling_consumption_at_set_date_9_kwh":904,"total_cooling_energy_consumption_kwh":926,"meter_datetime":"2024-12-26 07:37","model_version":"000105","parameter_set":"2201","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Cool;30758972;OK;null;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Heat microclima 33758504 NOKEY'
+    comment  = MAD,00,0c
+    telegram = a444243404857533000c7a410000202f2f046d0f2f1934040e7d0f0000041366e6010001fd1700426cff2c440e31030000c4010e5a0e0000c4020ea60c0000c4030e070a0000c4040e31030000c4050e00000000c4060e00000000c4070e00000000c4080e00000000c4090e00000000c40a0e00000000c40b0e00000000c40c0e00000000c40d0e00000000c40e0e00000000c40f0e0000000003fd0c05010002fd0b0111
+    json     = '{"_":"telegram","media":"heat volume at inlet","driver":"microclima","name":"Heat","id":"33758504","consumption_at_set_date_1_kwh":226.944444,"consumption_at_set_date_11_kwh":0,"consumption_at_set_date_13_kwh":0,"consumption_at_set_date_15_kwh":0,"consumption_at_set_date_17_kwh":0,"consumption_at_set_date_19_kwh":0,"consumption_at_set_date_21_kwh":0,"consumption_at_set_date_23_kwh":0,"consumption_at_set_date_25_kwh":0,"consumption_at_set_date_27_kwh":0,"consumption_at_set_date_29_kwh":0,"consumption_at_set_date_3_kwh":1020.555556,"consumption_at_set_date_31_kwh":0,"consumption_at_set_date_5_kwh":899.444444,"consumption_at_set_date_7_kwh":713.055556,"consumption_at_set_date_9_kwh":226.944444,"set_date_1_date":"2023-12-31","set_date_11_date":"2023-02-28","set_date_13_date":"2022-12-31","set_date_15_date":"2022-10-31","set_date_17_date":"2022-08-31","set_date_19_date":"2022-06-30","set_date_21_date":"2022-04-30","set_date_23_date":"2022-02-28","set_date_25_date":"2021-12-31","set_date_27_date":"2021-10-31","set_date_29_date":"2021-08-31","set_date_3_date":"2023-10-31","set_date_31_date":"2021-06-30","set_date_5_date":"2023-08-31","set_date_7_date":"2023-06-30","set_date_9_date":"2023-04-30","total_energy_consumption_kwh":1101.388889,"total_volume_m3":124.518,"meter_datetime":"2024-04-25 15:15","model_version":"000105","parameter_set":"1101","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Heat;33758504;OK;1101.388889;124.518;1111-11-11 11:11.11'
 }
 test {
     args     = 'Heat microclima 93573086 NOKEY'
@@ -1651,22 +2086,50 @@ test {
     fields   = 'Heat;93572431;OK;1805;297.994;1111-11-11 11:11.11'
 }
 test {
+    args     = 'ColdWater minomess 70491043 NOKEY'
+    comment  = 'Zenner radio converter ZRI,0a,37 (TPL ZRI,00,16) for a cold water meter, no target value yet'
+    telegram = 3644496a793621500a377243104970496a0016eb0020052f2f041303010000026c33334413000000808401130000008002fd1700002f2f
+    json     = '{"_":"telegram","media":"cold water","driver":"minomess","name":"ColdWater","id":"70491043","target_m3":null,"total_m3":0.259,"meter_date":"2025-03-19","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'ColdWater;70491043;OK;0.259;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Zenner_warm2 minomess 12345678 NOKEY'
+    comment  = 'Target 8C0413 sent as binary uint32 litres: F51C0200 = 138485 l.'
+    telegram = 6644496A7856341218377278563412496A01067D0050052F2F_0C1354031400026C4F3A82046C413A8C0413F51C02008D0493132C33FEEE0F020D05021EFA018CED010CE0013ED401FFC601A9B701E2A2011B94014884011D7401FC6601EA5A0102FD1700002F2F
+    json     = '{"_":"telegram","media":"warm water","driver":"minomess","name":"Zenner_warm2","id":"12345678","meter_date":"2026-10-15","total_m3":140.354,"target_m3":138.485,"target_date":"2026-10-01","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Zenner_warm2;12345678;OK;140.354;138.485;1111-11-11 11:11.11'
+}
+test {
     args     = 'Zenner_warm minomess 51413121 NOKEY'
     telegram = 6644496A8753155518377221314151496A0106300050052F2F_0C1357000000026CEC2182046CE1218C0413000000808D0493132C33FE00008000008000008000008000008000008000008000008000008000008000008000008000008000008002FD1700002F2F
-    json     = '{"_":"telegram","media":"warm water","driver":"minomess","name":"Zenner_warm","id":"51413121","meter_date":"2023-01-12","total_m3":0.057,"target_m3":80000,"target_date":"2023-01-01","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
-    fields   = 'Zenner_warm;51413121;OK;0.057;80000;1111-11-11 11:11.11'
+    json     = '{"_":"telegram","media":"warm water","driver":"minomess","name":"Zenner_warm","id":"51413121","meter_date":"2023-01-12","total_m3":0.057,"target_m3":null,"target_date":"2023-01-01","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Zenner_warm;51413121;OK;0.057;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'Zenner_cold minomess 21314151 NOKEY'
     telegram = 6644496A4425155518377251413121496A0116360050052F2F_0C1355000000026CEC2182046CE1218C0413000000808D0493132C33FE00008000008000008000008000008000008000008000008000008000008000008000008000008000008002FD1700002F2F
-    json     = '{"_":"telegram","media":"cold water","driver":"minomess","name":"Zenner_cold","id":"21314151","meter_date":"2023-01-12","total_m3":0.055,"target_m3":80000,"target_date":"2023-01-01","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
-    fields   = 'Zenner_cold;21314151;OK;0.055;80000;1111-11-11 11:11.11'
+    json     = '{"_":"telegram","media":"cold water","driver":"minomess","name":"Zenner_cold","id":"21314151","meter_date":"2023-01-12","total_m3":0.055,"target_m3":null,"target_date":"2023-01-01","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Zenner_cold;21314151;OK;0.055;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'Mino minomess 15503451 NOKEY'
     telegram = 6644496A1064035514377251345015496A0007EE0050052F2F_0C1359000000026CBE2B82046CA12B8C0413FFFFFFFF8D0493132CFBFEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF02FD1700002F2F
     json     = '{"_":"telegram","media":"water","driver":"minomess","name":"Mino","id":"15503451","meter_date":"2021-11-30","total_m3":0.059,"target_date":"2021-11-01","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Mino;15503451;OK;0.059;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'MBusActuality minomess 15363320 NOKEY'
+    telegram = 6863636808007220333615496A0116DD0000000C1329810500026C5E3A82046C413A8C0413AADB00008D0493132C33FED0D200A6CD007EC8009CC10048BA00FAB3009BAD00D2A80028A2004F9B00F694009B8F00F9890048860002FD17000001FD71AB02746B00AE16
+    json     = '{"_":"telegram","media":"cold water","driver":"minomess","name":"MBusActuality","id":"15363320","actuality_duration_s":107,"rssi_dbm":-85,"target_m3":56.234,"target_date":"2026-10-01","total_m3":58.129,"meter_date":"2026-10-30","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'MBusActuality;15363320;OK;58.129;56.234;1111-11-11 11:11.11'
+}
+test {
+    args     = 'MBusRSSI minomess 15363320 NOKEY'
+    comment  = 'This test has rssi_dbm which is not really sent by the meter, instead by a gateway.
+                It will be moved to a global config which can add fields to meters.'
+    telegram = 685F5F6808007220333615496A0116A30000000C1397750500026C513A82046C413A8C0413AADB00008D0493132C33FED0D200A6CD007EC8009CC10048BA00FAB3009BAD00D2A80028A2004F9B00F694009B8F00F9890048860002FD17000001FD71AAE716
+    json     = '{"_":"telegram","media":"cold water","driver":"minomess","name":"MBusRSSI","id":"15363320","rssi_dbm":-86,"target_m3":56.234,"target_date":"2026-10-01","total_m3":57.597,"meter_date":"2026-10-17","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'MBusRSSI;15363320;OK;57.597;56.234;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Version 0x74 payload with prev_date 2018-03-31 and current_date 2018-04-01'
@@ -1711,11 +2174,12 @@ test {
     fields   = 'Duschagain;02410120;0.4;0.1;1111-11-11 11:11.11'
 }
 test {
-    args     = 'BAR mkradio4a 01770002 NOKEY'
-    comment  = 'Cold water'
-    telegram = 4B4468508644710095377202007701A85CFE078A0030052F2F_4315F00200426CBF2C0FEE456BF6F802216503E25EB73E9377D54F672681B76C469696E4C7BCCC9072CC79F712360FC3F57D85
-    json     = '{"_":"telegram","media":"water","driver":"mkradio4a","name":"BAR","id":"01770002","target_m3":75.2,"target_date":"2021-12-31","timestamp":"1111-11-11T11:11:11Z"}'
-    fields   = 'BAR;01770002;75.2;2021-12-31;1111-11-11 11:11.11'
+    args        = 'BAR mkradio4a 01770002 NOKEY'
+    comment     = 'Cold water'
+    auto_detect = false
+    telegram    = 4B4468508644710095377202007701A85CFE078A0030052F2F_4315F00200426CBF2C0FEE456BF6F802216503E25EB73E9377D54F672681B76C469696E4C7BCCC9072CC79F712360FC3F57D85
+    json        = '{"_":"telegram","media":"water","driver":"mkradio4a","name":"BAR","id":"01770002","target_m3":75.2,"target_date":"2021-12-31","timestamp":"1111-11-11T11:11:11Z"}'
+    fields      = 'BAR;01770002;75.2;2021-12-31;1111-11-11 11:11.11'
 }
 test {
     args     = 'FOO mkradio4a 66953825 NOKEY'
@@ -1778,6 +2242,13 @@ test {
     fields   = 'NZR1;17911459;OK;null;1111-11-11 11:11.11'
 }
 test {
+    args     = 'NZR1 nzr_dhz_5_63 30101959 NOKEY'
+    telegram = 68323268083B7259191030523B0102E70000000403A9487D0104837F5438690102FD484D0902FD5B0E00022B1F010C78591910300FDFC616
+    json     = '{"_": "telegram","media": "electricity","driver": "nzr_dhz_5_63","name": "NZR1","id": "30101959","amperage_a": 1.4,"power_kw": 0.287,"resettable_kwh": 23672.916,"total_kwh": 24987.817,"voltage_v": 238.1,"fabrication_no": "30101959","timestamp": "1111-11-11T11:11:11Z"}'
+    fields   = 'NZR1;30101959;24987.817;1111-11-11 11:11.11'
+    comment  = 'Telegram captured from an NZR DHZ-5/63 single phase electricity meter.'
+}
+test {
     comment  = 'Compact Frame'
     args     = 'myomnipower omnipower 32666857 NOKEY'
     telegram = 27442D2C5768663230028D20E900C91C2011BA79138CCCFB_1A030000000000000300000000000000
@@ -1797,6 +2268,13 @@ test {
     telegram = 41440106347833111A078CC0A27AAB0030852F2F_04132F010000046D332E46320F60000000000869970743F13B375F3124000000240000002F2F2F2F2F2F2F2F2F2F
     json     = '{"_":"telegram","media":"water","driver":"op041a","name":"W","id":"11337834","total_m3":0.303,"meter_datetime":"2026-02-06 14:51","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'W;11337834;0.303;2026-02-06 14:51;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Pulses padpulsm2 00172801 NOKEY'
+    comment  = 'PadPuls M2 counting gas meter pulses, configured to send energy'
+    telegram = 2644ac482817000050377201281700ac485003870000002f2f0c01000000002f2f2f2f2f2f2f2f
+    json     = '{"_":"telegram","media":"gas","driver":"padpulsm2","name":"Pulses","id":"00172801","total_kwh":0,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Pulses;00172801;OK;0;null;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Water-leak alarm: TPL status byte set to 0x63 (synthetic, from the 4.492 m3 telegram) = leak with flow both below and above the 100 l/h limit'
@@ -1830,6 +2308,34 @@ test {
     telegram = 68383868080072840200102941011B04000000_0265C0094265A509B20165000002FB1A900142FB1A6901B201FB1A00000C788402001002FD0F21000FC016
     json     = '{"_":"telegram","media":"room sensor","driver":"piigth","name":"Tempo","id":"10000284","fabrication_no":"10000284","software_version":"0021","status":"OK","temperature_c":24.96,"average_temperature_1h_c":24.69,"relative_humidity_rh":40,"relative_humidity_1h_rh":36.1,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Tempo;10000284;OK;24.96;40;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Temp piktemp 3822afdc NOKEY'
+    comment  = 'Two channel thermometer'
+    telegram = 1b442b41dcaf2238111f7a8f000000025ada00025ed90002fd46a80d
+    json     = '{"_":"telegram","media":"reserved","driver":"piktemp","name":"Temp","id":"3822afdc","battery_v":3.496,"temperature_1_c":21.8,"temperature_2_c":21.7,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Temp;3822afdc;21.8;21.7;3.496;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Volt pikvolt 35855b87 NOKEY'
+    comment  = 'Voltmeter with nothing connected to the inputs'
+    telegram = 1d442b41875b8535111e7aed00000002fd46010002fd46010002fd46300e
+    json     = '{"_":"telegram","media":"Unknown","driver":"pikvolt","name":"Volt","id":"35855b87","battery_v":3.632,"voltage_1_v":0.001,"voltage_2_v":0.001,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Volt;35855b87;0.001;0.001;3.632;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Gas2 pipersberggas 04277927 NOKEY'
+    comment  = 'Itron Cyble5 on a Pipersberg gas meter, sends the volume at base conditions'
+    telegram = 3B4495265341070042378c2049900f002c2555B80200B0c8d7048146B13172277927043041000349001007102f2f04943e7cBa01002f2f2f2f2f2f2f
+    json     = '{"_":"telegram","media":"gas","driver":"pipersberggas","name":"Gas2","id":"04277927","total_base_m3":1132.76,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Gas2;04277927;OK;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'PipersbergGas pipersberggas 04361909 NOKEY'
+    comment  = 'Pipersberg BK-G4 with Honeywell ACM 5.6 radio'
+    telegram = 3b4493151608000001378c2063900f002c25657a0000b71fc5d1db43311c720919360430413a039a001007102f2f0c13744214002f2f2f2f2f2f2f2f
+    json     = '{"_":"telegram","media":"gas","driver":"pipersberggas","name":"PipersbergGas","id":"04361909","total_m3":144.274,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'PipersbergGas;04361909;OK;144.274;1111-11-11 11:11.11'
 }
 test {
     args     = 'Heat pollucomf 14175439 NOKEY'
@@ -1868,6 +2374,27 @@ test {
     telegram = 2E4409077272727210077AD71020052F2F_046D040D742C041377000000446D0000612C4413000000002F2F2F2F2F2F
     json     = '{"_":"telegram","media":"water","driver":"q400","name":"Q400Water","id":"72727272","meter_datetime":"2019-12-20 13:04","total_m3":0.119,"status":"TEMPORARY_ERROR","set_datetime":"2019-12-01 00:00","consumption_at_set_date_m3":0,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Q400Water;72727272;0.119;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Honeywell205W qcaloric 79420770 NOKEY'
+    comment  = 'Honeywell 205W LSE,2c,08'
+    telegram = 48446532700742792c08780b6e0000000dff5f2f00019888012708b06e3326fe29000000001f3100000000000000000000000000000000000000000000000000000000046d2e121032
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Honeywell205W","id":"79420770","current_consumption_hca":0,"device_datetime":"2024-02-16 18:46","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Honeywell205W;79420770;0;null;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Caloric55 qcaloric 90500467 NOKEY'
+    comment  = 'Qundis Caloric 5.5 QDS,33,08'
+    telegram = 49449344670450903308780dff5f350082041800f00007b06eb82b02000000fe29000000001f35000000000000000000000000000000000000000000000000000000002f046d04111836
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"Caloric55","id":"90500467","consumption_at_set_date_hca":0,"consumption_at_set_date_1_hca":0,"consumption_at_set_date_17_hca":0,"current_consumption_hca":2,"device_datetime":"2024-06-24 17:04","set_date":"2023-09-30","set_date_1":"2023-09-30","set_date_17":"2024-05-31","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Caloric55;90500467;2;2023-09-30;0;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HCA5_3a qcaloric 41195571 NOKEY'
+    comment  = 'Another version 3a.'
+    telegram = 38449344715519413A087A7A0020252F2F_0B6E2201004B6E000000426CFFFFCB086E070100C2086C5E392F2F2F2F2F326CFFFF046D160B533A
+    json     = '{"_": "telegram","consumption_at_set_date_17_hca": 107,"consumption_at_set_date_1_hca": 0,"consumption_at_set_date_hca": 0,"current_consumption_hca": 122,"device_datetime": "2026-10-19 11:22","driver": "qcaloric","error_date": "","id": "41195571","media": "heat cost allocation","name": "HCA5_3a","set_date": null,"set_date_1": "","set_date_17": "2026-09-30","status": "OK","timestamp": "1111-11-11T11:11:11Z"}'
+    fields   = 'HCA5_3a;41195571;122;null;0;1111-11-11 11:11.11'
 }
 test {
     args     = 'HCA4 qcaloric 30535282 NOKEY'
@@ -1913,7 +2440,7 @@ test {
 test {
     args     = 'zenner_heat qcaloric 25932395 NOKEY'
     telegram = 5E44496A95239325FD087A2CC050052F2F_0B6E030100426CDF2C4B6EFFFFFF82046CE1228B046E6200008D04EE132C3BFEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF2F2F2F2F
-    json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"zenner_heat","id":"25932395","status":"UNKNOWN_C0","current_consumption_hca":103,"set_date":"2022-12-31","set_date_1":"2022-12-31","set_date_8":"2023-02-01","consumption_at_set_date_8_hca":62,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"heat cost allocation","driver":"qcaloric","name":"zenner_heat","id":"25932395","status":"TPL_STS_192","current_consumption_hca":103,"set_date":"2022-12-31","set_date_1":"2022-12-31","set_date_8":"2023-02-01","consumption_at_set_date_8_hca":62,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'zenner_heat;25932395;103;2022-12-31;null;1111-11-11 11:11.11'
 }
 test {
@@ -1930,16 +2457,66 @@ test {
     fields   = 'MyElement1;78563412;127;2018-12-31;145;1111-11-11 11:11.11'
 }
 test {
+    comment  = 'Landis+Gyr ULTRAHEAT T330 in the field, telegram F001 without errors.'
+    args     = 'Heat qheat_55_us 12345678 NOKEY'
+    telegram = 3844a732785634120a047a400000200c06000000008c01060000000084016d0000413a4c0600000000446d00004131046d350c413a0f000000
+    json     = '{"_":"telegram","media":"heat","driver":"qheat_55_us","name":"Heat","id":"12345678","device_datetime":"2026-10-01 12:53","total_energy_consumption_kwh":0,"key_datetime":"2026-01-01 00:00","key_datetime_kwh":0,"prev_month_datetime":"2026-10-01 00:00","prev_1_month_kwh":0,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Heat;12345678;0;0;1111-11-11 11:11.11'
+}
+test {
+    comment  = 'Landis+Gyr ULTRAHEAT T330, raw data example F001 from TKB3551c with error F0 set.'
+    args     = 'Heat qheat_55_us 29071980 NOKEY'
+    telegram = 4544A732801907290A047AFB1000200C06063701000C14229705008C0106843601008C01142882050084016D3B179F284C0668020100446D3B179F2C046D2708B7290F000001
+    json     = '{"_":"telegram","media":"heat","driver":"qheat_55_us","name":"Heat","id":"29071980","device_datetime":"2021-09-23 08:39","total_energy_consumption_kwh":13706,"key_datetime":"2020-12-31 23:59","key_datetime_kwh":10268,"prev_month_datetime":"2020-08-31 23:59","prev_1_month_kwh":13684,"total_m3":597.22,"prev_1_month_m3":582.28,"status":"F0_FLOW_ERROR TEMPORARY_ERROR","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Heat;29071980;13706;10268;1111-11-11 11:11.11'
+}
+test {
     args     = 'Heat qheat_55_us 70639638 NOKEY'
     telegram = 9644a7323896637007047a5B00002002740400046d2a0fe2210c0600080600446d3B17df2c4c069106060084016d3B17df2c8c010691060600cc0106227005008c020667430500cc0206122505008c030612180500cc0306821305008c040636090500cc0406080505008c050660960400cc0506597304008c060600410400cc0606790504008c0706936303003c22000000000f001000
-    json     = '{"_":"telegram","media":"heat","driver":"qheat_55_us","name":"Heat","id":"70639638","device_datetime":"2023-01-02 15:42","total_energy_consumption_kwh":60800,"key_datetime":"2022-12-31 23:59","key_datetime_kwh":60691,"prev_month_datetime":"2022-12-31 23:59","prev_1_month_kwh":60691,"prev_2_month_kwh":57022,"prev_3_month_kwh":54367,"prev_4_month_kwh":52512,"prev_5_month_kwh":51812,"prev_6_month_kwh":51382,"prev_7_month_kwh":50936,"prev_8_month_kwh":50508,"prev_9_month_kwh":49660,"prev_10_month_kwh":47359,"prev_11_month_kwh":44100,"prev_12_month_kwh":40579,"prev_13_month_kwh":36393,"actuality_duration_h":0.001111,"time_without_measurement_h":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"heat","driver":"qheat_55_us","name":"Heat","id":"70639638","device_datetime":"2023-01-02 15:42","total_energy_consumption_kwh":60800,"key_datetime":"2022-12-31 23:59","key_datetime_kwh":60691,"prev_month_datetime":"2022-12-31 23:59","prev_1_month_kwh":60691,"prev_2_month_kwh":57022,"prev_3_month_kwh":54367,"prev_4_month_kwh":52512,"prev_5_month_kwh":51812,"prev_6_month_kwh":51382,"prev_7_month_kwh":50936,"prev_8_month_kwh":50508,"prev_9_month_kwh":49660,"prev_10_month_kwh":47359,"prev_11_month_kwh":44100,"prev_12_month_kwh":40579,"prev_13_month_kwh":36393,"actuality_duration_h":0.001111,"time_without_measurement_h":0,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Heat;70639638;60800;60691;1111-11-11 11:11.11'
 }
 test {
     args     = 'Heat qheat_55_us 70835484 NOKEY'
     telegram = 9644a732845483700a047ae70000200274fc00046d230Bd3250c0605920000446d3B17Bf2c4c068251000084016d3B17de248c010605900000cc0106988500008c020629770000cc0206226600008c030682510000cc0306933600008c040602260000cc0406691800008c050633140000cc0506900900008c060618020000cc0606000000008c0706000000003c22000000000f001000
-    json     = '{"_":"telegram","media":"heat","driver":"qheat_55_us","name":"Heat","id":"70835484","device_datetime":"2022-05-19 11:35","total_energy_consumption_kwh":9205,"key_datetime":"2021-12-31 23:59","key_datetime_kwh":5182,"prev_month_datetime":"2022-04-30 23:59","prev_1_month_kwh":9005,"prev_2_month_kwh":8598,"prev_3_month_kwh":7729,"prev_4_month_kwh":6622,"prev_5_month_kwh":5182,"prev_6_month_kwh":3693,"prev_7_month_kwh":2602,"prev_8_month_kwh":1869,"prev_9_month_kwh":1433,"prev_10_month_kwh":990,"prev_11_month_kwh":218,"prev_12_month_kwh":0,"prev_13_month_kwh":0,"actuality_duration_h":0.07,"time_without_measurement_h":0,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"heat","driver":"qheat_55_us","name":"Heat","id":"70835484","device_datetime":"2022-05-19 11:35","total_energy_consumption_kwh":9205,"key_datetime":"2021-12-31 23:59","key_datetime_kwh":5182,"prev_month_datetime":"2022-04-30 23:59","prev_1_month_kwh":9005,"prev_2_month_kwh":8598,"prev_3_month_kwh":7729,"prev_4_month_kwh":6622,"prev_5_month_kwh":5182,"prev_6_month_kwh":3693,"prev_7_month_kwh":2602,"prev_8_month_kwh":1869,"prev_9_month_kwh":1433,"prev_10_month_kwh":990,"prev_11_month_kwh":218,"prev_12_month_kwh":0,"prev_13_month_kwh":0,"actuality_duration_h":0.07,"time_without_measurement_h":0,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Heat;70835484;9205;5182;1111-11-11 11:11.11'
+}
+test {
+    args        = 'QQC auto 11111111 NOKEY'
+    auto_detect = false
+    comment     = 'Q heat 5.5 behind a radio converter, tpl type is 0x0c. Uses auto since the auto_detect check also accepts the dll mvt.'
+    telegram    = 4144934411111111483772111111119344480cce0000200c0d100604004c0d00000000426cffffcc080d29120100c2086c5f3702fd170000326cffff046d2a105538
+    json        = '{"_": "telegram","device_error_date":null,"id": "11111111","media": "heat volume at inlet","driver": "qheatv2","meter_datetime": "2026-08-21 16:42","name": "QQC","status": "OK","target_date": "2026-07-31","target_kwh":311.916667,"target_year_date":null,"target_year_kwh": 0,"timestamp": "1111-11-11T11:11:11Z","total_kwh":1128.055556}'
+    fields      = 'QQC;11111111;OK;1128.055556;1111-11-11 11:11.11'
+}
+test {
+    args     = 'QHeat5 qheatv2 68388674 NOKEY'
+    comment  = 'Qundis Q heat 5.5 QDS,3f,04 behind a QDS,3f,37 radio'
+    telegram = 45449344748638683f37727486386893443f04b00020252f2f0c06622800004c0653160000426c3f3ccc080604240000c2086c5f312f2f02fd170000326cffff046d39145632
+    json     = '{"_":"telegram","media":"heat","driver":"qheatv2","name":"QHeat5","id":"68388674","device_error_date":null,"target_kwh":2404,"target_date":"2026-01-31","target_year_kwh":1653,"target_year_date":"2025-12-31","total_kwh":2862,"meter_datetime":"2026-02-22 20:57","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'QHeat5;68388674;OK;2862;1111-11-11 11:11.11'
+}
+test {
+    args     = 'WFC36 qheatv2 66057373 NOKEY'
+    comment  = 'Siemens WFC36 LSE,23,0c'
+    telegram = 2e4465b273730566230c7abf0000000c05965135004c0520123400426cff2c326cffff046d1d0910340c7894180337
+    json     = '{"_":"telegram","media":"heat volume at inlet","driver":"qheatv2","name":"WFC36","id":"66057373","device_error_date":null,"target_year_kwh":34122,"target_year_date":"2023-12-31","total_kwh":35519.6,"fabrication_no":"37031894","meter_datetime":"2024-04-16 09:29","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'WFC36;66057373;OK;35519.6;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HeatInlet qheatv2 66057393 NOKEY'
+    comment  = 'Siemens WFC36 heat volume at inlet LSE,1a,0c'
+    telegram = 334465b2937305661a0c7afb000000046d160ced2b0c0542230300426cdf2c4c0580210300326cffff02fd1700000c7834989959
+    json     = '{"_":"telegram","media":"heat volume at inlet","driver":"qheatv2","name":"HeatInlet","id":"66057393","device_error_date":null,"target_year_kwh":3218,"target_year_date":"2022-12-31","total_kwh":3234.2,"fabrication_no":"59999834","meter_datetime":"2023-11-13 12:22","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatInlet;66057393;OK;3234.2;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Heat qheatv2 66415051 NOKEY'
+    comment  = 'Siemens WFM503 with Qundis WFZ16 radio LSE,1a,04'
+    telegram = 334465b2515041661a047a3e000000046d08121b3c0c0572051500426cff2c4c0570901200326cffff02fd1700000c7828898956
+    json     = '{"_":"telegram","media":"heat","driver":"qheatv2","name":"Heat","id":"66415051","device_error_date":null,"target_year_kwh":12907,"target_year_date":"2023-12-31","total_kwh":15057.2,"fabrication_no":"56898928","meter_datetime":"2024-12-27 18:08","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Heat;66415051;OK;15057.2;1111-11-11 11:11.11'
 }
 test {
     args     = 'QH qheatv2 67250945 NOKEY'
@@ -2008,6 +2585,13 @@ test {
     fields   = 'QHeato;67228058;OK;390.4;1111-11-11 11:11.11'
 }
 test {
+    args     = 'QSmoke qsmoke 46398739 NOKEY'
+    comment  = 'Qundis smoke detector QDS,22,1a'
+    telegram = 3e44934439873946221a7801fd088481027c034955230082026cffff81037c034c41230082036cffff03fd17000000326cffff046d1b06bd2b02fdac7e1100
+    json     = '{"_":"telegram","media":"smoke detector","driver":"qsmoke","name":"QSmoke","id":"46398739","alarm_counter":0,"at_error_date":null,"last_alarm_date":null,"message_datetime":"2021-11-29 06:27","some_sort_of_duration_h":0.004722,"test_button_counter":0,"test_button_last_date":null,"transmission_counter":132,"status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'QSmoke;46398739;OK;null;0;1111-11-11 11:11.11'
+}
+test {
     args     = 'QSmokep qsmoke 48128850 NOKEY'
     telegram = 3744934450881248231A7A5C00002081027C034955230082026CFFFF81037C034C41230082036CFFFF02FD170000326CFFFF046D2514BC2B
     json     = '{"_":"telegram","media":"smoke detector","driver":"qsmoke","name":"QSmokep","id":"48128850","status":"OK","last_alarm_date":null,"alarm_counter":0,"message_datetime":"2021-11-28 20:37","test_button_last_date":null,"test_button_counter":0,"at_error_date":null,"timestamp":"1111-11-11T11:11:11Z"}'
@@ -2038,6 +2622,13 @@ test {
     fields   = 'qualco;03016408;OK;0;220;-3.706;2021-05-31 23:59;0;11;1111-11-11 11:11.11'
 }
 test {
+    args     = 'QModule55 qwaterv2 35511848 NOKEY'
+    comment  = 'Qundis Q module 5.5 water, detected by the enhanced id QDS,33,06'
+    telegram = 53449344481851353337e88878077948185135934433060dff5f350038ba82760000810007c113ffff83150500ff1e392c420205001f31321305007b008e006641a3005a0066005e00850044006100960073f5ac006d002f046d1d0c07327f9e
+    json     = '{"_":"telegram","media":"radio converter (meter side)","driver":"qwaterv2","name":"QModule55","id":"35511848","target_m3":51.332,"target_date":"2024-01-31","target_year_m3":50.242,"target_year_date":"2023-12-31","total_m3":51.583,"volume_delta_10_m3":0.097,"volume_delta_11_m3":0.15,"volume_delta_12_m3":0.115,"volume_delta_13_m3":0.109,"volume_delta_2_m3":0.123,"volume_delta_3_m3":0.142,"volume_delta_4_m3":0.102,"volume_delta_5_m3":0.09,"volume_delta_6_m3":0.102,"volume_delta_7_m3":0.094,"volume_delta_8_m3":0.133,"volume_delta_9_m3":0.068,"enhanced_id":"0633449335511848","meter_datetime":"2024-02-07 12:29","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'QModule55;35511848;OK;51.583;1111-11-11 11:11.11'
+}
+test {
     args     = 'RealKeyWater qwaterv2 60170138 5787C5961E48C039A225D4DB4F8ECF06'
     comment  = 'Real encrypted Q Water 5.5 walk-by block with the real key that the meter owner published in issue #1497: proves the AES path end-to-end with genuine key material (the AESTest above uses a synthetic key). The expected values match what the owner posted in #1497. The fail-closed counterpart without a key is covered by Kaltwasser.'
     telegram = 49449344380117601A07780DFF5F350082B50035512F79A321C70F8FD90041D03F7633718457556C82E3A6CB5A20617A9523867033C80F9D21054140A90BC438C04F1E9D046D3B125832
@@ -2057,6 +2648,13 @@ test {
     telegram = 49449344016135141907780DFF5F350082C100353E44AAFEDB237BDBA569404984A09F6DD12E32C2F03DD335E259DD446711256309CC4E894B4C7D8CC427C7491B94FF05046D160A4F38
     json     = '{"_": "telegram","id": "14356101","media": "water","driver": "qwaterv2","meter_datetime": "2026-08-15 10:22","name": "AESTest","status": "OK","target_date":null,"target_m3": 0.03,"target_year_date":null,"target_year_m3": 0.02,"timestamp": "1111-11-11T11:11:11Z","total_m3": 0.01,"volume_delta_10_m3": 0.009,"volume_delta_11_m3": 0.01,"volume_delta_12_m3": 0.011,"volume_delta_13_m3": 0.012,"volume_delta_2_m3": 0.001,"volume_delta_3_m3": 0.002,"volume_delta_4_m3": 0.003,"volume_delta_5_m3": 0.004,"volume_delta_6_m3": 0.005,"volume_delta_7_m3": 0.006,"volume_delta_8_m3": 0.007,"volume_delta_9_m3": 0.008}'
     fields   = 'AESTest;14356101;OK;0.01;1111-11-11 11:11.11'
+}
+test {
+    args     = 'MyQWater1A qwaterv2 12345678 NOKEY'
+    comment  = 'Version 0x1A water meter, walk by telegram with mfct data. Header byte [7] is 0x00, not 0x07. Real telegram, A-field replaced.'
+    telegram = 49449344785634121A07780DFF5F350082720000800000C113FFFF029000003F3C192500005F330073000000000000000000000000000000004700B100B1008600A8002F046D00135E34
+    json     = '{"_":"telegram","media":"water","driver":"qwaterv2","name":"MyQWater1A","id":"12345678","target_m3":7.3,"target_date":"2026-03-31","target_year_m3":2.519,"target_year_date":"2025-12-31","total_m3":9.002,"volume_delta_10_m3":0.177,"volume_delta_11_m3":0.177,"volume_delta_12_m3":0.134,"volume_delta_13_m3":0.168,"volume_delta_2_m3":0,"volume_delta_3_m3":0,"volume_delta_4_m3":0,"volume_delta_5_m3":0,"volume_delta_6_m3":0,"volume_delta_7_m3":0,"volume_delta_8_m3":0,"volume_delta_9_m3":0.071,"meter_datetime":"2026-04-30 19:00","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'MyQWater1A;12345678;OK;9.002;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyQWater19 qwaterv2 51341234 NOKEY'
@@ -2207,8 +2805,36 @@ test {
     args     = 'MyElectricity7 sanxing 11223344 38852fe01b9427ffcdf549b50190721a'
     comment  = 'Sanxing S34U28 (mfct=KPL): this device puts two non-2F2F bytes where OMS expects the decrypt-check marker; verified instead via the trailing 2F2F padding, see Telegram::potentiallyDecrypt in wmbus.cc. Synthetic telegram: real DV records re-encrypted under a fabricated key with the id changed, see https://github.com/wmbusmeters/wmbusmeters/issues/2042 for the original captures.'
     telegram = 5E440CAE4433221101027A01005005C86FBE60C581F909A1C76C4ADB96896111C7629254158644F874083D105C737F6F56812CE5E4F9B60CDFBE01CDB2A76E38FA17D0EF61F683FE189A57BF35D23C7B8631F22FB5DD64E41ACAC3DF2476A0
-    json     = '{"_":"telegram","media":"electricity","driver":"sanxing","name":"MyElectricity7","id":"11223344","fabrication_no": "11223344","current_power_consumption_kw":0.259,"current_power_production_kw":0,"device_datetime":"2026-07-28 13:02","max_power_consumption_kw":3.492,"absolute_max_power_consumption_kw":99,"total_energy_consumption_kwh":2469.595,"total_energy_production_kwh":0,"voltage_at_phase_1_v":230,"voltage_at_phase_2_v":230,"voltage_at_phase_3_v":230,"timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"electricity","driver":"sanxing","name":"MyElectricity7","id":"11223344","fabrication_no": "11223344","current_power_consumption_kw":0.259,"current_power_production_kw":0,"device_datetime":"2026-07-28 13:02","max_power_consumption_kw":3.492,"absolute_max_power_consumption_kw":99,"absolute_max_power_consumption_kw_deprecated_by":"power_limiter_threshold, update before 2027-06-01","power_limiter_threshold_kw":99,"total_energy_consumption_kwh":2469.595,"total_energy_production_kwh":0,"voltage_at_phase_1_v":230,"voltage_at_phase_2_v":230,"voltage_at_phase_3_v":230,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'MyElectricity7;11223344;2469.595;0.259;0;0;230;230;230;null;null;null;null;null;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Heat sensostar 12345678 5A1C3B9E0D2F48A76C81E4B39F02D5C7'
+    comment  = 'Compact frame (CI 7b) sig 3947 with 10 encrypted blocks ending in 2F idle fillers, followed by the unencrypted 03FD0C 02FD0B data. Decrypted payload from a real EFE 00 04 meter (wmbusmeters issue 2116, 2026-11-16 15:16), re-encrypted with a made-up id and key.'
+    telegram = B344C5147856341200047B2A00A025bbc949f89089da62bd7a32511312066c421c417529ec779574f8e8e404a84b9f778cfc73a510ccf7a0455ca30e6ed9b6178fdc6f7ff8c4bf811ca55ca3fe651c926026b0cbd4c4ff2ddd970568f1cea837020559b28e605de1fb7c52079551e08aa6e4a9d3d7640389ea97ae3206893940498b5322c091ae58cb9b5ce0538c47c587d54f805f998f5d60c4653663d5d6e371cf1c8fc70061aaa8e3dccc7ba17c0501000111
+    json     = '{"_":"telegram","driver":"sensostar","id":"12345678","media":"heat","meter_datetime":"2026-11-16 15:16","model_version":"000105","name":"Heat","parameter_set":"1101","status":"OK","target_10_kwh":0,"target_11_kwh":0,"target_12_kwh":0,"target_13_kwh":0,"target_14_kwh":0,"target_15_kwh":0,"target_16_kwh":0,"target_17_kwh":0,"target_18_kwh":0,"target_19_kwh":0,"target_20_kwh":0,"target_21_kwh":0,"target_22_kwh":0,"target_23_kwh":0,"target_24_kwh":0,"target_25_kwh":0,"target_26_kwh":0,"target_27_kwh":0,"target_28_kwh":0,"target_29_kwh":0,"target_2_kwh":1252,"target_30_kwh":0,"target_31_kwh":0,"target_3_kwh":500,"target_4_kwh":17,"target_5_kwh":6,"target_6_kwh":2,"target_7_kwh":1,"target_8_kwh":1,"target_9_kwh":1,"target_date":"2025-12-31","target_kwh":0,"timestamp":"1111-11-11T11:11:11Z","total_kwh":1279,"total_water_m3":99.94}'
+    fields   = 'Heat;12345678;OK;1279;99.94;2025-12-31;0;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Heat sensostar 12345678 NOKEY'
+    comment  = 'Compact frame (CI 7b) with format signature 3947, from a real EFE 00 04 meter (wmbusmeters issue 2116, decrypted telegram from 2026-10-16 15:45). The id is made up and the telegram is re-wrapped unencrypted.'
+    telegram = a244c5147856341200047b720000004739a5542d2f503a1100000029040000003f3c000000001100000006000000020000000100000001000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000501000111
+    json     = '{"_":"telegram","driver":"sensostar","id":"12345678","media":"heat","meter_datetime":"2026-10-16 15:45","model_version":"000105","name":"Heat","parameter_set":"1101","status":"OK","target_10_kwh":0,"target_11_kwh":0,"target_12_kwh":0,"target_13_kwh":0,"target_14_kwh":0,"target_15_kwh":0,"target_16_kwh":0,"target_17_kwh":0,"target_18_kwh":0,"target_19_kwh":0,"target_20_kwh":0,"target_21_kwh":0,"target_22_kwh":0,"target_23_kwh":0,"target_24_kwh":0,"target_25_kwh":0,"target_26_kwh":0,"target_27_kwh":0,"target_28_kwh":0,"target_29_kwh":0,"target_2_kwh":17,"target_30_kwh":0,"target_31_kwh":0,"target_3_kwh":6,"target_4_kwh":2,"target_5_kwh":1,"target_6_kwh":1,"target_7_kwh":1,"target_8_kwh":0,"target_9_kwh":0,"target_date":"2025-12-31","target_kwh":0,"timestamp":"1111-11-11T11:11:11Z","total_kwh":17,"total_water_m3":1.065}'
+    fields   = 'Heat;12345678;OK;17;1.065;2025-12-31;0;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Heat sensostar 51972777 NOKEY'
+    comment  = EFE,01,04
+    telegram = 5e44c5147727975101047a250040252f2f046d0a302738040600000000c20ffd170000c20f6c0000041300000000043b00000000042b00000000025b1900025f19000261ccff2f2f2f2f2f2f2f2f2f0f800c00010900627a54001401020a09
+    json     = '{"_":"telegram","media":"heat","driver":"sensostar","name":"Heat","id":"51972777","difference_c":-0.52,"flow_water_m3h":0,"forward_c":25,"power_kw":0,"return_c":25,"total_kwh":0,"total_water_m3":0,"meter_datetime":"2025-08-07 16:10","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Heat;51972777;OK;0;0;null;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'HeatCool sensostar 42470432 NOKEY'
+    comment  = 'Sensostar U heat/cooling EFE,00,0d'
+    telegram = 5044c51432044742000d7a340000202f2f046d2b321b370406030000008410060100000001fd17000413290a0000043b00000000042b00000000025b1700025f180002613cff03fd0c05010002fd0b2011
+    json     = '{"_":"telegram","media":"heat/cooling load","driver":"sensostar","name":"HeatCool","id":"42470432","difference_c":-1.96,"flow_water_m3h":0,"forward_c":23,"power_kw":0,"return_c":24,"total_kwh":3,"total_tariff1_kwh":1,"total_water_m3":2.601,"meter_datetime":"2024-07-27 18:43","model_version":"000105","parameter_set":"1120","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'HeatCool;42470432;OK;3;2.601;null;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'GCAL sensostar 45457891 NOKEY'
@@ -2237,6 +2863,20 @@ test {
     fields   = 'Heat;20480057;ERROR_FLOW_MEASUREMENT_SYSTEM_ERROR TEMPORARY_ERROR;0;0;1999-11-30;0;1111-11-11 11:11.11'
 }
 test {
+    args     = 'SharkyLarge sharky 39110511 NOKEY'
+    comment  = 'Sharky HYD,2f,04 behind a HYD,64,0e radio'
+    telegram = 7644242362009014640e721105113924232f04e90060059e5505d5d5d6b3108d902d57c00c3d16f935fc559e90e8fa583444d3da0643695e6ee9eed4fa0c8fe8ce9b53899e367e74575eeb5a3df9a280140c29446201df22394a9d790912892f9278a3b8965787dbc08c40b2c45afbb738bdeb4eae6152
+    json     = '{"_":"telegram","media":"heat","driver":"sharky","name":"SharkyLarge","id":"39110511","flow_temperature_c":48.6,"operating_time_h":12888,"power_kw":17.13,"return_temperature_c":47.9,"temperature_difference_c":0.8,"total_energy_consumption_kwh":1324980,"total_energy_consumption_tariff1_kwh":0,"total_volume_m3":127850.6,"total_volume_tariff2_m3":3366.8,"volume_flow_m3h":19.29,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'SharkyLarge;39110511;1324980;0;127850.6;3366.8;19.29;17.13;48.6;47.9;0.8;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Sharky775 sharky 46224274 NOKEY'
+    comment  = 'Sharky 775 HYD,53,04'
+    telegram = 5e4424237442224653047af000500558463b5890c95e687730039b7a601f49e69e539a8b88aa81b13f172353fbb67e4ac0c2346cff3ddaf7b390543b75e218cdd507df5e764c8756d115a1e0e9418cdf4a74dbf544fb96c91aa0d6bb5ae8eb
+    json     = '{"_":"telegram","media":"heat","driver":"sharky","name":"Sharky775","id":"46224274","flow_temperature_c":82.6,"operating_time_h":15480,"power_kw":37.791,"return_temperature_c":56.4,"target_date":"2024-12-31","target_energy_consumption_kwh":189341.388889,"target_volume_m3":7319.1,"total_energy_consumption_kwh":191005.277778,"total_volume_m3":7370.3,"volume_flow_m3h":1.27,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Sharky775;46224274;191005.277778;null;7370.3;null;1.27;37.791;82.6;56.4;null;1111-11-11 11:11.11'
+}
+test {
     args     = 'Heato sharky 69696969 NOKEY'
     telegram = 5e44a5116969696940047aBe0050052f2f0c06975100008c1006000000000c13849345000c2B000000000B3B0000000a5a06020a5e08020a6202f00B26110201cc020623500000cc021329554400c2026cdf2c2f2f2f2f2f2f2f2f2f2f2f2f
     json     = '{"_":"telegram","flow_temperature_c": 20.6,"id": "69696969","media": "heat","driver": "sharky","name": "Heato","operating_time_h": 10211,"power_kw": 0,"return_temperature_c": 20.8,"target_date": "2022-12-31","target_energy_consumption_kwh": 5023,"target_volume_m3": 445.529,"temperature_difference_c": -0.2,"timestamp": "1111-11-11T11:11:11Z","total_energy_consumption_kwh": 5197,"total_energy_consumption_tariff1_kwh": 0,"total_volume_m3": 459.384, "volume_flow_m3h": 0}'
@@ -2253,6 +2893,13 @@ test {
     telegram = 534424232004256092687A370045752235854DEEEA5939FAD81C25FEEF5A23C38FB9168493C563F08DB10BAF87F660FBA91296BA2397E8F4220B86D3A192FB51E0BFCF24DCE72118E0C75A9E89F43BDFE370824B
     json     = '{"_":"telegram","media":"heat","driver":"sharky","name":"Heat","id":"68926025","total_energy_consumption_kwh":2651,"total_energy_consumption_tariff1_kwh":0,"total_volume_m3":150.347,"total_volume_tariff2_m3":0.018,"volume_flow_m3h":0,"power_kw":0,"flow_temperature_c":42.3,"return_temperature_c":28.1,"status":"OK","temperature_difference_c":14.1,"timestamp":"1111-11-11T11:11:11Z"}'
     fields   = 'Heat;68926025;2651;0;150.347;0.018;0;0;42.3;28.1;14.1;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Sharky775c sharky774 76136893 NOKEY'
+    comment  = 'Sharky 775 DME,40,0c'
+    telegram = 3e44a51193681376400c7a0c003005a0e4021b13884d96737ae28a5b8d54b25ffe0755a10eec26b32aeccd170b4cadc84ac0cb724e7f2fbdb9ee2c4be541d5
+    json     = '{"_":"telegram","media":"heat volume at inlet","driver":"sharky774","name":"Sharky775c","id":"76136893","flow_temperature_c":72.5,"operating_time_in_error_h":0,"power_kw":6.78,"return_temperature_c":34.9,"total_cooling_consumption_kwh":0,"total_energy_consumption_kwh":24369,"total_volume_m3":654.78,"volume_flow_m3h":0.159,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Sharky775c;76136893;24369;null;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'Coolo sharky774 71942539 NOKEY'
@@ -2294,6 +2941,13 @@ test {
     fields   = 'MyHeatCoster;27282728;119;2127-07-01;102;1111-11-11 11:11.11'
 }
 test {
+    args     = 'WarmWater sontexwater 34945917 NOKEY'
+    comment  = 'Sontex warm water meter SON,48,06'
+    telegram = 8344EE4D1759943448067A840070252F2F_0C1339150000426C3F3C4C137913000082046C1F3A8C0413000000008D04931E3A3CFE00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000092020000791300000BFD0F000202046D0F09483182206C323B2F2F02FD170000
+    json     = '{"_":"telegram","media":"warm water","driver":"sontexwater","name":"WarmWater","id":"34945917","consumption_at_history_1_m3":0,"consumption_at_set_date_m3":1.379,"device_datetime":"2026-01-08 09:15","history_1_date":"2024-10-31","history_reference_date":"2024-10-31","total_m3":1.539,"current_status":"OK","set_date":"2025-12-31","software_version":"020200","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'WarmWater;34945917;1.539;OK;1.379;2025-12-31;1111-11-11 11:11.11'
+}
+test {
     args     = 'sonsupercal supercal 89508019 NOKEY'
     comment  = 'Sontex Supercal 739 test case'
     telegram = 4444EE4D198050891B047AFB000000_046D3612E423820A6CE1F1040628010000840A060000000004144A110000840A14000000000259E30F025D2A0C023B1D01032C3A0100
@@ -2313,6 +2967,12 @@ test {
     fields   = 'MyWarmWater;12345678;5.548;1111-11-11 11:11.11'
 }
 test {
+    args     = 'MyTelmetric telmetricsmart 03190403 NOKEY'
+    telegram = 5344F5360304190312088C2044900F002C2538D00000C4F446C57BAF64167A39002007102F2F_046E3F010000026C493A426C3F3C446EB90000000266C4002F2F2F2F2F2F0F800C000109001019DD0008011F080A
+    json     = '{"_": "telegram","consumption_hca": 319,"driver": "telmetricsmart","external_temperature_c": 19.6,"id": "03190403","media": "heat cost allocation","meter_date": "2026-10-09","name": "MyTelmetric","target_date": "2025-12-31","target_hca": 185,"status":"OK","timestamp": "1111-11-11T11:11:11Z"}'
+    fields   = 'MyTelmetric;03190403;OK;319;185;1111-11-11 11:11.11'
+}
+test {
     args     = 'Woter topaseskr 69190253 NOKEY'
     telegram = 4E44B40553021969F1077A0C0040052F2F_01FD08800C13914544004C1393673500CC101300000000CC201393673500426CDF2C0B3B0100F002FD747912025AAE00C4016D3B17FF25CC011325584100
     json     = '{"_":"telegram","access_counter": 128,"battery_y": 12.947562,"current_flow_m3h": -0.001,"id": "69190253","media": "water","driver": "topaseskr","meter_month_period_end_datetime": "2023-05-31 23:59","meter_year_period_end_date": "2022-12-31","name": "Woter","reverse_volume_year_period_m3": 0,"temperature_c": 17.4,"timestamp": "1111-11-11T11:11:11Z","total_m3": 444.591,"volume_month_period_m3": 415.825,"volume_year_period_m3": 356.793}'
@@ -2329,6 +2989,13 @@ test {
     telegram = 3E44B42566574788F2077A6F0030052F2F_0C138150020004FD170000000002FD74AD150A5A1001426C3F3C4C130002000084046D3B375C328C041388380100
     json     = '{"_": "telegram","battery_y": 15.192646,"driver": "topaseskr2","flow_temperature_c": 11,"id": "88475766","media": "water","name": "W","status": "OK","target_datetime": "2026-02-28 23:59","target_m3": 13.888,"target_year_date": "2025-12-31","target_year_m3": 0.2,"timestamp": "1111-11-11T11:11:11Z","total_m3": 25.081}'
     fields   = 'W;88475766;OK;25.081;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Trinnity trinnityheat 55470520 NOKEY'
+    comment  = 'Trinnity by Deltamess TNT,00,04'
+    telegram = A944D4512005475500047A850090252F2F046D1A2B4B3904060000000004131900000001FD1700426C3F3C440600000000840106000000008402060000000084030600000000840406000000008405060000000084060600000000840706000000008408060000000084090600000000840A0600000000840B0600000000840C0600000000840D0600000000840E0600000000840F06000000002F2F2F2F2F03FD0C05010002FD0B2111
+    json     = '{"_":"telegram","media":"heat","driver":"trinnityheat","name":"Trinnity","id":"55470520","consumption_at_set_date_1_kwh":0,"consumption_at_set_date_10_kwh":0,"consumption_at_set_date_12_kwh":0,"consumption_at_set_date_14_kwh":0,"consumption_at_set_date_16_kwh":0,"consumption_at_set_date_18_kwh":0,"consumption_at_set_date_2_kwh":0,"consumption_at_set_date_20_kwh":0,"consumption_at_set_date_22_kwh":0,"consumption_at_set_date_24_kwh":0,"consumption_at_set_date_26_kwh":0,"consumption_at_set_date_28_kwh":0,"consumption_at_set_date_30_kwh":0,"consumption_at_set_date_4_kwh":0,"consumption_at_set_date_6_kwh":0,"consumption_at_set_date_8_kwh":0,"set_date_1_date":"2025-12-31","set_date_10_date":"2025-03-31","set_date_12_date":"2025-01-31","set_date_14_date":"2024-11-30","set_date_16_date":"2024-09-30","set_date_18_date":"2024-07-31","set_date_2_date":"2025-11-30","set_date_20_date":"2024-05-31","set_date_22_date":"2024-03-31","set_date_24_date":"2024-01-31","set_date_26_date":"2023-11-30","set_date_28_date":"2023-09-30","set_date_30_date":"2023-07-31","set_date_4_date":"2025-09-30","set_date_6_date":"2025-07-31","set_date_8_date":"2025-05-31","total_energy_consumption_kwh":0,"total_volume_m3":0.025,"meter_datetime":"2026-09-11 11:26","model_version":"000105","parameter_set":"1121","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Trinnity;55470520;OK;0;0.025;1111-11-11 11:11.11'
 }
 test {
     comment  = 'Broken payload, decoding error in status and prev_date is null'
@@ -2372,6 +3039,13 @@ test {
     fields   = 'ZW;61330764;ERROR ERROR_FLAGS_28 TEMPORARY_ERROR;0.001;0.001;1111-11-11 11:11.11'
 }
 test {
+    args     = 'T550 ultraheat 72203633 NOKEY'
+    comment  = 'Landis+Gyr T550 telegram with maximum values'
+    telegram = 8344a7323336207204048c2005900f002c2559191600ad518d16b3e553dd7a05006007102f2f3c2200000000c48f0f6d0000e1ff9a115a93099411da6f0c0b013c9a115e20079411de6f2f140a3c9b113b2403009411bb6f0006053c9b112d3501009411ad6f000b013c8c0106988800008c011410350200066d26350d2531000274b601
+    json     = '{"_":"telegram","media":"heat","driver":"ultraheat","name":"T550","id":"72203633","actuality_duration_s":438,"flow_temperature_max_c":99.3,"power_max_kw":13.5,"return_temperature_max_c":72,"flow_max_m3h":0.324,"meter_datetime":"2025-01-05 13:53:38","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'T550;72203633;null;1111-11-11 11:11.11'
+}
+test {
     args     = 'MyUltra3 ultraheat 72905678 NOKEY'
     telegram = 6344A7327856907204048C202B900F002C2592F604003504D66D5BEDC8577A2B004007102F2F_0C06690900000C14162800000B2D0000000B3B0000000A5A49070A5E19054C06000000008C01065100000002FD170000066D1138145B370002742F012F2F
     json     = '{"_":"telegram","media":"heat","driver":"ultraheat","name":"MyUltra3","id":"72905678","actuality_duration_s":303,"flow_m3h":0,"flow_c":74.9,"heat_kwh":969,"power_kw":0,"return_c":51.9,"target_kwh":0,"volume_m3":28.16,"meter_datetime":"2026-07-27 20:56:17","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
@@ -2380,13 +3054,13 @@ test {
 test {
     args     = 'MyUltra2 ultraheat 71635605 NOKEY'
     telegram = 3b44a7320556637104047afa2000202f2f0c06774202000c14399956000b2d0200f00b3b3018000a5a51030a5e520302fd170000066d0c080af42500
-    json     = '{"_":"telegram","flow_c": 35.1,"flow_m3h": 1.83,"heat_kwh": 24277,"id": "71635605","media": "heat","driver": "ultraheat","meter_datetime": "2023-05-20 10:08:12","name": "MyUltra2","power_kw": -0.2,"return_c": 35.2,"status": "UNKNOWN_20","timestamp": "1111-11-11T11:11:11Z","volume_m3": 5699.39}'
+    json     = '{"_":"telegram","flow_c": 35.1,"flow_m3h": 1.83,"heat_kwh": 24277,"id": "71635605","media": "heat","driver": "ultraheat","meter_datetime": "2023-05-20 10:08:12","name": "MyUltra2","power_kw": -0.2,"return_c": 35.2,"status": "TPL_STS_32","timestamp": "1111-11-11T11:11:11Z","volume_m3": 5699.39}'
     fields   = 'MyUltra2;71635605;24277;1111-11-11 11:11.11'
 }
 test {
     args     = 'MyUltra ultraheat 70444600 NOKEY'
     telegram = 68F8F86808007200464470A7320404270000000974040970040C0E082303000C14079519000B2D0500000B3B0808000A5B52000A5F51000A6206004C14061818004C0E490603000C7800464470891071609B102D020100DB102D0201009B103B6009009A105B78009A105F74000C22726701003C22000000007C2200000000426C01018C2006000000008C3006000000008C80100600000000CC200600000000CC300600000000CC801006000000009A115B64009A115F63009B113B5208009B112D020100BC0122000000008C010E490603008C2106000000008C3106000000008C811006000000008C011406181800046D310ACA210F21040010A0C116
-    json     = '{"_":"telegram","media":"heat","driver":"ultraheat","name":"MyUltra","id":"70444600","actuality_duration_s":4,"flow_m3h":0.808,"flow_c":52,"heat_kwh":8974.444444,"power_kw":0.5,"return_c":51,"target_kwh":8513.611111,"volume_m3":1995.07,"fabrication_no":"70444600","meter_datetime":"2022-01-10 10:49","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+    json     = '{"_":"telegram","media":"heat","driver":"ultraheat","name":"MyUltra","id":"70444600","actuality_duration_s":4,"flow_m3h":0.808,"flow_c":52,"heat_kwh":8974.444444,"power_kw":0.5,"return_c":51,"target_kwh":8513.611111,"volume_m3":1995.07,"fabrication_no":"70444600","meter_datetime":"2022-01-10 10:49","status":"OK","timestamp":"1111-11-11T11:11:11Z","flow_temperature_max_c":64,"power_max_kw":10.2,"return_temperature_max_c":63,"flow_max_m3h":0.852}'
     fields   = 'MyUltra;70444600;8974.444444;1111-11-11 11:11.11'
 }
 test {
@@ -2511,6 +3185,20 @@ test {
     fields   = 'wtt;38383838;OK;7.865;1111-11-11 11:11.11'
 }
 test {
+    args     = 'WarmWater weh_07 28631269 NOKEY'
+    comment  = 'WEH,04,06 warm water'
+    telegram = 5244a85c6912632804067a100040252f2f04136031000044136e0f00004d931e2c73fed001001203000303006602008f0200230200de01009a01003802002802008e0200c90200480200c702002f2f426c1e3b
+    json     = '{"_":"telegram","media":"warm water","driver":"weh_07","name":"WarmWater","id":"28631269","target_m3":3.95,"target_date":"2024-11-30","total_m3":12.64,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'WarmWater;28631269;12.64;1111-11-11 11:11.11'
+}
+test {
+    args     = 'Water weh_07 28351901 NOKEY'
+    comment  = WEH,04,07
+    telegram = 5244a85c0119352804077a1a0040252f2f04130dca00004413030000004d931e2c73fe0000000000000302008c0400721000e01500ac0c00831600221a00411500cb1300e413007b1200d50d002f2f426c1e3b
+    json     = '{"_":"telegram","media":"water","driver":"weh_07","name":"Water","id":"28351901","target_m3":0.003,"target_date":"2024-11-30","total_m3":51.725,"timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'Water;28351901;51.725;1111-11-11 11:11.11'
+}
+test {
     args     = 'Vattenn weh_07 27604781 NOKEY'
     comment  = 'A normal water meter.'
     telegram = 5244A85C8147602703077A5B0840252F2F_0413B39100004413000000004D931E2C73FE0000000000000000000000000000000000000000000000000000000000000000000000009885001A0C002F2F426CBE29
@@ -2529,6 +3217,34 @@ test {
     telegram = 68C4C46808637283654616475F03160C000000_041300000000046D2B030000426C992B44133D00000042EC7EB92B0C785506140082016C9E2B8401133D000000C2016C7F2CC401133D00000082026C9F218402133D000000C2026C9D22C402133D00000082036C9F238403133D000000C2036C9E24C403133D00000082046C9F258404133D000000C2046C9E26C404133D00000082056C9F278405133D000000C2056C9F28C405133D00000082066C9E298406133D000000C2066C9F2AC406133D0000000F010000_C316
     json     = '{"_":"telegram","fabrication_no": "00140655","id": "16466583","media": "cold water","driver": "werhlemodwm","meter_datetime": "2000-00-00 03:43","name": "licznik","next_target_date": "2021-11-25","target_10_date": "2020-07-31","target_10_m3": 0.061,"target_11_date": "2020-08-31","target_11_m3": 0.061,"target_12_date": "2020-09-30","target_12_m3": 0.061,"target_13_date": "2020-10-31","target_13_m3": 0.061,"target_1_date": "2020-11-25","target_1_m3": 0.061,"target_2_date": "2020-11-30","target_2_m3": 0.061,"target_3_date": "2019-12-31","target_3_m3": 0.061,"target_4_date": "2020-01-31","target_4_m3": 0.061,"target_5_date": "2020-02-29","target_5_m3": 0.061,"target_6_date": "2020-03-31","target_6_m3": 0.061,"target_7_date": "2020-04-30","target_7_m3": 0.061,"target_8_date": "2020-05-31","target_8_m3": 0.061,"target_9_date": "2020-06-30","target_9_m3": 0.061,"target_date": "2020-11-25","target_m3": 0.061,"timestamp": "1111-11-11T11:11:11Z","total_m3": 0}'
     fields   = 'licznik;16466583;0;1111-11-11 11:11.11'
+}
+test {
+    args     = 'XEEny xeeny 00001234 NOKEY'
+    comment  = 'XEEny firmware 1.6.0 on an EasyMeter during installation. Tpl status 0xa0, bit 7 (manually reset) is ignored. The mfct block now carries XEE tag 0x41.'
+    telegram = 6B44A5603412000002378C204C900F002C251F0000006F8C1E004B23AED4_7234127060791611024CA0400710_2F2F070378AA0A000000000087100378AA0A000000000087200300000000000000000274830301671603FD0F0006010D7F07004106218001122F2F2F2F2F2F2F
+    json     = '{"_":"telegram","actuality_duration_s":899,"device_temperature_c":22,"driver":"xeeny","firmware_version":"010600","id":"60701234","media":"electricity","name":"XEEny","status":"INSTALLATION_MODE","timestamp":"1111-11-11T11:11:11Z","total_energy_consumption_kwh":699,"total_energy_consumption_tariff_1_kwh":699,"total_energy_consumption_tariff_2_kwh":0}'
+    fields   = 'XEEny;60701234;INSTALLATION_MODE;699;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'XEEny xeeny 00001234 NOKEY'
+    comment  = 'XEEny on an EasyMeter, configured with the XEEny id, the output id is the meter id.'
+    telegram = 6B44A560341200000237_8C205E900F002C2531950300A3E7CD0FC182890D_7234127060791611025E00400710_2F2F0703388B0A0000000000871003388B0A00000000008720030000000000000000027403030167170D7F0506218001122F2F2F2F2F2F2F2F2F2F2F2F2F2F2F
+    json     = '{"_":"telegram","actuality_duration_s":771,"device_temperature_c":23,"driver":"xeeny","id":"60701234","media":"electricity","name":"XEEny","status":"OK","timestamp":"1111-11-11T11:11:11Z","total_energy_consumption_kwh":691,"total_energy_consumption_tariff_1_kwh":691,"total_energy_consumption_tariff_2_kwh":0}'
+    fields   = 'XEEny;60701234;OK;691;null;1111-11-11 11:11.11'
+}
+test {
+    args     = 'XEEny xeeny 42038102 NOKEY'
+    comment  = 'XEEny on a DZG meter, long tpl with the meter id. Decrypted example from the XEE documentation.'
+    telegram = 5B44A560130000000237_8C20B0900F002C2583540000E368DBF9950CE393_720281034247130002B000300710_2F2F07031A0000000000000007833C140000000000000002741A0001671403FD0F0005010D7F050621FC00122F2F2F2F
+    json     = '{"_":"telegram","actuality_duration_s":26,"device_temperature_c":20,"driver":"xeeny","firmware_version":"010500","id":"42038102","media":"electricity","name":"XEEny","status":"OK","timestamp":"1111-11-11T11:11:11Z","total_energy_consumption_kwh":0.026,"total_energy_production_kwh":0.02}'
+    fields   = 'XEEny;42038102;OK;0.026;0.02;1111-11-11 11:11.11'
+}
+test {
+    args     = 'XEEny xeeny 00000019 33112233445566778899AABBCCDDEEEE'
+    comment  = 'XEEny without meter, short tpl with the XEEny id. Example from the XEE documentation, security profile B.'
+    telegram = 4344A560190000000237_8C2080900F002C25265B0000F1D5D79F_DD106B1B7A8020200710671E3B8F9E17_67A5D00A8105A70B6E713488867AE396_3AA200536119DEBF3C7B
+    json     = '{"_":"telegram","device_temperature_c":20,"driver":"xeeny","firmware_version":"010500","id":"00000019","media":"radio converter (meter side)","name":"XEEny","status":"INSTALLATION_MODE","timestamp":"1111-11-11T11:11:11Z"}'
+    fields   = 'XEEny;00000019;INSTALLATION_MODE;null;null;1111-11-11 11:11.11'
 }
 test {
     args     = 'StatusWater zenner0b 50087367 NOKEY'

@@ -22,6 +22,8 @@ then
     then
         printOK "$TESTNAME"
         TESTRESULT="OK"
+    else
+        printERROR "$TESTNAME"
     fi
 fi
 

@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2019-2022 Fredrik Öhrström (gpl-3.0-or-later)
+ Copyright (C) 2019-2026 Fredrik Öhrström (gpl-3.0-or-later)
 
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -86,29 +86,18 @@ private:
 shared_ptr<BusDevice> openCUL(Detected detected, shared_ptr<SerialCommunicationManager> manager, shared_ptr<SerialDevice> serial_override)
 {
     string bus_alias =  detected.specified_device.bus_alias;
+    int bps = 38400;
     if (serial_override)
     {
+        if (!serial_override->setSerialSettings(bps, PARITY::NONE)) return nullptr;
         WMBusCUL *imp = new WMBusCUL(bus_alias, serial_override, manager);
         imp->markAsNoLongerSerial();
         return shared_ptr<BusDevice>(imp);
     }
 
-	if (detected.specified_device.command != "")
-	{
-		string identifier = "cmd_" + to_string(detected.specified_device.index);
 
-		vector<string> args;
-		vector<string> envs;
-		args.push_back("-c");
-		args.push_back(detected.specified_device.command);
-
-		auto serial = manager->createSerialDeviceCommand(identifier, "/bin/sh", args, envs, "cul");
-		WMBusCUL *imp = new WMBusCUL(bus_alias, serial, manager);
-		return shared_ptr<BusDevice>(imp);
-	}
-
-	string device = detected.found_file;
-	auto serial = manager->createSerialDeviceTTY(device.c_str(), 38400, PARITY::NONE, "cul");
+    string device = detected.found_file;
+    auto serial = manager->createSerialDeviceTTY(device.c_str(), bps, PARITY::NONE, "cul");
     WMBusCUL *imp = new WMBusCUL(bus_alias, serial, manager);
     return shared_ptr<BusDevice>(imp);
 }
@@ -157,7 +146,7 @@ bool WMBusCUL::deviceSetLinkModes(LinkModeSet lms)
     if (!canSetLinkModes(lms))
     {
         string modes = lms.hr();
-        error(EXIT_BUS_DEVICE_ERROR, "(cul) setting link mode(s) %s is not supported\n", modes.c_str());
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(cul) setting link mode(s) %s is not supported\n", modes.c_str());
     }
 
     {
@@ -182,28 +171,38 @@ bool WMBusCUL::deviceSetLinkModes(LinkModeSet lms)
     msg[4] = 0xa;
 
     verbose("(cul) set link mode %c\n", msg[2]);
-    sent_command_ = string(&msg[0], &msg[3]);
-    received_response_ = "";
+    {
+        // The receiving thread reads sent_command_ and writes received_response_ with this lock taken.
+        LOCK_WMBUS_RECEIVING_BUFFER(deviceSetLinkMode_SetCommand);
+        sent_command_ = string(&msg[0], &msg[3]);
+        received_response_ = "";
+    }
+    expectResponse(1);
     bool sent = serial()->send(msg);
 
     if (sent) waitForResponse(1);
 
-    sent_command_ = "";
-    debug("(cul) received \"%s\"", received_response_.c_str());
+    string response;
+    {
+        LOCK_WMBUS_RECEIVING_BUFFER(deviceSetLinkMode_GetResponse);
+        sent_command_ = "";
+        response = received_response_;
+    }
+    debug("(cul) received \"%s\"", response.c_str());
 
     bool ok = true;
     if (lms.has(LinkMode::C1)) {
-        if (received_response_ != "CMODE") ok = false;
+        if (response != "CMODE") ok = false;
     } else if (lms.has(LinkMode::S1)) {
-        if (received_response_ != "SMODE") ok = false;
+        if (response != "SMODE") ok = false;
     } else if (lms.has(LinkMode::T1)) {
-        if (received_response_ != "TMODE") ok = false;
+        if (response != "TMODE") ok = false;
     }
 
     if (!ok)
     {
         string modes = lms.hr();
-        error(EXIT_BUS_DEVICE_ERROR, "(cul) setting link mode(s) %s is not supported for this cul device!\n", modes.c_str());
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(cul) setting link mode(s) %s is not supported for this cul device!\n", modes.c_str());
     }
 
     // X01 - start the receiver in normal mode

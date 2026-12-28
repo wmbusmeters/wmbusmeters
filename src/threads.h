@@ -41,12 +41,16 @@ void recordMyselfAsMainThread();
 // since the callbacks are needed to execute the commands.
 pthread_t getEventLoopThread();
 void startEventLoopThread(std::function<void()> cb);
+// Wait for the event loop thread to exit and forget it, after this
+// getEventLoopThread() returns 0 and nobody signals the joined thread.
+void joinEventLoopThread();
 
 // The timer callback thread runs whenever a timer timeout has happened.
 // This thread is used to probe for lost/found dongles, send commands to dongles,
 // reset dongles due to alarms, and generally monitor the system.
 pthread_t getTimerLoopThread();
 void startTimerLoopThread(std::function<void()> cb);
+void joinTimerLoopThread();
 
 
 size_t getPeakRSS();
@@ -97,18 +101,29 @@ private:
     const char *func_name_;
 };
 
-struct Semaphore
+// Wait in one thread for a response that is delivered by another thread.
+// Call expect() before the request is sent, then a response that arrives
+// before wait() is entered is not lost. A response that arrives when no
+// response is expected, or that has another id than expected, is ignored.
+struct ResponseWaiter
 {
-    Semaphore(const char *name);
-    ~Semaphore();
-    bool wait();
-    void notify();
+    ResponseWaiter(const char *name);
+    ~ResponseWaiter();
+    void expect(int id = 0);
+    // Return true and store the response value in value, or false on timeout.
+    bool wait(int timeout_ms, int *value);
+    // Return true if the response was expected and delivered.
+    bool respond(int value, int id = 0);
 
 private:
 
     const char *name_;
     pthread_mutex_t mutex_;
     pthread_cond_t condition_;
+    bool expecting_ {};
+    int expected_id_ {};
+    bool responded_ {};
+    int value_ {};
 };
 
 #endif

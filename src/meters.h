@@ -34,23 +34,24 @@
 
 
 #define LIST_OF_METER_TYPES \
-    X(AutoMeter) \
-    X(UnknownMeter) \
-    X(DoorWindowDetector) \
-    X(ElectricityMeter) \
-    X(GasMeter) \
-    X(HeatCoolingMeter) \
-    X(HeatCostAllocationMeter) \
-    X(HeatMeter) \
-    X(PressureSensor)  \
-    X(PulseCounter) \
-    X(Repeater) \
-    X(SmokeDetector) \
-    X(TempHygroMeter) \
-    X(WaterMeter)  \
+    X(AutoMeter,"Auto meter.") \
+    X(UnknownMeter,"Unknown meter.") \
+    X(DoorWindowDetector,"Door/window detector.") \
+    X(ElectricityMeter,"Electricity meter.") \
+    X(GasMeter,"Gas meter.") \
+    X(HeatCoolingMeter,"Heating/cooling meter.") \
+    X(HeatCostAllocationMeter,"Heat cost allocator.") \
+    X(HeatMeter,"Heat meter.")\
+    X(PressureSensor,"Pressure sensor.") \
+    X(PulseCounter,"Pulse counter.") \
+    X(Repeater,"Repeater.") \
+    X(SmokeDetector,"Smoke detector.") \
+    X(TempHygroMeter,"Thermometer/hygrometer.") \
+    X(VoltageSensor,"Voltage sensor.") \
+    X(WaterMeter,"Water meter") \
 
 enum class MeterType {
-#define X(name) name,
+#define X(name,desc) name,
 LIST_OF_METER_TYPES
 #undef X
 };
@@ -73,7 +74,7 @@ private:
 };
 
 // Return a list of matching drivers, like: multical21
-void detectMeterDrivers(int manufacturer, int media, int version, std::vector<std::string> *drivers);
+void detectMeterDrivers(int manufacturer, int version, int type, std::vector<std::string> *drivers);
 // For an unknown telegram, when analyzing check if the media type is reasonable in relation to the driver.
 // Ie. do not try to decode a door sensor telegram with a water meter driver.
 bool isMeterDriverReasonableForMedia(std::string driver_name, int media);
@@ -103,6 +104,8 @@ struct MeterInfo
 
     // If this is a meter that needs to be polled.
     int    poll_interval; // Poll every x seconds.
+    // Poll directly after startup (default), or wait a full poll interval before the first poll.
+    bool   poll_on_start {true};
 
     MeterInfo()
     {
@@ -157,9 +160,12 @@ private:
     DriverName name_; // auto, unknown, amiplus, lse_07_17, multical21 etc
     std::string deprecated_by_; // "ultrimisv2 upgrade before 2027-01-01"
     std::vector<DriverName> name_aliases_; // Secondary names that will map to this driver.
+    std::map<std::string,std::string> flags_; // Flags map to infos here.
     LinkModeSet linkmodes_; // C1, T1, S1 or combinations thereof.
     Translate::Lookup mfct_tpl_status_bits_; // Translate any mfct specific bits in tpl status.
     MeterType type_; // Water, Electricity etc.
+    std::string info_; // You can add a more detailed description of the meter. E.g. "Under floor heating with thermostat."
+    // Normally an info string is generated from the MeterType, ie WaterMeter becomes "Water meter." defaultMeterTypeText
     std::function<std::shared_ptr<Meter>(MeterInfo&,DriverInfo&di)> constructor_; // Invoke this to create an instance of the driver.
     std::vector<MVT> mvts_;
     std::vector<std::string> default_fields_;
@@ -172,6 +178,9 @@ private:
     std::string dynamic_source_xmq_ {}; // A copy of the xmq used to create a dynamic driver.
     std::vector<std::pair<uint16_t,std::vector<uchar>>> compact_frame_formats_;
     std::vector<std::vector<uchar>> default_keys_; // Default keys from driver XMQ; tried in order when no meter key is set.
+    bool has_flags_in_driver_ = false;
+    bool error_in_driver_ = false;
+    std::string error_in_driver_msg_;
 
 public:
     ~DriverInfo();
@@ -180,14 +189,24 @@ public:
     void setDeprecatedBy(std::string d) { deprecated_by_ = d; }
     void addNameAlias(std::string n) { name_aliases_.push_back(n); }
     void setMeterType(MeterType t) { type_ = t; }
+    MeterType getMeterType() { return type_; }
+    std::string getInfo() { return info_; }
+    void setInfo(std::string t) { info_ = t; }
     void setAliases(std::string f);
     void setDefaultFields(std::string f) { default_fields_ = splitString(f, ','); }
     void addLinkMode(LinkMode lm) { linkmodes_.addLinkMode(lm); }
     void forceMfctIndex(int i) { force_mfct_index_ = i; }
     void setConstructor(std::function<std::shared_ptr<Meter>(MeterInfo&,DriverInfo&)> c) { constructor_ = c; }
-    void addMVT(uint16_t mfct, uchar type, uchar ver) { mvts_.push_back({ mfct, ver, type }); }
+    void addMVT(uint16_t mfct, uchar version, uchar type) { mvts_.push_back({ mfct, version, type }); }
     void addCompactFrameFormat(uint16_t sig, std::vector<uchar> difvif) { compact_frame_formats_.push_back({ sig, std::move(difvif) }); }
     const std::vector<std::pair<uint16_t,std::vector<uchar>>> &compactFrameFormats() { return compact_frame_formats_; }
+    void addDefaultFlags();
+    void markHasFlagsInDriver() { has_flags_in_driver_ = true; }
+    bool hasFlagsInDriver() { return has_flags_in_driver_; }
+    void addFlag(const std::string &name, const std::string &info) { if (flags_.count(name) == 0) flags_[name] = info; }
+    bool hasFlag(const std::string &name) { return flags_.count(name) > 0; }
+    std::vector<std::string> sortedFlags();
+    std::string getFlagInfo(const std::string &name) { if (flags_.count(name) == 0) return ""; return flags_[name]; }
     void addDefaultKey(const std::vector<uchar> &key) { default_keys_.push_back(key); }
     const std::vector<std::vector<uchar>> &defaultKeys() const { return default_keys_; }
     void usesProcessContent() { has_process_content_ = true; }
@@ -220,12 +239,38 @@ public:
     Translate::Lookup &mfctTPLStatusBits() { return mfct_tpl_status_bits_; }
     std::shared_ptr<Meter> construct(MeterInfo& mi) { return constructor_(mi, *this); }
     bool detect(uint16_t mfct, uchar version, uchar type);
+    // The number of wildcards (0-2) in the most specific mvt of this driver that matches,
+    // or -1 if none matches. An exact mvt (0) beats a wildcard mvt in auto detection.
+    int detectRank(uint16_t mfct, uchar version, uchar type);
+    // True if the driver has exactly this mvt, a wildcard only equals a wildcard.
+    bool hasMVT(uint16_t mfct, uchar version, uchar type);
     bool isValidMedia(uchar type);
     bool isCloseEnoughMedia(uchar type);
     int forceMfctIndex() { return force_mfct_index_; }
     bool hasProcessContent() { return has_process_content_; }
     void setHasExtractAsTelegram(bool b) { has_extract_as_telegram_ = b; }
     bool hasExtractAsTelegram() { return has_extract_as_telegram_; }
+
+    void errorInDriver(const std::string& msg)
+    {
+        // Every meter using this driver parses the fields again, report each error once.
+        if (error_in_driver_msg_.find(msg) != std::string::npos) return;
+        error_in_driver_ = true;
+        if (error_in_driver_msg_.length() > 0) error_in_driver_msg_ += "\n";
+        error_in_driver_msg_ += msg;
+    }
+
+    bool hasError()
+    {
+        return error_in_driver_;
+    }
+
+    const std::string &errorInDriverMsg()
+    {
+        return error_in_driver_msg_;
+    }
+
+
 };
 
 bool staticRegisterDriver(std::function<void(DriverInfo&di)> setup);
@@ -301,11 +346,6 @@ enum class FieldAction {
     None,
     ExtractAsTelegram
 };
-
-inline bool isStringQuantity(Quantity q)
-{
-    return q == Quantity::Text || q == Quantity::Hex;
-}
 
 struct FieldInfo
 {
@@ -390,6 +430,8 @@ struct FieldInfo
     void setNullValue(double nv) { has_null_value_ = true; null_value_ = nv; }
     bool hasNullValue() { return has_null_value_; }
     double nullValue() { return null_value_; }
+    void setDecimals(int d) { decimals_ = d; }
+    int decimals() { return decimals_; }
     void setChange(Change c) { change_ = c; }
     Change getChange() { return change_; }
     void setAction(FieldAction a) { action_ = a; }
@@ -458,6 +500,9 @@ private:
     double null_value_ {};
     FieldAction action_ { FieldAction::None };
 
+    // The maximum number of decimals printed, see valueToString.
+    int decimals_ { DEFAULT_DECIMALS };
+
     bool has_tpl_aes_cbc_iv_payload_transform_ {};
     int payload_offset_ {};
     int payload_length_ {};
@@ -489,8 +534,6 @@ struct Meter
     virtual std::string name() = 0;
     virtual DriverName driverName() = 0;
     virtual DriverInfo *driverInfo() = 0;
-    virtual bool hasReceivedFirstTelegram() = 0;
-    virtual void markFirstTelegramReceived() = 0;
 
     virtual std::string datetimeOfUpdateHumanReadable() = 0;
     virtual std::string datetimeOfUpdateRobot() = 0;
@@ -500,17 +543,30 @@ struct Meter
     virtual time_t pollInterval() = 0;
     virtual bool usesPolling() = 0;
 
+    virtual void clearNewFieldDetector() = 0;
+    virtual bool detectedNewFields() = 0;
     virtual void setNumericValue(std::string vname, Unit u, double v) = 0;
     virtual void setNumericValue(FieldInfo *fi, DVEntry *dve, Unit u, double v) = 0;
     virtual double getNumericValue(std::string vname, Unit u) = 0;
     virtual double getNumericValue(FieldInfo *fi, Unit u) = 0;
+    // The field info of a numeric value with a generated name, eg target_h1, or NULL.
+    virtual FieldInfo *getNumericFieldInfo(std::string vname, Unit u) = 0;
     virtual void setStringValue(FieldInfo *fi, std::string v, DVEntry *dve) = 0;
     virtual void setStringValue(std::string vname, std::string v, DVEntry *dve = NULL) = 0;
     virtual std::string getStringValue(FieldInfo *fi) = 0;
     virtual void setFieldBits(FieldInfo *fi, uint64_t bits, DVEntry *dve) = 0;
     virtual std::string decodeTPLStatusByte(uchar sts) = 0;
-    virtual std::string getStatusField(FieldInfo *fi) = 0;
+    virtual std::string getStatusFlags(FieldInfo *fi) = 0;
     virtual std::map<std::string,bool> getStatusObjectMembers(FieldInfo *fi, Telegram *t) = 0;
+    // For each BitToString lookup rule applied to the status field (directly or via
+    // INJECT_INTO_STATUS), returns, keyed by the rule name, the bits that were set in
+    // the input value but have no map entry (0 when every set bit is mapped).
+    // Every applicable rule is included in the returned map.
+    virtual std::map<std::string,uint64_t> getStatusLookupUnknowns(FieldInfo *fi, Telegram *t) = 0;
+    // Returns the names of all flags (BitToString map "to" strings) defined for this field.
+    // For the STATUS field this is the aggregation of its own lookups and the lookups of all
+    // INJECT_INTO_STATUS fields. For an INJECT_INTO_STATUS field it is just its own lookups.
+    virtual std::vector<std::string> getFieldFlags(FieldInfo *fi) = 0;
 
     virtual void onUpdate(std::function<void(Telegram*t,Meter*)> cb) = 0;
     virtual int numUpdates() = 0;
@@ -575,6 +631,7 @@ std::shared_ptr<MeterManager> createMeterManager(bool daemon);
 
 const char *toString(MeterType type);
 MeterType toMeterType(std::string type);
+const char *defaultMeterTypeText(MeterType type);
 std::string toString(DriverInfo &driver);
 const char *toString(ReadableString rs);
 ReadableString toReadableString(std::string rs);
@@ -582,6 +639,9 @@ ReadableString toReadableString(std::string rs);
 struct Configuration;
 struct MeterInfo;
 std::shared_ptr<Meter> createMeter(MeterInfo *mi);
+// Create a meter that is never polled, to decode the telegrams from this address.
+// Returns NULL if the driver does not exist.
+std::shared_ptr<Meter> createMeterForAddress(Address &address, const std::string &key, const std::string &driver_name);
 
 const char *availableMeterTypes();
 

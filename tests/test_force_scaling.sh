@@ -87,6 +87,7 @@ then
         printOK "$TESTNAME"
         TESTRESULT="OK"
     else
+        printERROR "$TESTNAME"
         if [ "$USE_MELD" = "true" ]
         then
             meld $TEST/test_expected.txt $TEST/test_responses.txt

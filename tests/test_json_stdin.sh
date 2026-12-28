@@ -119,6 +119,42 @@ else
     exit 1
 fi
 
+TESTNAME="Test json on stdin with izar telegram and wrong key (decryption error)"
+
+# The izar test telegram of IzarWater4 with byte 15 inverted, so that no default key decodes it.
+cat > $TEST/test_expected_unsorted.txt <<EOF
+{"_":"telegram","media":"water","driver":"izarv2","name":"","id":"2124589c","error":"decryption failed, please check key","telegram":"1944304c9c5824210c04a3631400138e6577ec59e8663ab0d31c","timestamp":"1111-11-11T11:11:11Z"}
+EOF
+
+jq --sort-keys . $TEST/test_expected_unsorted.txt > $TEST/test_expected.txt
+
+echo '{"_":"decode", "telegram": "1944304c9c5824210c04a3631400138e6577ec59e8663ab0d31c"}' | \
+    $PROG --silent --format=json stdin:jsonl 2> $TEST/test_stderr.txt | jq --sort-keys . > $TEST/test_output.txt
+
+if [ "$?" = "0" ]
+then
+    cat $TEST/test_output.txt | sed 's/"timestamp": "....-..-..T..:..:..Z"/"timestamp": "1111-11-11T11:11:11Z"/' > $TEST/test_responses.txt
+    diff $TEST/test_expected.txt $TEST/test_responses.txt
+    if [ "$?" = "0" ]
+    then
+        printOK "$TESTNAME"
+        TESTRESULT="OK"
+    else
+        printERROR "$TESTNAME"
+        echo "Expected:"
+        cat $TEST/test_expected.txt
+        echo "Got:"
+        cat $TEST/test_responses.txt
+        exit 1
+    fi
+else
+    printERROR "$TESTNAME"
+    echo "wmbusmeters returned error code: $?"
+    cat $TEST/test_output.txt
+    cat $TEST/test_stderr.txt
+    exit 1
+fi
+
 exit 0
 
 TESTNAME="Test json on stdin with explicit driver"

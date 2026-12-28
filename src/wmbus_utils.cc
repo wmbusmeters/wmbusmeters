@@ -79,7 +79,7 @@ bool decrypt_ELL_AES_CTR(Telegram *t, vector<uchar> &frame, vector<uchar>::itera
         uchar tmp[block_size];
         xorit(xordata, &encrypted_bytes[offset], tmp, block_size);
 
-        debug("(ELL) block %d block_size %d offset %zu\n", block, block_size, offset);
+        debug("(ELL) block %d block_size %zu offset %zu\n", block, block_size, offset);
         block++;
 
         vector<uchar> tmpv(tmp, tmp+block_size);
@@ -95,6 +95,47 @@ bool decrypt_ELL_AES_CTR(Telegram *t, vector<uchar> &frame, vector<uchar>::itera
     frame.erase(pos, frame.end());
     // Insert the decrypted bytes.
     frame.insert(frame.end(), decrypted_bytes.begin(), decrypted_bytes.end());
+
+    return true;
+}
+
+static void generate_TPL_AES_CBC_IV(Telegram *t, uchar *iv)
+{
+    int i=0;
+    // If there is a tpl_id, then use it, else use ddl_id.
+    if (t->tpl_id_found)
+    {
+        // M-field
+        iv[i++] = t->tpl_mfct_b[0]; iv[i++] = t->tpl_mfct_b[1];
+
+        // A-field
+        for (int j=0; j<6; ++j) { iv[i++] = t->tpl_a[j]; }
+    }
+    else
+    {
+        // M-field
+        iv[i++] = t->dll_mfct_b[0]; iv[i++] = t->dll_mfct_b[1];
+
+        // A-field
+        for (int j=0; j<6; ++j) { iv[i++] = t->dll_a[j]; }
+    }
+
+    // ACC
+    for (int j=0; j<8; ++j) { iv[i++] = t->tpl_acc; }
+}
+
+bool decrypt_first_block_TPL_AES_CBC_IV(Telegram *t,
+                                        vector<uchar> &frame,
+                                        vector<uchar>::iterator &pos,
+                                        vector<uchar> &aeskey,
+                                        uchar *block)
+{
+    if (aeskey.size() != 16 || distance(pos, frame.end()) < 16) return false;
+
+    uchar iv[16];
+    generate_TPL_AES_CBC_IV(t, iv);
+
+    AES_CBC_decrypt_buffer(block, &(*pos), 16, safeButUnsafeVectorPtr(aeskey), iv);
 
     return true;
 }
@@ -133,7 +174,7 @@ bool decrypt_TPL_AES_CBC_IV(Telegram *t,
 
     *num_not_encrypted_at_end = buffer.size()-num_bytes_to_decrypt;
 
-    debug("(TPL) num encrypted blocks %zu (%d bytes and remaining unencrypted %zu bytes)\n",
+    debug("(TPL) num encrypted blocks %d (%zu bytes and remaining unencrypted %zu bytes)\n",
           t->tpl_num_encr_blocks, num_bytes_to_decrypt, buffer.size()-num_bytes_to_decrypt);
 
     if (aeskey.size() == 0) return false;
@@ -154,35 +195,29 @@ bool decrypt_TPL_AES_CBC_IV(Telegram *t,
     }
 
     uchar iv[16];
-    int i=0;
-    // If there is a tpl_id, then use it, else use ddl_id.
-    if (t->tpl_id_found)
-    {
-        // M-field
-        iv[i++] = t->tpl_mfct_b[0]; iv[i++] = t->tpl_mfct_b[1];
-
-        // A-field
-        for (int j=0; j<6; ++j) { iv[i++] = t->tpl_a[j]; }
-    }
-    else
-    {
-        // M-field
-        iv[i++] = t->dll_mfct_b[0]; iv[i++] = t->dll_mfct_b[1];
-
-        // A-field
-        for (int j=0; j<6; ++j) { iv[i++] = t->dll_a[j]; }
-    }
-
-    // ACC
-    for (int j=0; j<8; ++j) { iv[i++] = t->tpl_acc; }
+    generate_TPL_AES_CBC_IV(t, iv);
 
     vector<uchar> ivv(iv, iv+16);
     string s = bin2hex(ivv);
     debug("(TPL) IV %s\n", s.c_str());
 
-    uchar buffer_data[num_bytes_to_decrypt];
+    // We must have at least 16 bytes to decrypt. Give up otherwise.
+    if (num_bytes_to_decrypt < 16)
+    {
+        warning("(TPL) warning: remaining bytes are too few to be decrypted! "
+                "Wants to decrypt %zu bytes.\n", num_bytes_to_decrypt);
+        return false;
+    }
+
+    // So far, wmbus and mbus telegrams have been limited to 255 bytes of length.
+    // Little risk of overflowing the stack, however, in the future, some new improvement
+    // in the OMS standard might start to use longer telegrams. Better use calloc instead of
+    // an on stack buffer.
+    uchar *buffer_data = (uchar*)calloc(num_bytes_to_decrypt, 1);
+    assert(buffer_data);
     memcpy(buffer_data, safeButUnsafeVectorPtr(buffer), num_bytes_to_decrypt);
-    uchar decrypted_data[num_bytes_to_decrypt];
+    uchar *decrypted_data = (uchar*)calloc(num_bytes_to_decrypt, 1);
+    assert(decrypted_data);
 
     AES_CBC_decrypt_buffer(decrypted_data, buffer_data, num_bytes_to_decrypt, safeButUnsafeVectorPtr(aeskey), iv);
 
@@ -199,6 +234,10 @@ bool decrypt_TPL_AES_CBC_IV(Telegram *t,
         frame.insert(frame.end(), buffer.begin()+num_bytes_to_decrypt, buffer.end());
         debugPayload("(TPL) appended  ", frame, pos);
     }
+
+    free(buffer_data);
+    free(decrypted_data);
+
     return true;
 }
 
@@ -230,7 +269,7 @@ bool decrypt_TPL_AES_CBC_NO_IV(Telegram *t, vector<uchar> &frame, vector<uchar>:
 
     *num_not_encrypted_at_end = buffer.size()-num_bytes_to_decrypt;
 
-    debug("(TPL) num encrypted blocks %d (%d bytes and remaining unencrypted %d bytes)\n",
+    debug("(TPL) num encrypted blocks %d (%zu bytes and remaining unencrypted %zu bytes)\n",
           t->tpl_num_encr_blocks, num_bytes_to_decrypt, buffer.size()-num_bytes_to_decrypt);
 
     if (aeskey.size() == 0) return false;

@@ -129,7 +129,7 @@ struct ConfigRC1180
                            "uart_baud_rate=%02x uart_flow_ctrl=%02x data_interface=%02x "
                            "radio_channel=%02x radio_power=%02x radio_data_rate=%02x preamble_length=%02x mbus_mode=%02x",
                            id, mfct, mfct_flag.c_str(), media, version, rssi_mode,
-                           uart_baud_rate, uart_flow_ctrl, data_interface,
+                           (unsigned)uart_baud_rate, uart_flow_ctrl, data_interface,
                            radio_channel, radio_power, radio_data_rate, preamble_length, mbus_mode);
     }
 
@@ -209,20 +209,20 @@ private:
 
 shared_ptr<BusDevice> openRC1180(Detected detected, shared_ptr<SerialCommunicationManager> manager, shared_ptr<SerialDevice> serial_override)
 {
-    assert(detected.found_file != "");
-
     string bus_alias = detected.specified_device.bus_alias;
     string device = detected.found_file;
-    assert(device != "");
 
+    int bps = getConfiguredBaudRate(detected);
     if (serial_override)
     {
+        if (!serial_override->setSerialSettings(bps, PARITY::NONE)) return nullptr;
         WMBusRC1180 *imp = new WMBusRC1180(bus_alias, serial_override, manager);
         imp->markAsNoLongerSerial();
         return shared_ptr<BusDevice>(imp);
     }
 
-    auto serial = manager->createSerialDeviceTTY(device.c_str(), getConfiguredBaudRate(detected), PARITY::NONE, "rc1180");
+    assert(device != "");
+    auto serial = manager->createSerialDeviceTTY(device.c_str(), bps, PARITY::NONE, "rc1180");
     WMBusRC1180 *imp = new WMBusRC1180(bus_alias, serial, manager);
     return shared_ptr<BusDevice>(imp);
 }
@@ -327,7 +327,7 @@ bool WMBusRC1180::deviceSetLinkModes(LinkModeSet lms)
     if (!canSetLinkModes(lms))
     {
         string modes = lms.hr();
-        error(EXIT_BUS_DEVICE_ERROR, "(rc1180) setting link mode(s) %s is not supported\n", modes.c_str());
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(rc1180) setting link mode(s) %s is not supported\n", modes.c_str());
     }
 
     // Do not actually try to change the link mode, we assume it is T1.

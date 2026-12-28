@@ -21,3 +21,5 @@ else
     printERROR "Fail oneshot check!"
     exit 1
 fi
+
+python3 tests/oneshot_ids.py "$PROG" || exit 1

@@ -42,6 +42,7 @@ struct BusDeviceCommonImplementation : public BusDevice
     DeviceMode deviceMode();
     void setTimeout(int seconds, std::string expected_activity);
     void setResetInterval(int seconds);
+    void setResetShutdownDelay(int milliseconds) { reset_shutdown_delay_ms_ = milliseconds; }
     void setLinkModes(LinkModeSet lms);
     void setDeviceMode(DeviceMode mode);
     virtual void processSerialData() = 0;
@@ -52,7 +53,9 @@ struct BusDeviceCommonImplementation : public BusDevice
     void markSerialAsOverriden() { serial_override_ = true; }
 
     std::string device() { if (serial_) return serial_->device(); else return "?"; }
-    // Wait for a response to arrive from the device.
+    // Call expectResponse before sending the request, then a fast response is not lost.
+    void expectResponse(int id);
+    // Wait for the expected response to arrive from the device.
     bool waitForResponse(int id);
     // Notify the waiter that the response has arrived.
     bool notifyResponseIsHere(int id);
@@ -93,6 +96,7 @@ struct BusDeviceCommonImplementation : public BusDevice
     time_t last_received_ {}; // When as the last telegram reception?
     time_t last_reset_ {}; // When did we last attempt a reset of the dongle?
     int reset_timeout_ {}; // When set to 23*3600 reset the device once every 23 hours.
+    int reset_shutdown_delay_ms_ { 3000 }; // Time for the device to shut down properly during a reset.
     bool link_modes_configured_ {};
     DeviceMode device_mode_ { DeviceMode::OTHER }; // Other or meter.
     LinkModeSet link_modes_ {};
@@ -117,10 +121,11 @@ protected:
     RecursiveMutex command_mutex_;
 #define LOCK_WMBUS_EXECUTING_COMMAND(where) WITH(command_mutex_, command_mutex, where)
 
-    // Use waitForRespones/notifyReponseIsHere to wait for a response
-    // while the command_mutex_ is taken.
-    int waiting_for_response_id_ {};
-    Semaphore waiting_for_response_sem_;
+    // Use expectResponse/waitForResponse/notifyResponseIsHere to wait for a response
+    // while the command_mutex_ is taken. The expected_response_id_ is only used
+    // by the thread that sends the command.
+    int expected_response_id_ {};
+    ResponseWaiter response_waiter_;
     bool serial_override_ {};
 
     // Lock this mutex when you want to append to, truncate or clear the receiving buffer.

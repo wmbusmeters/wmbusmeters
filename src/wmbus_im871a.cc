@@ -281,15 +281,17 @@ shared_ptr<BusDevice> openIM871AIM170A(BusDeviceType type, Detected detected, sh
 {
     string bus_alias = detected.specified_device.bus_alias;
     string device_file = detected.found_file;
-    assert(device_file != "");
+    int bps = 57600;
     if (serial_override)
     {
+        if (!serial_override->setSerialSettings(bps, PARITY::NONE)) return nullptr;
         WMBusIM871aIM170A *imp = new WMBusIM871aIM170A(type, bus_alias, serial_override, manager);
         imp->markAsNoLongerSerial();
         return shared_ptr<BusDevice>(imp);
     }
 
-    auto serial = manager->createSerialDeviceTTY(device_file.c_str(), 57600, PARITY::NONE, "im871a");
+    assert(device_file != "");
+    auto serial = manager->createSerialDeviceTTY(device_file.c_str(), bps, PARITY::NONE, "im871a");
     WMBusIM871aIM170A *imp = new WMBusIM871aIM170A(type, bus_alias, serial, manager);
     return shared_ptr<BusDevice>(imp);
 }
@@ -323,6 +325,7 @@ bool WMBusIM871aIM170A::ping()
     request_[3] = 0;
 
     verbose("(im871a) ping\n");
+    expectResponse(DEVMGMT_MSG_PING_RSP);
     bool sent = serial()->send(request_);
 
     if (sent) return waitForResponse(DEVMGMT_MSG_PING_RSP);
@@ -383,6 +386,7 @@ LinkModeSet WMBusIM871aIM170A::getLinkModes()
     request_[3] = 0;
 
     verbose("(im871a) get config\n");
+    expectResponse(DEVMGMT_MSG_GET_CONFIG_RSP);
     bool sent = serial()->send(request_);
 
     if (!sent)
@@ -695,7 +699,7 @@ bool WMBusIM871aIM170A::deviceSetLinkModes(LinkModeSet lms)
     if (!canSetLinkModes(lms))
     {
         string modes = lms.hr();
-        error(EXIT_BUS_DEVICE_ERROR, "(im871a) setting link mode(s) %s is not supported for im871a\n", modes.c_str());
+        errorAndExit(EXIT_BUS_DEVICE_ERROR, "(im871a) setting link mode(s) %s is not supported for im871a\n", modes.c_str());
     }
 
     LOCK_WMBUS_EXECUTING_COMMAND(set_link_modes);
@@ -716,6 +720,7 @@ bool WMBusIM871aIM170A::deviceSetLinkModes(LinkModeSet lms)
 
     verbose("(im871a) set config to set link mode %02x\n", request_[6]);
 
+    expectResponse(DEVMGMT_MSG_SET_CONFIG_RSP);
     bool sent = serial()->send(request_);
 
     if (sent)
@@ -751,7 +756,7 @@ FrameStatus WMBusIM871aIM170A::checkIM871AFrame(vector<uchar> &data,
         {
             if (data[i] == 0xa5)
             {
-                debug("(im871a) found a5 at pos %d\n", i);
+                debug("(im871a) found a5 at pos %zu\n", i);
                 data.erase(data.begin(), data.begin()+i);
                 found_a5 = true;;
                 break;
@@ -823,7 +828,7 @@ FrameStatus WMBusIM871aIM170A::checkIM871AFrame(vector<uchar> &data,
 
     *frame_length = *payload_offset+payload_len+(has_timestamp?4:0)+(has_rssi?1:0)+(has_crc16?2:0);
     if (data.size() < *frame_length) {
-        debug("(im871a) not enough bytes yet, partial frame %d %d.\n", data.size(), *frame_length);
+        debug("(im871a) not enough bytes yet, partial frame %zu %zu.\n", data.size(), *frame_length);
         return PartialFrame;
     }
 
@@ -1029,6 +1034,7 @@ bool WMBusIM871aIM170A::getDeviceInfo()
 
     verbose("(im871a) get device info\n");
 
+    expectResponse(DEVMGMT_MSG_GET_DEVICEINFO_RSP);
     bool sent = serial()->send(request_);
     if (!sent) return false; // tty overridden with stdin/file
 
@@ -1058,6 +1064,7 @@ bool WMBusIM871aIM170A::getConfig()
 
     verbose("(im871a) get config\n");
 
+    expectResponse(DEVMGMT_MSG_GET_CONFIG_RSP);
     bool sent = serial()->send(request_);
     if (!sent) return false;
 
@@ -1097,6 +1104,7 @@ bool WMBusIM871aIM170A::sendTelegram(LinkMode lm, TelegramFormat format, vector<
 
             verbose("(im871a/im170a) set SEND link mode %02x\n", request_[6]);
 
+            expectResponse(DEVMGMT_MSG_SET_CONFIG_RSP);
             bool sent = serial()->send(request_);
 
             if (sent)
@@ -1143,6 +1151,7 @@ bool WMBusIM871aIM170A::sendTelegram(LinkMode lm, TelegramFormat format, vector<
 
         verbose("(im871a/im170a) send telegram waiting for %d\n", resp);
 
+        expectResponse(resp);
         bool sent = serial()->send(request_);
         if (!sent) rc = false;
 
@@ -1167,6 +1176,7 @@ bool WMBusIM871aIM170A::sendTelegram(LinkMode lm, TelegramFormat format, vector<
 
             verbose("(im871a/im170a) set restore link mode %02x after send\n", request_[6]);
 
+            expectResponse(DEVMGMT_MSG_SET_CONFIG_RSP);
             bool sent = serial()->send(request_);
 
             if (sent)

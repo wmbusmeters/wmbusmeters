@@ -375,13 +375,14 @@ void qdsExtractWalkByField(Telegram *t, Meter *driver, DVEntry &mfctEntry, int p
 
     FieldInfo *fieldInfo = driver->findFieldInfo(fieldName, quantity);
     if (fieldInfo == nullptr) {
-        error(EXIT_DEVICE_ERROR, "(qds) field info not found: %s\n", fieldName.c_str());
+        // Should we really exit hard here?
+        errorAndExit(EXIT_DEVICE_ERROR, "(qds) field info not found: %s\n", fieldName.c_str());
     }
 
     fieldInfo->performExtraction(driver, t, &fieldEntry);
     string info = "*** " + bytes + " (" + fieldInfo->renderJson(driver, &fieldEntry) + ")";
 
-    t->addSpecialExplanation(mfctEntry.offset + pos / 2, n / 2, KindOfData::CONTENT, Understanding::FULL, info.c_str());
+    t->addSpecialExplanation(mfctEntry.offset + pos / 2, n / 2, KindOfData::CONTENT, Understanding::FULL, "%s", info.c_str());
 }
 
 // Decode the AES-128-CBC encrypted Qundis WalkByDataSet body in-place inside

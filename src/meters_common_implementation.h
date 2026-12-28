@@ -26,6 +26,7 @@
 #include"units.h"
 
 #include<assert.h>
+#include<atomic>
 #include<map>
 #include<set>
 
@@ -85,12 +86,16 @@ struct MeterCommonImplementation : public Meter
     void setPollInterval(time_t interval);
     time_t pollInterval();
     bool usesPolling();
+    void clearNewFieldDetector() { new_field_detected_ = 0; }
+    bool detectedNewFields() { return new_field_detected_; }
+
     void addExtraCalculatedField(std::string ef);
 
     void onUpdate(std::function<void(Telegram*,Meter*)> cb);
     int numUpdates();
 
     static bool isTelegramForMeter(Telegram *t, Meter *meter, MeterInfo *mi);
+    void warnIfDriverDoesNotDetect(Telegram *t);
     MeterKeys *meterKeys();
     void setMeterManager(MeterManager *mm);
     MeterManager *meterManager();
@@ -162,20 +167,23 @@ protected:
         PrintProperties print_properties,
         FieldMatcher matcher,
         std::string ixml = "",
-        bool entire_payload = false);
+        bool entire_payload = false,
+        Quantity vquantity = Quantity::Text);
 
     void addStringFieldWithExtractorAndLookup(
         std::string vname,
         std::string help,
         PrintProperties print_properties,
         FieldMatcher matcher,
-        Translate::Lookup lookup); // Translate the bits/indexes.
+        Translate::Lookup lookup,
+        Quantity vquantity = Quantity::Text); // Translate the bits/indexes.
 
     // Used only for status field from tpl_status only.
     void addStringField(
         std::string vname,
         std::string help,
-        PrintProperties print_properties);
+        PrintProperties print_properties,
+        Quantity vquantity = Quantity::Text);
 
     // The default implementation of poll does nothing.
     // Override for mbus meters that need to be queried and likewise for C2/T2 wmbus-meters.
@@ -215,8 +223,10 @@ protected:
     void processFieldCalculators();
 public:
     // This should be refactored.
-    std::string getStatusField(FieldInfo *fi);
+    std::string getStatusFlags(FieldInfo *fi);
     std::map<std::string,bool> getStatusObjectMembers(FieldInfo *fi, Telegram *t);
+    std::map<std::string,uint64_t> getStatusLookupUnknowns(FieldInfo *fi, Telegram *t);
+    std::vector<std::string> getFieldFlags(FieldInfo *fi);
 protected:
 
     virtual void processContent(Telegram *t);
@@ -225,6 +235,7 @@ protected:
     void setNumericValue(FieldInfo *fi, DVEntry *dve, Unit u, double v);
     double getNumericValue(std::string vname, Unit u);
     double getNumericValue(FieldInfo *fi, Unit u);
+    FieldInfo *getNumericFieldInfo(std::string vname, Unit u);
     void setStringValue(std::string vname, std::string v, DVEntry *dve = NULL);
     void setStringValue(FieldInfo *fi, std::string v, DVEntry *dve);
     std::string getStringValue(FieldInfo *fi);
@@ -243,8 +254,6 @@ protected:
     void setSelectedFields(std::vector<std::string> &f) { selected_fields_ = f; }
 
     void forceMfctIndex(int i) { force_mfct_index_  = i; }
-    bool hasReceivedFirstTelegram() {  return has_received_first_telegram_; }
-    void markFirstTelegramReceived() { has_received_first_telegram_ = true; }
 
 private:
 
@@ -262,7 +271,8 @@ private:
     std::vector<std::function<void(Telegram*,Meter*)>> on_update_;
     int num_updates_ {};
     time_t datetime_of_update_ {};
-    time_t datetime_of_poll_ {};
+    // Written by the receiving thread, read by the timer thread that polls.
+    std::atomic<time_t> datetime_of_poll_ {};
     LinkModeSet link_modes_ {};
     std::vector<std::string> shell_cmdlines_added_;
     std::vector<std::string> shell_cmdlines_updated_;
@@ -277,6 +287,9 @@ private:
     std::string diehl_prios_combined_hex_; // frame[header_size..+4] + LFSR-decoded payload
     bool buggy_sanxing_609b_decode_ = false;
     bool try_qundis_decode_ = false;
+    bool new_field_detected_ = false;
+    // Cleared before parsing, if a new field is detected during parse, then this is set.
+    // This will then trigger details and metershell because of onchange.
 
 protected:
 
@@ -296,11 +309,10 @@ protected:
     // Map field name to the raw bits a lookup-based text field was decoded from.
     std::map<std::string,uint64_t> bits_values_;
     bool getFieldBits(FieldInfo *fi, uint64_t *bits);
-    // Used to block next poll, until this poll has received a respones.
-    Semaphore waiting_for_poll_response_sem_;
-    // If the telegram ends with 0x1f then set this to true, and the poll
-    // code will poll again with 0x7b instead of 0x5b.
-    bool more_records_follow_;
+    // The timer thread polls the meter and waits here until the receiving thread
+    // has handled the response. The response value is 1 if the telegram has a 0x1f
+    // record, then the poll code will poll again with 0x7b instead of 0x5b.
+    ResponseWaiter poll_response_;
 };
 
 #endif

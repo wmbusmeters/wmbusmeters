@@ -24,11 +24,13 @@
 #include "crypto/crc16.h"
 #include "utils/fs.h"
 
+#include<algorithm>
 #include<cassert>
 #include<cmath>
 #include<memory.h>
 #include<limits>
 #include<unordered_map>
+#include<cinttypes>
 
 // The parser should not crash on invalid data, but yeah, when I
 // need to debug it because it crashes on invalid data, then
@@ -327,7 +329,7 @@ static bool findCompactProfileBaseValue(unordered_map<string,pair<int,DVEntry>> 
                                         uchar *base_dif_nibble,
                                         uint64_t *base_value)
 {
-    int base_storage = entry.storage_nr.intValue();
+    uint64_t base_storage = entry.storage_nr.uint64Value();
     int target_vif = entry.vif.intValue() & 0xff;
     int target_tariff = entry.tariff_nr.intValue();
     int target_subunit = entry.subunit_nr.intValue();
@@ -346,7 +348,7 @@ static bool findCompactProfileBaseValue(unordered_map<string,pair<int,DVEntry>> 
             if ((cand.dif_vif_key.dif() & 0x0f) == 0x0d) continue;
             if (require_matching_combinables &&
                 combinableVifsWithoutProfileMarkers(cand) != target_combinables) continue;
-            if (cand.storage_nr.intValue() != base_storage) continue;
+            if (cand.storage_nr.uint64Value() != base_storage) continue;
             if ((cand.vif.intValue() & 0xff) != target_vif) continue;
             if (cand.tariff_nr.intValue() != target_tariff) continue;
             if (cand.subunit_nr.intValue() != target_subunit) continue;
@@ -411,14 +413,14 @@ static bool findCompactProfileBaseDate(unordered_map<string,pair<int,DVEntry>> *
                                        struct tm *base_date,
                                        int *date_len)
 {
-    int base_storage = entry.storage_nr.intValue();
+    uint64_t base_storage = entry.storage_nr.uint64Value();
     int target_tariff = entry.tariff_nr.intValue();
     int target_subunit = entry.subunit_nr.intValue();
 
     for (auto &kv : *dv_entries)
     {
         DVEntry &cand = kv.second.second;
-        if (cand.storage_nr.intValue() != base_storage) continue;
+        if (cand.storage_nr.uint64Value() != base_storage) continue;
         if (cand.tariff_nr.intValue() != target_tariff) continue;
         if (cand.subunit_nr.intValue() != target_subunit) continue;
         if (!isInsideVIFRange(cand.vif, VIFRange::Date)) continue;
@@ -448,14 +450,14 @@ static bool findCompactProfileBaseActuality(unordered_map<string,pair<int,DVEntr
                                             DVEntry &entry,
                                             double *actuality_s)
 {
-    int base_storage = entry.storage_nr.intValue();
+    uint64_t base_storage = entry.storage_nr.uint64Value();
     int target_tariff = entry.tariff_nr.intValue();
     int target_subunit = entry.subunit_nr.intValue();
 
     for (auto &kv : *dv_entries)
     {
         DVEntry &cand = kv.second.second;
-        if (cand.storage_nr.intValue() != base_storage) continue;
+        if (cand.storage_nr.uint64Value() != base_storage) continue;
         if (cand.tariff_nr.intValue() != target_tariff) continue;
         if (cand.subunit_nr.intValue() != target_subunit) continue;
         if (!isInsideVIFRange(cand.vif, VIFRange::ActualityDuration)) continue;
@@ -739,9 +741,9 @@ static bool stepCompactProfileDate(struct tm *date,
     return true;
 }
 
-static void addSyntheticCompactProfileEntries(unordered_map<string,pair<int,DVEntry>> *dv_entries,
-                                              int offset,
-                                              DVEntry &entry)
+static void addSyntheticCompactProfileEntriesFor(unordered_map<string,pair<int,DVEntry>> *dv_entries,
+                                                 int offset,
+                                                 DVEntry &entry)
 {
     bool has_compact = entry.combinable_vifs.count(VIFCombinable::CompactProfile) > 0;
     bool has_compact_with_register = entry.combinable_vifs.count(VIFCombinable::CompactProfileWithRegister) > 0;
@@ -783,7 +785,7 @@ static void addSyntheticCompactProfileEntries(unordered_map<string,pair<int,DVEn
 
     // Storage of compact-profile payload acts as a base/reference value.
     // History points are generated from the next storage and onward.
-    int base_storage = entry.storage_nr.intValue();
+    uint64_t base_storage = entry.storage_nr.uint64Value();
     int synthetic_index = 0;
     uint64_t running_base_value_u = 0;
     uchar base_dif_nibble = slot_dif_nibble;
@@ -889,19 +891,30 @@ static void addSyntheticCompactProfileEntries(unordered_map<string,pair<int,DVEn
                 return;
             }
 
+            bool overflow = false;
             int64_t absolute = running_base_value;
             if (increment_mode == CompactProfileIncrementMode::Increments)
             {
-                absolute = running_base_value - delta;
+                overflow = __builtin_sub_overflow(running_base_value, delta, &absolute);
+                // absolute = running_base_value - delta;
             }
             else if (increment_mode == CompactProfileIncrementMode::Decrements)
             {
-                absolute = running_base_value + delta;
+                overflow = __builtin_add_overflow(running_base_value, delta, &absolute);
+                // absolute = running_base_value + delta;
             }
             else if (increment_mode == CompactProfileIncrementMode::SignedDifference)
             {
                 // difference = younger - older  =>  older = younger - difference
-                absolute = running_base_value - delta;
+                overflow = __builtin_sub_overflow(running_base_value, delta, &absolute);
+                // absolute = running_base_value - delta;
+            }
+
+            if (overflow)
+            {
+                // No valid absolute value for this or subsequent dependent slots.
+                stop_iteration = true;
+                return;
             }
 
             vector<uchar> encoded_absolute;
@@ -1040,6 +1053,30 @@ static void addSyntheticCompactProfileEntries(unordered_map<string,pair<int,DVEn
     }
 }
 
+static void addSyntheticCompactProfileEntries(unordered_map<string,pair<int,DVEntry>> *dv_entries)
+{
+    // Collect the profiles first, the expansion inserts into the map and must not run while
+    // iterating it. Expand them in telegram order, so that the _2, _3 suffixes of the generated
+    // keys stay the same as when every profile was expanded right after it was parsed.
+    vector<pair<int,string>> profiles;
+    for (auto &kv : *dv_entries)
+    {
+        const set<VIFCombinable> &vc = kv.second.second.combinable_vifs;
+        if (vc.count(VIFCombinable::CompactProfile) > 0 ||
+            vc.count(VIFCombinable::CompactProfileWithRegister) > 0 ||
+            vc.count(VIFCombinable::InverseCompactProfile) > 0)
+        {
+            profiles.push_back({ kv.second.first, kv.first });
+        }
+    }
+    sort(profiles.begin(), profiles.end());
+
+    for (auto &p : profiles)
+    {
+        addSyntheticCompactProfileEntriesFor(dv_entries, p.first, (*dv_entries)[p.second].second);
+    }
+}
+
 void registerCompactFormatForMVT(MVT mvt, uint16_t sig, vector<uchar> difvif)
 {
     uint32_t key = (uint32_t(mvt.mfct & 0x7fff) << 8) | uint32_t(mvt.type);
@@ -1080,8 +1117,10 @@ bool parseDV(Telegram *t,
              unordered_map<string,pair<int,DVEntry>> *dv_entries,
              vector<uchar>::iterator *format,
              size_t format_len,
-             uint16_t *format_hash)
+             uint16_t *format_hash,
+             uint16_t *full_frame_crc)
 {
+    vector<uchar> reconstructed_full_frame;
     unordered_map<string,int> dv_count;
     vector<uchar> format_bytes;
     vector<uchar> id_bytes;
@@ -1164,7 +1203,25 @@ bool parseDV(Telegram *t,
             }
         }
 
+        if (!data_has_difvifs && t->tpl_encrypted_end_offset > 0)
+        {
+            // A compact frame where the encrypted part is followed by unencrypted records.
+            // The encrypted part is padded with 2F idle fillers up to the AES block boundary.
+            // Skip the fillers, they are not data for the next record in the format and
+            // they are not part of the full frame that the full frame crc is calculated over.
+            int index = std::distance(databytes.begin(), data);
+            int end = t->tpl_encrypted_end_offset;
+            if (index < end && end <= (int)std::distance(databytes.begin(), data_end) &&
+                std::all_of(data, databytes.begin()+end, [](uchar c) { return c == 0x2f; }))
+            {
+                t->addExplanationAndIncrementPos(data, end-index, KindOfData::PROTOCOL, Understanding::FULL,
+                                                 "%s skip (idle filler before unencrypted data)",
+                                                 bin2hex(data, databytes.begin()+end, end-index).c_str());
+            }
+        }
+
         uchar dif = **format;
+        vector<uchar>::iterator record_format_start = *format;
 
         MeasurementType mt = difMeasurementType(dif);
         int datalen = difLenBytes(dif);
@@ -1215,7 +1272,8 @@ bool parseDV(Telegram *t,
                 break;
             }
             DEBUG_PARSER("(dvparser) reached unknown dif %02x treating remaining data as manufacturer specific, parsing is done.\n", dif);
-            datalen = std::distance(data,data_end);
+            datalen = std::distance(data, data_end);
+            assert(datalen > 0);
             string value = bin2hex(data+1, data_end, datalen-1);
             t->mfct_0f_index = 1+std::distance(data_start, data);
             assert(t->mfct_0f_index >= 0);
@@ -1223,6 +1281,7 @@ bool parseDV(Telegram *t,
             break;
         }
         if (dif == 0x2f) {
+            if (!data_has_difvifs) reconstructed_full_frame.push_back(dif);
             t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL, "%02X skip", dif);
             DEBUG_PARSER("\n");
             continue;
@@ -1246,33 +1305,37 @@ bool parseDV(Telegram *t,
         int subunit = 0;
         int tariff = 0;
         int lsb_of_storage_nr = (dif & 0x40) >> 6;
-        int storage_nr = lsb_of_storage_nr;
+        uint64_t storage_nr = lsb_of_storage_nr;
 
         bool has_another_dife = (dif & 0x80) == 0x80;
-        int num_dife = 0;
 
         while (has_another_dife)
         {
-            num_dife++;
-            if (num_dife > 10) { debug("(dvparser) warning: too many dife found!\n"); break; }
+            if (difenr >= 10) { debug("(dvparser) warning: too many dife found!\n"); break; }
             if (*format == format_end) { debug("(dvparser) warning: unexpected end of data (dife expected)\n"); break; }
 
+            // The maximum number of bits for a storage nr is 41. dif (1 bit) + 10 difes (4 bit each)
+            // This is just silly that would allow for 2199023255552 storages.
+            // The other values do fit in normal 32 bit ints.
+
+            assert(difenr < 10);
+            assert(difenr >= 0);
             uchar dife = **format;
             int subunit_bit = (dife & 0x40) >> 6;
             subunit |= subunit_bit << difenr;
             int tariff_bits = (dife & 0x30) >> 4;
             tariff |= tariff_bits << (difenr*2);
-            int storage_nr_bits = (dife & 0x0f);
+            uint64_t storage_nr_bits = (dife & 0x0f);
             storage_nr |= storage_nr_bits << (1+difenr*4);
 
-            DEBUG_PARSER("(dvparser debug) dife=%02x (subunit=%d tariff=%d storagenr=%d)\n", dife, subunit, tariff, storage_nr);
+            DEBUG_PARSER("(dvparser debug) dife=%02x (subunit=%d tariff=%d storagenr=%" PRIu64 ")\n", dife, subunit, tariff, storage_nr);
 
             if (data_has_difvifs)
             {
                 format_bytes.push_back(dife);
                 id_bytes.push_back(dife);
                 t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
-                                                 "%02X dife (subunit=%d tariff=%d storagenr=%d)",
+                                                 "%02X dife (subunit=%d tariff=%d storagenr=%" PRIu64 ")",
                                                  dife, subunit, tariff, storage_nr);
             }
             else
@@ -1421,8 +1484,18 @@ bool parseDV(Telegram *t,
 
                         if (data_has_difvifs)
                         {
-                            t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
-                                                             "%02X combinable vif (%s)", vife, toString(vc));
+                            int exp = 0;
+                            if (combinableScaleExponent(combinable_full_vif, &exp))
+                            {
+                                t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
+                                                                 "%02X combinable vif (%s scale 10%s)", vife, toString(vc),
+                                                                 to_superscript((int8_t)exp).c_str());
+                            }
+                            else
+                            {
+                                t->addExplanationAndIncrementPos(*format, 1, KindOfData::PROTOCOL, Understanding::FULL,
+                                                                 "%02X combinable vif (%s)", vife, toString(vc));
+                            }
                         }
                     }
                 }
@@ -1456,6 +1529,9 @@ bool parseDV(Telegram *t,
         dv_count[dv] = count;
         DEBUG_PARSER("(dvparser debug) DifVif key is %s\n", key.c_str());
 
+        if (!data_has_difvifs) reconstructed_full_frame.insert(reconstructed_full_frame.end(), record_format_start, *format);
+        vector<uchar>::iterator record_data_start = data;
+
         int remaining = std::distance(data, data_end);
         if (remaining < 1)
         {
@@ -1463,10 +1539,19 @@ bool parseDV(Telegram *t,
             break;
         }
 
+        int lvar = -1;
         if (variable_length) {
             DEBUG_PARSER("(dvparser debug) varlen %02x\n", *(data+0));
-            datalen = *(data);
-            t->addExplanationAndIncrementPos(data, 1, KindOfData::PROTOCOL, Understanding::FULL, "%02X varlen=%d", *(data+0), datalen);
+            lvar = *(data);
+            datalen = lvarLenBytes(lvar);
+            if (datalen < 0)
+            {
+                // A reserved LVAR leaves the length unknown, nothing after it can be found.
+                t->addExplanationAndIncrementPos(data, 1, KindOfData::PROTOCOL, Understanding::NONE, "%02X varlen reserved", lvar);
+                debug("(dvparser) warning: reserved lvar %02x\n", lvar);
+                break;
+            }
+            t->addExplanationAndIncrementPos(data, 1, KindOfData::PROTOCOL, Understanding::FULL, "%02X varlen=%d %s", lvar, datalen, lvarType(lvar));
             remaining--; // Drop the length byte.
         }
         DEBUG_PARSER("(dvparser debug) remaining data %d len=%d\n", remaining, datalen);
@@ -1494,10 +1579,9 @@ bool parseDV(Telegram *t,
         assert(insert_res.second);
         auto &entry = insert_res.first->second;
         DVEntry *dve = &entry.second;
+        dve->lvar = lvar;
 
         trace("[DVPARSER] entry %s\n", dve->str().c_str());
-
-        addSyntheticCompactProfileEntries(dv_entries, offset, *dve);
 
         assert(key == dve->dif_vif_key.str());
 
@@ -1506,10 +1590,21 @@ bool parseDV(Telegram *t,
             t->addExplanationAndIncrementPos(data, datalen, KindOfData::CONTENT, Understanding::NONE, "%s", value.c_str());
             DEBUG_PARSER("(dvparser debug) data \"%s\"\n\n", value.c_str());
         }
+        if (!data_has_difvifs) reconstructed_full_frame.insert(reconstructed_full_frame.end(), record_data_start, data);
         if (remaining == datalen || data == databytes.end()) {
             // We are done here!
             break;
         }
+    }
+
+    // Expand the compact profiles only now that every record is known. The base value, base time
+    // and actuality duration they refer to may come after the profile, eg. OMS Vol.2 Annex N.13
+    // and the Apator TAF7 telegrams send the actuality duration last.
+    addSyntheticCompactProfileEntries(dv_entries);
+
+    if (!data_has_difvifs && full_frame_crc != NULL)
+    {
+        *full_frame_crc = crc16_EN13757(safeButUnsafeVectorPtr(reconstructed_full_frame), reconstructed_full_frame.size());
     }
 
     if (data_has_difvifs) {
@@ -1596,22 +1691,40 @@ struct OffsetEntries {
 };
 typedef OffsetEntries OffsetEntries;
 
-XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data)
+void add_value(XMQQuery *q, XMQNode *node, OffsetEntries *oe)
 {
-    OffsetEntries *oe = (OffsetEntries*)user_data;
     Telegram *t = oe->telegram;
     int offset = oe->offset;
     unordered_map<string,pair<int,DVEntry>> *dv_entries = oe->dv_entries;
 
-    const char *difvifkey = xmqGetStringRel(doc, "@dvk", node);
-    if (!difvifkey) return XMQ_CONTINUE;
+    const char *difvifkey_s = NULL;
+    XMQStatus rc = xmqGetStringRel(q, "@dvk", node, &difvifkey_s);
+    if (rc != XMQ_OK)
+    {
+        warning("(ixml) cannot read the dvk: %s", xmqQueryError(q));
+        return;
+    }
+    string difvifkey = difvifkey_s;
 
-    DifVifKey dvk(difvifkey);
-    const char *hex = xmqGetStringRel(doc, ".", node);
+    const char *hex = NULL;
+    rc = xmqGetStringRel(q, ".", node, &hex);
+    if (rc != XMQ_OK)
+    {
+        warning("(ixml) cannot read the value of dvk %s: %s", difvifkey.c_str(), xmqQueryError(q));
+        return;
+    }
     string value = hex;
 
-    int o = xmqGetIntRel(doc, "@off", node);
+    // The offset is only used for the explanations, it is 0 when missing.
+    int32_t o = 0;
+    rc = xmqGetIntRel(q, "@off", node, &o);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND)
+    {
+        warning("(ixml) cannot read the offset of dvk %s: %s", difvifkey.c_str(), xmqQueryError(q));
+    }
     o = o/2;
+
+    DifVifKey dvk(difvifkey);
 
     (*dv_entries)[difvifkey] = { offset+o, DVEntry(offset+o,
                                                dvk.str(),
@@ -1625,18 +1738,16 @@ XMQProceed add_value(XMQDoc *doc, XMQNode *node, void *user_data)
                                                value) };
 
     t->addSpecialExplanation(offset+o, value.length()/2, KindOfData::CONTENT, Understanding::FULL, "*** %s", value.c_str());
-
-    return XMQ_CONTINUE;
 }
 
-XMQProceed update_offset(XMQDoc *doc, XMQNode *node, void *user_data)
+void update_offset(XMQQuery *q, XMQNode *node)
 {
-    XMQNode *o = xmqGetNodeRel(doc, "@off", node);
+    XMQNode *o = NULL;
+    XMQStatus rc = xmqGetNodeRel(q, "@off", node, &o);
+    if (rc != XMQ_OK) return;
     const char *c = xmqGetContent(o);
     fprintf(stderr, "UPDATTO %s\n", c);
     xmqSetContent(o, c);
-
-    return XMQ_CONTINUE;
 }
 
 bool parseWithIXML(Telegram *t,
@@ -1645,14 +1756,14 @@ bool parseWithIXML(Telegram *t,
                    XMQDoc *ixml_grammar,
                    std::unordered_map<std::string,std::pair<int,DVEntry>> *dv_entries)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *decode = rd.doc;
+    XMQDoc *decode = NULL;
+    XMQStatus rc = xmqNewDoc(&decode);
+    assert(rc == XMQ_OK);
     bool b = xmqParseBufferWithIXML(decode,
                                     hex.c_str(),
                                     NULL,
                                     ixml_grammar,
-                                    0);
+                                    0) == XMQ_OK;
 
     // Add off=12 attributes so that we can print
     // explanations that map to the original telegram.
@@ -1660,7 +1771,9 @@ bool parseWithIXML(Telegram *t,
 
     if (isDebugEnabled() || t->beingAnalyzed())
     {
-        XMQOutputSettings *os = xmqNewOutputSettings();
+        XMQOutputSettings *os = NULL;
+        rc = xmqNewOutputSettings(&os);
+        assert(rc == XMQ_OK);
         char *start;
         char *stop;
         xmqSetupPrintMemory(os, &start, &stop);
@@ -1673,8 +1786,24 @@ bool parseWithIXML(Telegram *t,
 
     OffsetEntries oe { t, offset, dv_entries };
 
-    xmqForeach(decode, "//*[@dvk]", add_value, &oe);
+    // The query keeps the strings read by add_value, they are copied before it is freed.
+    XMQQuery *q = NULL;
+    XMQSelection *sel = NULL;
+    rc = xmqNewQuery(decode, NULL, &q);
+    if (rc == XMQ_OK) rc = xmqSelect(decode, "//*[@dvk]", &sel);
+    if (rc == XMQ_OK)
+    {
+        XMQNode *node = NULL;
+        while (xmqSelectionNext(sel, &node)) add_value(q, node, &oe);
+    }
+    else
+    {
+        const char *err = sel ? xmqSelectionError(sel) : NULL;
+        warning("(ixml) cannot select the dvk values: %s\n", err ? err : "out of memory");
+    }
 
+    xmqFreeSelection(sel);
+    xmqFreeQuery(q);
     xmqFreeDoc(decode);
 
     return b;
@@ -1694,7 +1823,7 @@ bool findKey(MeasurementType mit, VIFRange vif_range, StorageNr storagenr, Tarif
 bool findKeyWithNr(MeasurementType mit, VIFRange vif_range, StorageNr storagenr, TariffNr tariffnr, int nr,
                    std::string *key, std::unordered_map<std::string,std::pair<int,DVEntry>> *dv_entries)
 {
-    /*debug("(dvparser) looking for type=%s vifrange=%s storagenr=%d tariffnr=%d\n",
+    /*debug("(dvparser) looking for type=%s vifrange=%s storagenr=%" PRIu64 " tariffnr=%d\n",
       measurementTypeName(mit).c_str(), toString(vif_range), storagenr.intValue(), tariffnr.intValue());*/
 
     for (auto& v : *dv_entries)
@@ -1704,7 +1833,7 @@ bool findKeyWithNr(MeasurementType mit, VIFRange vif_range, StorageNr storagenr,
         StorageNr sn = v.second.second.storage_nr;
         TariffNr tn = v.second.second.tariff_nr;
 
-        /* debug("(dvparser) match? %s type=%s vife=%x (%s) and storagenr=%d\n",
+        /* debug("(dvparser) match? %s type=%s vife=%x (%s) and storagenr=%" PRIu64 "\n",
               v.first.c_str(),
               measurementTypeName(ty).c_str(), vi.intValue(), storagenr, sn);*/
 
@@ -1716,9 +1845,9 @@ bool findKeyWithNr(MeasurementType mit, VIFRange vif_range, StorageNr storagenr,
             *key = v.first;
             nr--;
             if (nr <= 0) return true;
-            debug("(dvparser) found key %s for type=%s vif=%x storagenr=%d\n",
+            debug("(dvparser) found key %s for type=%s vif=%x storagenr=%" PRIu64 "\n",
                   v.first.c_str(), measurementTypeName(ty).c_str(),
-                  vi.intValue(), storagenr.intValue());
+                  vi.intValue(), storagenr.uint64Value());
         }
     }
     return false;
@@ -1753,23 +1882,29 @@ void extractDV(string &s, uchar *dif, int *vif, bool *has_difes, bool *has_vifes
     }
 
     *dif = bytes[i];
-    int lsb_of_storage_nr = (*dif & 0x40) >> 6;
-    int storage = lsb_of_storage_nr;
+    uint64_t lsb_of_storage_nr = (*dif & 0x40) >> 6;
+    uint64_t storage = lsb_of_storage_nr;
     int difenr = 0;
     int subunit = 0;
     int tariff = 0;
     *measurement_type = difMeasurementType(*dif);
     while (i < bytes.size() && (bytes[i] & 0x80))
     {
+        // There should never be more than 10 dife:s, but we need to skip them
+        // to get to the vif, if for some reason someone has managed to store
+        // too many dife:s here.
         i++;
-        int dife = bytes[i];
-        int subunit_bit = (dife & 0x40) >> 6;
-        subunit |= subunit_bit << difenr;
-        int tariff_bits = (dife & 0x30) >> 4;
-        tariff |= tariff_bits << (difenr*2);
-        int storage_nr_bits = (dife & 0x0f);
-        storage |= storage_nr_bits << (1+difenr*4);
-        *has_difes = true;
+        if (difenr < 10)
+        {
+            int dife = bytes[i];
+            int subunit_bit = (dife & 0x40) >> 6;
+            subunit |= subunit_bit << difenr;
+            int tariff_bits = (dife & 0x30) >> 4;
+            tariff |= tariff_bits << (difenr*2);
+            uint64_t storage_nr_bits = (dife & 0x0f);
+            storage |= storage_nr_bits << (1+difenr*4);
+            *has_difes = true;
+        }
         difenr++;
     }
     i++;
@@ -1919,7 +2054,7 @@ bool checkSizeHex(size_t expected_len, DifVifKey &dvk, string &v)
 {
     if (v.length() == expected_len) return true;
 
-    warning("(dvparser) bad decode since difvif %s expected %d hex chars but got \"%s\"\n",
+    warning("(dvparser) bad decode since difvif %s expected %zu hex chars but got \"%s\"\n",
             dvk.str().c_str(), expected_len, v.c_str());
     return false;
 }
@@ -1933,9 +2068,42 @@ bool is_all_F(string &v)
     return true;
 }
 
+bool combinableScaleExponent(uint16_t raw_combinable, int *exp)
+{
+    if (raw_combinable >= 0x70 && raw_combinable <= 0x77)
+    {
+        *exp = (int)(raw_combinable & 0x07) - 6;
+        return true;
+    }
+    if (raw_combinable == 0x7d)
+    {
+        *exp = 3;
+        return true;
+    }
+    return false;
+}
+
+double DVEntry::combinableScale()
+{
+    double scale = 1.0;
+    for (uint16_t raw : combinable_vifs_raw)
+    {
+        int exp = 0;
+        if (combinableScaleExponent(raw, &exp)) scale *= pow(10.0, exp);
+    }
+    return scale;
+}
+
 bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
 {
     int t = dif_vif_key.dif() & 0xf;
+    if (t == 0xd && isTypeM())
+    {
+        // A relative Type M date/time is a duration in seconds, the vif has no scale for it.
+        vector<uchar> v;
+        hex2bin(value, &v);
+        return decodeTypeMDuration(v, out);
+    }
     if (t == 0x0 ||
         t == 0x8 ||
         t == 0xd ||
@@ -2011,7 +2179,7 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
             draw = (double)((int64_t)(negate_mask | raw));
         }
         // Convert the value to wmbusmeters standardized unit for the vif.
-        if (auto_scale) scale = vifScale(dif_vif_key.vif());
+        if (auto_scale) scale = vifScale(dif_vif_key.vif()) / combinableScale();
         *out = (draw) / scale;
     }
     else
@@ -2032,6 +2200,15 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
         {
             *out = std::nan("");
             return false;
+        }
+        for (size_t i = 0; i < v.size(); ++i)
+        {
+            // Only the most significant nibble may be F, denoting a negative BCD.
+            if (v[i] >= '0' && v[i] <= '9') continue;
+            if (i + 2 == v.size() && v[i] == 'F') continue;
+            // Publish an unavailable reading, replacing any previously valid value.
+            *out = std::nan("");
+            return true;
         }
         if (t == 0x9) {
             if (!checkSizeHex(2, dif_vif_key, v)) return false;
@@ -2058,12 +2235,12 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
         } else if (t ==  0xE) {
             if (!checkSizeHex(12, dif_vif_key, v)) return false;
             if (v[10] == 'F') { negate = true; v[10] = '0'; }
-            raw =(v[10]-'0')*10*10*10*10*10*10*10*10*10*10*10 + (v[11]-'0')*10*10*10*10*10*10*10*10*10*10
-                + (v[8]-'0')*10*10*10*10*10*10*10*10*10 + (v[9]-'0')*10*10*10*10*10*10*10*10
-                + (v[6]-'0')*10*10*10*10*10*10*10 + (v[7]-'0')*10*10*10*10*10*10
-                + (v[4]-'0')*10*10*10*10*10 + (v[5]-'0')*10*10*10*10
-                + (v[2]-'0')*10*10*10 + (v[3]-'0')*10*10
-                + (v[0]-'0')*10 + (v[1]-'0');
+            raw =(v[10]-'0')*((uint64_t)10)*10*10*10*10*10*10*10*10*10*10 + (v[11]-'0')*((uint64_t)10)*10*10*10*10*10*10*10*10*10
+                + (v[8]-'0')*((uint64_t)10)*10*10*10*10*10*10*10*10 + (v[9]-'0')*((uint64_t)10)*10*10*10*10*10*10*10
+                + (v[6]-'0')*((uint64_t)10)*10*10*10*10*10*10 + (v[7]-'0')*((uint64_t)10)*10*10*10*10*10
+                + (v[4]-'0')*((uint64_t)10)*10*10*10*10 + (v[5]-'0')*((uint64_t)10)*10*10*10
+                + (v[2]-'0')*((uint64_t)10)*10*10 + (v[3]-'0')*((uint64_t)10)*10
+                + (v[0]-'0')*((uint64_t)10) + (v[1]-'0');
         }
         double scale = 1.0;
         double draw = (double)raw;
@@ -2071,7 +2248,7 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
         {
             draw = (double)draw * -1;
         }
-        if (auto_scale) scale = vifScale(dif_vif_key.vif());
+        if (auto_scale) scale = vifScale(dif_vif_key.vif()) / combinableScale();
         *out = (draw) / scale;
     }
     else
@@ -2090,7 +2267,7 @@ bool DVEntry::extractDouble(double *out, bool auto_scale, bool force_unsigned)
         // other platsforms with different byte ordering?
         double draw = rc.f;
         double scale = 1.0;
-        if (auto_scale) scale = vifScale(dif_vif_key.vif());
+        if (auto_scale) scale = vifScale(dif_vif_key.vif()) / combinableScale();
         *out = (draw) / scale;
     }
     else
@@ -2227,12 +2404,12 @@ bool DVEntry::extractLong(uint64_t *out)
             if (!checkSizeHex(12, dif_vif_key, value)) return false;
             if (v[10] == 'F') { negate = true; v[10] = '0'; }
             assert(v.size() == 12);
-            raw =(v[10]-'0')*10*10*10*10*10*10*10*10*10*10*10 + (v[11]-'0')*10*10*10*10*10*10*10*10*10*10
-                + (v[8]-'0')*10*10*10*10*10*10*10*10*10 + (v[9]-'0')*10*10*10*10*10*10*10*10
-                + (v[6]-'0')*10*10*10*10*10*10*10 + (v[7]-'0')*10*10*10*10*10*10
-                + (v[4]-'0')*10*10*10*10*10 + (v[5]-'0')*10*10*10*10
-                + (v[2]-'0')*10*10*10 + (v[3]-'0')*10*10
-                + (v[0]-'0')*10 + (v[1]-'0');
+            raw = ((v[10]-'0')*((uint64_t)10)*10*10*10*10*10*10*10*10*10*10 + (v[11]-'0')*((uint64_t)10)*10*10*10*10*10*10*10*10*10
+                  + (v[8]-'0')*((uint64_t)10)*10*10*10*10*10*10*10*10 + (v[9]-'0')*((uint64_t)10)*10*10*10*10*10*10*10
+                  + (v[6]-'0')*((uint64_t)10)*10*10*10*10*10*10 + (v[7]-'0')*((uint64_t)10)*10*10*10*10*10
+                  + (v[4]-'0')*((uint64_t)10)*10*10*10*10 + (v[5]-'0')*((uint64_t)10)*10*10*10
+                  + (v[2]-'0')*((uint64_t)10)*10*10 + (v[3]-'0')*((uint64_t)10)*10
+                  + (v[0]-'0')*((uint64_t)10) + (v[1]-'0'));
         }
 
         if (negate)
@@ -2244,7 +2421,8 @@ bool DVEntry::extractLong(uint64_t *out)
     }
     else
     {
-        error(EXIT_DRIVER_ERROR, "Unsupported dif format for extraction to long! dif=%02x\n", dif_vif_key.dif());
+        warning("(dvparser) Unsupported dif format for extraction to long! dif=%02x\n", dif_vif_key.dif());
+        return false;
     }
 
     return true;
@@ -2362,7 +2540,7 @@ double DVEntry::getCounter(DVEntryCounterType ct)
 {
     switch (ct)
     {
-    case DVEntryCounterType::STORAGE_COUNTER: return storage_nr.intValue();
+    case DVEntryCounterType::STORAGE_COUNTER: return storage_nr.uint64Value();
     case DVEntryCounterType::TARIFF_COUNTER: return tariff_nr.intValue();
     case DVEntryCounterType::SUBUNIT_COUNTER: return subunit_nr.intValue();
     case DVEntryCounterType::UNKNOWN: break;
@@ -2374,14 +2552,14 @@ double DVEntry::getCounter(DVEntryCounterType ct)
 string DVEntry::str()
 {
     string s =
-        tostrprintf("%d: %s %s vif=%x %s%s st=%d ta=%d su=%d",
+        tostrprintf("%d: %s %s vif=%x %s%s st=%llu ta=%d su=%d",
                     offset,
                     dif_vif_key.str().c_str(),
                     toString(measurement_type),
                     vif.intValue(),
                     combinable_vifs.size() > 0 ? "HASCOMB ":"",
                     combinable_vifs_raw.size() > 0 ? "HASCOMBRAW ":"",
-                    storage_nr.intValue(),
+                    (unsigned long long)storage_nr.uint64Value(),
                     tariff_nr.intValue(),
                     subunit_nr.intValue()
             );
@@ -2441,6 +2619,38 @@ bool extractDVdate(unordered_map<string,pair<int,DVEntry>> *dv_entries,
     return p.second.extractDate(out);
 }
 
+bool decodeTypeMDuration(const vector<uchar> &bytes, double *seconds)
+{
+    // LVAR E2h-EAh: one header byte and 1 to 9 bytes of signed count.
+    size_t n = bytes.size();
+    if (n < 2 || n > 10) return false;
+
+    // The most significant byte is the header:
+    // bit 7 start time, bits 6-5 resolution, bits 4-0 time offset.
+    // Only the time offset 10000b (-16) is a relative time, the start time does not matter then.
+    uchar header = bytes[n-1];
+    if ((header & 0x1f) != 0x10) return false;
+
+    // The most negative count, -2^(X-9), signals "invalid".
+    bool invalid = bytes[n-2] == 0x80;
+    for (size_t i = 0; i < n-2; i++) invalid &= bytes[i] == 0;
+    if (invalid) return false;
+
+    // Up to 72 bits of count in two's complement, long double keeps 64 bits of them exact.
+    long double count = 0;
+    for (size_t i = n-1; i-- > 0;) count = count * 256 + bytes[i];
+    if (bytes[n-2] & 0x80) count -= powl(2.0L, 8 * (n-1));
+
+    static const long double resolution_s[] = { 2.0L, 1.0L, 1.0L/256, 1.0L/32768 };
+    *seconds = (double)(count * resolution_s[(header >> 5) & 0x03]);
+    return true;
+}
+
+static bool is_leap_year_gregorian(int year)
+{
+    return (year % 4 == 0) && ((year % 100 != 0) || (year % 400 == 0));
+}
+
 bool DVEntry::extractDate(struct tm *out)
 {
     memset(out, 0, sizeof(*out));
@@ -2448,6 +2658,10 @@ bool DVEntry::extractDate(struct tm *out)
 
     vector<uchar> v;
     hex2bin(value, &v);
+
+    // A variable length date/time is Type M (EN 13757-3 table A.12), not Type G, F or I,
+    // even when it happens to have the same number of bytes.
+    if ((dif_vif_key.dif() & 0x0f) == 0x0d) return false;
 
     bool ok = true;
     if (v.size() == 2) {
@@ -2467,6 +2681,105 @@ bool DVEntry::extractDate(struct tm *out)
         // A bit for if daylight saving is in use or not and its offset.
         // A bit if it is a leap year.
         // I am unsure how to deal with this here..... TODO
+
+        /*
+          New code in preparation for handling a beter decoding of these datetimes...
+          Not yet in use because I am not sure how to interpret the standard.
+
+        // EN 13757-3:2018 Annex A, Table A.8 (Type I / CP48)
+        // We debug this since we still do not know exactly how to decode the
+        // datetime. Not all implementations online seem to agree.
+        debugPayload("(dvparser) decoding TypeI/CP48 datetime", v);
+
+        int sec = (0x3f) & v[0];
+        int min = (0x3f) & v[1];
+        int hour = (0x1f) & v[2];
+        int day = (0x1f) & v[3];
+        int month = (0x0f) & v[4];
+        int year_low = (v[3] >> 5) & 0x07;
+        int year_high = (v[4] >> 4) & 0x0f;
+        int year7 = (year_high << 3) | year_low;
+
+        // UI3 [21..23]: day of week (1=Monday, 7=Sunday, 0=not specified).
+        int day_of_week = (v[2] >> 5) & 0x07;
+
+        // UI1 [6]: daylight-saving active flag.
+        bool daylight_saving = (v[0] & 0x40) != 0;
+
+        // UI1 [7]: leap-year marker; do not reject on mismatch because devices may set
+        // this independently from year wildcards, and tm has no explicit carrier bit.
+        bool leap_year_flag = (v[0] & 0x80) != 0;
+
+        // UI6 [40..45]: week number (0 means not specified).
+        int week = v[5] & 0x3f;
+
+        // UI1 [14] + UI2 [46..47]: DST correction sign/hours.
+        // struct tm has no portable field for this; decode for validation/traceability.
+        int dst_sign = (v[1] & 0x40) ? 1 : -1;
+        int dst_hours = (v[5] >> 6) & 0x03;
+        if (dst_hours == 0) dst_sign = 0;
+
+        int time_invalid = (v[1] & 0x80);
+        debug("(dvparser) sec=%d min=%d hour=%d day=%d month=%d year_low=%d "
+              "year_hi=%d year7=%d day_of_week=%d dayligt_saving=%d leap_year_flag=%d week=%d dst_sign=%d dst_hours=%d time_invalid_bit=%d\n",
+              sec, min, hour, day, month, year_low, year_high, year7,
+              day_of_week, daylight_saving, leap_year_flag, week, dst_sign, dst_hours, time_invalid);
+
+        // Wildcard/not-specified values are legal in CP48 but cannot be represented in struct tm.
+        // Map them to a stable baseline while still reporting success.
+        out->tm_sec = (sec == 63) ? 0 : sec;
+        out->tm_min = (min == 63) ? 0 : min;
+        out->tm_hour = (hour == 31) ? 0 : hour;
+        out->tm_mday = (day == 0) ? 1 : day;
+        out->tm_mon = ((month == 0) ? 1 : month) - 1;
+        out->tm_year = ((year7 == 127) ? 2000 : (2000 + year7)) - 1900;
+
+        debug("(dvparser) tm_sec=%d tm_min=%d tm_hour=%d tm_mday=%d tm_mon=%d tm_year=%d\n",
+              out->tm_sec, out->tm_min, out->tm_hour, out->tm_mday, out->tm_mon, out->tm_year);
+
+        if (sec > 59 && sec != 63) ok = false;
+        if (min > 59 && min != 63) ok = false;
+        if (hour > 23 && hour != 31) ok = false;
+        if (day > 31) ok = false;
+        if (month > 12) ok = false;
+        if (week > 53) ok = false;
+
+        if (!ok)
+        {
+            debug("(dvparser) Bad value for one of sec,min,hour,day,month,week!\n");
+        }
+
+        // UI1 [15]: invalid-time flag.
+        if (time_invalid)
+        {
+            // This should be report to STATUS somehow! TODO
+            warning("(dvparser) warning: cp48 time invalid flag set broken meter?\n");
+            ok = false;
+        }
+
+        if (day_of_week != 0)
+        {
+            out->tm_wday = day_of_week % 7; // tm_wday uses 0=Sunday.
+            debug("(dvparser) calculated tm_wday=%d based on day_of_week\n", out->tm_wday);
+        }
+
+        // CP48 stores local wall-clock time.  The DST bit is informational — the hour
+        // field already carries the correct local time, so we must not use this bit to
+        // adjust mktime's interpretation.  Setting tm_isdst=0 on a summer date would
+        // make mktime treat the time as winter (standard) time and produce a spurious
+        // +1-hour shift on DST-aware systems.  Only set it to 1 (explicit DST) when the
+        // flag is actually set; otherwise leave the initial -1 (auto-detect) in place.
+        if (daylight_saving) {
+            debug("(dvparser) dayligt saving bit detected setting tm_isdst=1\n");
+            out->tm_isdst = 1;
+        }
+
+        int year = (year7 == 127) ? -1 : (out->tm_year + 1900);
+        if (year >= 0 && is_leap_year_gregorian(year) != leap_year_flag)
+        {
+            warning("(dvparser) warning: cp48 leap-year flag mismatch for year %d buggy meter?\n", year);
+        }
+        */
     }
 
     return ok;
@@ -2628,7 +2941,7 @@ string FieldMatcher::str()
 
     if (match_storage_nr)
     {
-        s = s+"S("+to_string(storage_nr_from.intValue())+"-"+to_string(storage_nr_to.intValue())+") ";
+        s = s+"S("+to_string(storage_nr_from.uint64Value())+"-"+to_string(storage_nr_to.uint64Value())+") ";
     }
 
     if (match_tariff_nr)

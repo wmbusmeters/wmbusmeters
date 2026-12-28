@@ -27,6 +27,17 @@ then
     exit 1
 fi
 
+# Every telegram in the simulation must have been reported with a driver.
+NUM_TELEGRAMS=$(grep -c "^telegram=" simulations/simulation_driver_detection.txt)
+NUM_DRIVERS=$(grep -c "driver:" $LOGFILE)
+if [ "$NUM_DRIVERS" != "$NUM_TELEGRAMS" ]
+then
+    printERROR "$TESTNAME"
+    echo "Expected $NUM_TELEGRAMS detected drivers but found $NUM_DRIVERS!"
+    cat $LOGFILE
+    exit 1
+fi
+
 RES=$(grep unknown $LOGFILE)
 
 if [ ! -z "$RES"  ]

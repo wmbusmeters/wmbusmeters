@@ -27,6 +27,7 @@
 #include <memory.h>
 #include <pthread.h>
 #include <sys/types.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -101,7 +102,7 @@ void invokeShell(string program, vector<string> args, vector<string> envs)
         _exit(127);
     } else {
         if (pid == -1) {
-            error(EXIT_SOCKET_ERROR, "(shell) could not fork!\n");
+            errorAndExit(EXIT_SOCKET_ERROR, "(shell) could not fork!\n");
         }
         debug("(shell) waiting for child %d to complete.\n", pid);
         // Wait for the child to finish!
@@ -121,46 +122,55 @@ void invokeShell(string program, vector<string> args, vector<string> envs)
     delete[] p;
 }
 
-bool invokeBackgroundShell(string program, vector<string> args, vector<string> envs, int *fd_out, int *pid)
+bool invokeBidirBackgroundShell(std::string program, std::vector<std::string> args, std::vector<std::string> envs, int *fd_rw, int *pid)
 {
-    int link[2];
+    int sv[2];
+    // Create a pair of connected, bidirectional sockets
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == -1) {
+        return false;
+    }
+
+    // Ensure socketpair endpoints do not occupy low standard FDs (0, 1, 2)
+    int safe_sv0 = fcntl(sv[0], F_DUPFD, 3);
+    int safe_sv1 = fcntl(sv[1], F_DUPFD, 3);
+    close(sv[0]);
+    close(sv[1]);
+    if (safe_sv0 == -1 || safe_sv1 == -1)
+    {
+        if (safe_sv0 != -1) close(safe_sv0);
+        if (safe_sv1 != -1) close(safe_sv1);
+        return false;
+    }
+    sv[0] = safe_sv0;
+    sv[1] = safe_sv1;
+
     vector<const char*> argv(args.size()+2);
     char *p = new char[program.length()+1];
     strcpy(p, program.c_str());
     argv[0] = p;
     int i = 1;
-    debug("(bgshell) exec background \"%s\"\n", program.c_str());
     for (auto &a : args) {
         argv[i] = a.c_str();
         i++;
-        debug("(bgshell) arg \"%s\"\n", a.c_str());
     }
     argv[i] = NULL;
 
     vector<const char*> env = prepareEnv(envs);
 
-    if (pipe(link) == -1) {
-        error(EXIT_SHELL_ERROR, "(bgshell) could not create pipe!\n");
-    }
-
     *pid = fork();
     if (*pid == 0) {
-        // I am the child!
-        // Restore the handlers in the child.
+        // --- CHILD PROCESS ---
         restoreSignalHandlers();
-
-        // Make this child a process group leader,
-        // so that we can easily terminate it and all its
-        // subprocesses later one!
         setpgid(0, 0);
-        // Redirect stdout and stderr to pipe
-        dup2 (link[1], STDOUT_FILENO);
-        dup2 (link[1], STDERR_FILENO);
-        // Close return pipe, not duped.
-        close(link[0]);
-        // Close old forward fd pipe.
-        close(link[1]);
-        close(0); // Close stdin
+
+        // Parent keeps sv[0], child uses sv[1]
+        close(sv[0]);
+
+        // Redirect both stdin and stdout/stderr to the single socket descriptor
+        dup2(sv[1], STDIN_FILENO);
+        dup2(sv[1], STDOUT_FILENO);
+        // dup2(sv[1], STDERR_FILENO);
+        close(sv[1]);
 
 #if (defined(__APPLE__) && defined(__MACH__)) || defined(__FreeBSD__)
         environ = (char**)&env[0];
@@ -168,19 +178,34 @@ bool invokeBackgroundShell(string program, vector<string> args, vector<string> e
 #else
         execvpe(program.c_str(), (char*const*)&argv[0], (char*const*)&env[0]);
 #endif
-
-        perror("Execvp failed:");
-        // Use _exit() to avoid running parent's atexit handlers and destructors
-        // which can deadlock in a forked child.
         _exit(127);
+    } else if (*pid < 0) {
+        close(sv[0]);
+        close(sv[1]);
+        delete[] p;
+        return false;
     }
 
-    // Make reads from the pipe non-blocking.
-    int flags = fcntl(link[0], F_GETFL);
-    flags |= O_NONBLOCK;
-    fcntl(link[0], F_SETFL, flags);
+    // --- PARENT PROCESS ---
+    // Child uses sv[1], parent closes its copy of sv[1]
+    close(sv[1]);
 
-    *fd_out = link[0];
+    // sv[0] is now a SINGLE, bidirectional file descriptor!
+    // You can both read from it and write to it.
+
+    // Make the socket non-blocking: the command (e.g. a shell that
+    // execs 'cat' to stay alive) keeps the peer end open, so a blocking
+    // read would hang until the command exits. With O_NONBLOCK the
+    // select()-driven event loop drains whatever is available and
+    // receive() returns as soon as there is no more data (EAGAIN).
+    // send() already tolerates EAGAIN by polling for writability.
+    {
+        int fl = fcntl(sv[0], F_GETFL);
+        if (fl != -1) fcntl(sv[0], F_SETFL, fl | O_NONBLOCK);
+    }
+
+    *fd_rw = sv[0];
+
     delete[] p;
     return true;
 }
@@ -279,7 +304,7 @@ int invokeShellCaptureOutput(string program, vector<string> args, vector<string>
     vector<const char*> env = prepareEnv(envs);
 
     if (pipe(link) == -1) {
-        error(EXIT_PIPE_ERROR, "(shell) could not create pipe!\n");
+        errorAndExit(EXIT_PIPE_ERROR, "(shell) could not create pipe!\n");
     }
 
     pid = fork();

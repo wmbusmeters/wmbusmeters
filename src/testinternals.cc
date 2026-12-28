@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2018-2024 Fredrik Öhrström (gpl-3.0-or-later)
+ Copyright (C) 2018-2026 Fredrik Öhrström (gpl-3.0-or-later)
 
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -24,13 +24,23 @@
 #include"meters.h"
 #include"printer.h"
 #include"serial.h"
+#include"shell.h"
+#include"threads.h"
 #include"translatebits.h"
 #include"util.h"
 #include"wmbus.h"
 #include"wmbus_utils.h"
 #include"wmbus_iu891a.h"
+#include"wmbus_metise.h"
 #include"dvparser.h"
 #include"xmq.h"
+#include <poll.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <thread>
+#include <fstream>
+#include <fcntl.h>
 
 #include"crypto/aes.h"
 #include"crypto/aescmac.h"
@@ -39,6 +49,7 @@
 #include"utils/signal_handling.h"
 
 #include<assert.h>
+#include<cmath>
 #include<string.h>
 #include<set>
 
@@ -48,10 +59,19 @@ using namespace std;
 bool verbose_ = false;
 
 #define LIST_OF_TESTS \
+    X(serial_command) \
+    X(serial_settings_restart) \
+    X(efr32_detect) \
     X(addresses) \
     X(dynamic_loading)                        \
     X(crc)            \
+    X(compact_crc)    \
     X(dvparser)       \
+    X(bcd_measurements) \
+    X(lvar)           \
+    X(type_m)         \
+    X(combinable_scale) \
+    X(value_to_string) \
     X(ixmlparser)      \
     X(devices)        \
     X(linkmodes)      \
@@ -67,10 +87,11 @@ bool verbose_ = false;
     X(sbc)            \
     X(hex)            \
     X(translate)                                \
-    X(reserved_bits)                            \
+    X(translate_unknown_bits)                   \
     X(translate_pre_shift_right)                \
     X(slip)                                     \
     X(iu891a_slip)                              \
+    X(metise)                                   \
     X(dvs)                                      \
     X(ascii_detection)                          \
     X(status_join)                              \
@@ -93,6 +114,7 @@ bool verbose_ = false;
     X(formulas_stringinterpolation)             \
     X(formulas_rounding)                        \
     X(formulas_extended_ops)                    \
+    X(response_waiter)                          \
 
 #define X(t) void test_##t();
 LIST_OF_TESTS
@@ -152,6 +174,65 @@ LIST_OF_TESTS
     return 0;
 }
 
+void test_compact_crc()
+{
+    // The format of a kamwater compact frame.
+    vector<uchar> format;
+    hex2bin("04FF2304134413426C023B92013BA2013B06FF1BA1015B91015BA10167", &format);
+    uint16_t sig = crc16_EN13757(&format[0], format.size());
+    assert(sig == 0xA9F3);
+    registerCompactFormatForMVT({ 0x2c37, 0x3c, 0x06 }, sig, format);
+
+    // Frame type B, DLL CRC 0xbf70 last. ELL without encryption, ELL payload CRC 0x8009.
+    vector<uchar> good;
+    hex2bin("3644372c235708273c068d20af00000000098079f3a9a73b"
+            "000000000709000018080000413b00002e000000ffffffffffff1f2616" "bf70", &good);
+
+    // Same telegram, but two bits were flipped on the air after the sender added all CRCs:
+    //   total byte (0x07 -> 0x06, 0.001 m3 less) and acoustic noise byte (0xff -> 0xfd),
+    //   bit 231 and bit 382 counted from the start of the frame, 151 bits apart.
+    // The DLL CRC 0xbf70 and the ELL payload CRC 0x8009 are still the same, and still valid.
+    vector<uchar> bad;
+    hex2bin("3644372c235708273c068d20af00000000098079f3a9a73b"
+            "000000000609000018080000413b00002e000000fffffffdffff1f2616" "bf70", &bad);
+
+    {
+        vector<uchar> frame = good;
+        bool ok = trimCRCsFrameFormatB(frame);
+        assert(ok);
+        Telegram t;
+        MeterKeys mk;
+        ok = t.parse(frame, &mk, false);
+        if (!ok || t.dv_entries.size() == 0)
+        {
+            printf("ERROR! the compact frame with a correct CRC must parse.\n");
+            assert(ok);
+        }
+    }
+
+    {
+        vector<uchar> frame = bad;
+        bool ok = trimCRCsFrameFormatB(frame);
+        if (!ok)
+        {
+            printf("ERROR! the format B DLL CRC should not see the two flipped bits.\n");
+            assert(ok);
+        }
+        // The ELL payload CRC is also valid for the corrupted payload (bytes 19 and onwards).
+        uint16_t ell_crc = crc16_EN13757(&frame[19], frame.size()-19);
+        assert(ell_crc == 0x8009 && frame[17] == 0x09 && frame[18] == 0x80);
+
+        Telegram t;
+        MeterKeys mk;
+        ok = t.parse(frame, &mk, false);
+        if (ok)
+        {
+            printf("ERROR! the compact frame CRC must reject the two flipped bits.\n");
+            assert(!ok);
+        }
+    }
+}
+
 void test_crc()
 {
     unsigned char data[4];
@@ -206,6 +287,327 @@ void test_crc()
     }
 }
 
+void test_serial_command()
+{
+    fprintf(stderr, "Testing complicated spawning of sub shells...\n");
+
+    // Closed standard descriptors must not alias the socketpair endpoints.
+    pid_t probe = fork();
+    assert(probe >= 0);
+
+    if (probe == 0)
+    {
+        // Close stdin, stdout and stderr.
+        close(0); close(1); close(2);
+        int fd, pid;
+        if (!invokeBidirBackgroundShell("/bin/sh", {"-c", "exec cat"}, {}, &fd, &pid))
+        {
+            // Failed to start cat to redirect input to output.
+            _exit(1);
+        }
+        uchar sent[] = {0, 255, 128, 10};
+        if (::send(fd, sent, sizeof(sent), 0) != sizeof(sent))
+        {
+            // Failed to send data.
+            _exit(2);
+        }
+        struct pollfd pfd = { fd, POLLIN, 0 };
+        if (poll(&pfd, 1, 2000) != 1)
+        {
+            // Failed to poll.
+            _exit(3);
+        }
+        uchar got[sizeof(sent)];
+        size_t count = 0;
+        while (count < sizeof(got))
+        {
+            int n = read(fd, got+count, sizeof(got)-count);
+            if (n <= 0) _exit(4);
+            count += n;
+        }
+        stopBackgroundShell(pid);
+        close(fd);
+        _exit(memcmp(sent, got, sizeof(sent)) == 0 ? 0 : 5);
+    }
+
+    int status;
+    // waitpid can be interrupted by the SIGCHLD handler we installed in
+    // main() (via onExit()), in which case it returns -1/EINTR without
+    // reaping the child. Retry until it is reaped (portable pattern).
+    int rpid;
+    do { rpid = waitpid(probe, &status, 0); } while (rpid < 0 && errno == EINTR);
+
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
+    fprintf(stderr, "OK: simple subshell with cat\n");
+
+    auto manager = createSerialCommunicationManager(0, false);
+
+    // Prep some pseudo-random bytes.
+    vector<uchar> bytes;
+    for (int i = 0; i < 4096; i++) bytes.push_back(i & 255);
+
+    // Define a local function to receive data.
+    auto receive = [](shared_ptr<SerialDevice> sd, size_t size) {
+        vector<uchar> result;
+        for (int tries = 0; result.size() < size && tries < 50; tries++)
+        {
+            struct pollfd pfd = { sd->fd(), POLLIN, 0 };
+            if (poll(&pfd, 1, 100) <= 0) continue;
+            vector<uchar> part;
+            sd->receive(&part);
+            result.insert(result.end(), part.begin(), part.end());
+        }
+        return result;
+    };
+
+    // Use stdbuf to ensure unbuffered I/O with cat
+    auto reply = manager->createSerialDeviceCommand("test_cmd", "/bin/sh",
+              {"-c", "printf 'r2' >&2 ; exec cat"}, {}, "test", true);
+    assert(!reply->readonly());
+
+    for (int session = 1; session <= 4; session++)
+    {
+        assert(reply->open(false));
+        for (int i = 0; i < 8; i++)
+        {
+            assert(reply->sendAndCloseAfter(bytes));
+            // Receive the full 4096 bytes back and verify equality
+            assert(receive(reply, bytes.size()) == bytes);
+        }
+        reply->close();
+        assert(reply->isClosed());
+        assert(!reply->send(bytes));
+    }
+
+    assert(reply->isClosed());
+    fprintf(stderr, "\nOK: repeated open,send,receive,close works\n");
+
+    auto echo = manager->createSerialDeviceCommand("test_echo", "/bin/sh",
+              {"-c", "printf 'r3' >&2; exec cat"}, {}, "test", true);
+    assert(!echo->readonly());
+
+    // Close callbacks must run without the serial write lock. Otherwise
+    // they can deadlock with manager shutdown or a sender on another thread.
+    probe = fork();
+    assert(probe >= 0);
+    if (probe == 0)
+    {
+        assert(echo->open(false));
+        manager->onDisappear(echo.get(), [&]() {
+            thread sender([&]() { assert(!echo->send(bytes)); });
+            sender.join();
+        });
+        // Wait a bit before closing, so that the waitpid below gets up and running.
+        usleep(100000);
+        echo->close();
+        _exit(0);
+    }
+
+    int callback_status = 0;
+    pid_t finished = 0;
+    for (int tries = 0; !finished && tries < 100; tries++)
+    {
+        fprintf(stderr, "!");
+        finished = waitpid(probe, &callback_status, WNOHANG);
+        if (finished < 0 && errno == EINTR) continue;
+        if (!finished) sleep(1);
+    }
+    if (!finished)
+    {
+        fprintf(stderr, "KILL ");
+        kill(probe, SIGKILL);
+        do { finished = waitpid(probe, &callback_status, 0); } while (finished < 0 && errno == EINTR);
+    }
+    assert(finished == probe && WIFEXITED(callback_status) && WEXITSTATUS(callback_status) == 0);
+    fprintf(stderr, "\nOK: on disappear callback works\n");
+
+    // A dead peer must return a send error, not terminate us with SIGPIPE.
+    // sending x to stdout.
+    auto dead = manager->createSerialDeviceCommand("test_dead", "/bin/sh",
+                 {"-c", "printf x"}, {}, "test", true);
+    assert(dead->open(false));
+    // Let the child exit without consuming stdout, then test the send path.
+    // Wait until the peer has hung up, a fixed sleep is cut short by any SIGCHLD.
+    // No events are requested, since the unread x would make POLLIN return at once,
+    // POLLHUP is always reported. Retry when a signal interrupts the poll.
+    for (int tries = 0; tries < 50; tries++)
+    {
+        struct pollfd pfd = { dead->fd(), 0, 0 };
+        int ready = poll(&pfd, 1, 100);
+        if (ready > 0 && (pfd.revents & (POLLHUP | POLLERR))) break;
+    }
+    bool send_ok = dead->send(bytes);
+    if (send_ok) fprintf(stderr, "should send fail?\n");
+    assert(!send_ok);
+    // Read x from stdout.
+    assert(receive(dead, 1) == vector<uchar>({'x'}));
+    //assert(dead->isClosed());
+    dead->close();
+
+    fprintf(stderr, "OK: a dead subshell returns send error, not SIGPIPE\n");
+
+    // Producer commands final arg false, still have the existing read-only contract.
+    auto producer = manager->createSerialDeviceCommand("test_producer", "/bin/sh",
+                                                       {"-c", "printf y"}, {}, "test", false);
+    assert(producer->readonly());
+    assert(producer->open(false));
+    assert(!producer->send(bytes));
+    assert(receive(producer, 1) == vector<uchar>({'y'}));
+    producer->close();
+
+    fprintf(stderr, "OK: read-only works\n");
+}
+
+void test_serial_settings_restart()
+{
+    fprintf(stderr, "Testing complicated restarting sub shell when serial bps/parity changes.\n");
+    {
+        auto validation_manager = createSerialCommunicationManager(0, false);
+        int master = posix_openpt(O_RDWR | O_NOCTTY);
+        assert(master >= 0 && grantpt(master) == 0 && unlockpt(master) == 0);
+        Detected tty_detected;
+        tty_detected.setAsFound("", DEVICE_RAWTTY, 2400, false, {});
+        tty_detected.found_file = ptsname(master);
+        auto tty_bus = openRawTTY(tty_detected, validation_manager, nullptr);
+        assert(tty_bus->serial()->working());
+        int fd = tty_bus->serial()->fd();
+        assert(!tty_bus->serial()->setSerialSettings(14400, PARITY::EVEN));
+        assert(tty_bus->serial()->fd() == fd && tty_bus->isWorking());
+        assert(!tty_bus->serial()->serialSettingsChanged());
+        close(master); // Simulate the TTY disappearing before a reopen.
+        assert(!tty_bus->serial()->setSerialSettings(9600, PARITY::EVEN));
+        assert(!tty_bus->isWorking() && tty_bus->serial()->isClosed());
+        assert(!tty_bus->serial()->resetting());
+    }
+    char logfile[] = "/tmp/wmbusmeters-cmd-XXXXXX";
+    int logfd = mkstemp(logfile);
+    assert(logfd >= 0);
+    close(logfd);
+    string completefile = string(logfile) + ".complete";
+    auto manager = createSerialCommunicationManager(0, true);
+    auto serial = manager->createSerialDeviceCommand("test_restart", "/bin/sh",
+                 {"-c", "exec sh tests/cmd_cul.sh"}, {string("CMD_TEST_LOG=") + logfile}, "test", true);
+    Detected detected;
+    LinkModeSet lms;
+    lms.addLinkMode(LinkMode::T1);
+    detected.setAsFound("", DEVICE_CUL, 38400, false, lms);
+    auto bus = openCUL(detected, manager, serial);
+    // The command is a script, there is no dongle that needs time to shut down.
+    bus->setResetShutdownDelay(0);
+    manager->startEventLoop();
+    bus->setLinkModes(lms);
+    // Each command invocation logs its serial settings as the very first
+    // thing it does. The parent cannot know exactly when the newly spawned
+    // command has started executing, so give observations a bounded grace
+    // period instead of reading once and risking a race.
+    auto loglines = [&]() {
+        ifstream input(logfile);
+        vector<string> result;
+        string line;
+        while (getline(input, line)) result.push_back(line);
+        return result;
+    };
+    auto wait_for_lines = [&](size_t expected) {
+        time_t deadline = time(NULL) + 5;
+        for (;;)
+        {
+            vector<string> lines = loglines();
+            if (lines.size() == expected) return lines;
+            if (time(NULL) >= deadline) return lines;
+            usleep(50 * 1000);
+        }
+    };
+    // A session that received the expected CUL commands (brt and X21) logs its pid
+    // to the complete file, this verifies the CUL command exchange.
+    auto session_pid = [](const string &line) { return line.substr(line.rfind('/')+1); };
+    auto wait_for_complete = [&](const string &pid) {
+        time_t deadline = time(NULL) + 5;
+        for (;;)
+        {
+            ifstream input(completefile);
+            string line;
+            while (getline(input, line)) if (line == pid) return true;
+            if (time(NULL) >= deadline) return false;
+            usleep(50 * 1000);
+        }
+    };
+    auto initial = wait_for_lines(1);
+    assert(initial.size() == 1 && initial[0].find("38400/n/") == 0);
+    assert(wait_for_complete(session_pid(initial[0])));
+    assert(bus->serial()->setSerialSettings(38400, PARITY::NONE));
+    assert(wait_for_lines(1).size() == 1); // Same settings must not restart.
+    assert(bus->serial()->setSerialSettings(9600, PARITY::EVEN));
+    assert(!serial->serialSettingsChanged() && bus->isWorking());
+    assert(bus->serial()->setSerialSettings(9600, PARITY::EVEN)); // Same settings must not restart.
+    assert(bus->reset()); // Normal resets retain the latest settings.
+    // reset() re-establishes the link modes, which requires the restarted
+    // command to be up, so waiting a bounded amount of time for the log
+    // lines gives a deterministic view of every session that happened.
+    auto sessions = wait_for_lines(3);
+    assert(sessions.size() == 3);
+    assert(sessions[0].find("38400/n/") == 0);
+    assert(sessions[1].find("9600/e/") == 0);
+    assert(sessions[2].find("9600/e/") == 0);
+    assert(sessions[0].substr(sessions[0].rfind('/')) != sessions[1].substr(sessions[1].rfind('/')));
+    assert(sessions[1].substr(sessions[1].rfind('/')) != sessions[2].substr(sessions[2].rfind('/')));
+    // The link modes are set again after the reset.
+    assert(wait_for_complete(session_pid(sessions[2])));
+    bus->close();
+    manager->stop();
+    manager->waitForStop();
+    unlink(logfile);
+    unlink(completefile.c_str());
+}
+
+// Pretend to be a wmbus-efr32 dongle on a pty: answer ID? (after an RX line,
+// as a busy dongle would) if answer is true, otherwise stay silent.
+static AccessCheck efr32_detect_on_pty(bool answer, Detected *detected)
+{
+    int master = posix_openpt(O_RDWR | O_NOCTTY);
+    assert(master >= 0 && grantpt(master) == 0 && unlockpt(master) == 0);
+    detected->found_file = ptsname(master);
+    bool stop = false;
+    std::thread dongle([&]() {
+        string received;
+        while (!stop)
+        {
+            struct pollfd pfd = { master, POLLIN, 0 };
+            if (poll(&pfd, 1, 50) <= 0) continue;
+            char buf[64];
+            ssize_t n = read(master, buf, sizeof(buf));
+            if (n <= 0) continue;
+            received.append(buf, n);
+            if (answer && received.find("ID?\n") != string::npos)
+            {
+                const char *reply =
+                    "RX:1:-80:C:A:0947372C8049715442161E96\r\n"
+                    "ID:wmbus-efr32:2:v1.0:cube2v0:zgm130s:0011223344556677\r\n";
+                assert(write(master, reply, strlen(reply)) == (ssize_t)strlen(reply));
+                received.clear();
+            }
+        }
+    });
+    auto manager = createSerialCommunicationManager(0, false);
+    AccessCheck ac = detectEFR32(detected, manager);
+    stop = true;
+    dongle.join();
+    close(master);
+    return ac;
+}
+
+void test_efr32_detect()
+{
+    Detected detected;
+    assert(efr32_detect_on_pty(true, &detected) == AccessCheck::AccessOK);
+    assert(detected.found_type == DEVICE_EFR32);
+    assert(detected.found_bps == 115200);
+    assert(detected.found_device_id == "0011223344556677");
+
+    Detected silent;
+    assert(efr32_detect_on_pty(false, &silent) == AccessCheck::NoProperResponse);
+}
+
 bool tst_parse(const char *data, std::unordered_map<std::string,std::pair<int,DVEntry>> *dv_entries, int testnr)
 {
     debug("\n\nTest nr %d......\n\n", testnr);
@@ -224,10 +626,10 @@ bool tst_ixmlparse(const char *hex, const char *grammar, std::unordered_map<std:
 {
     debug("\n\nTest ixml parse nr %d......\n\n", testnr);
     bool b;
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *ixml = rd.doc;
-    b = xmqParseBufferWithType(ixml, grammar, NULL, NULL, XMQ_CONTENT_IXML, 0);
+    XMQDoc *ixml = NULL;
+    XMQStatus rc = xmqNewDoc(&ixml);
+    assert(rc == XMQ_OK);
+    b = xmqParseBufferWithType(ixml, grammar, NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
     if (!b) {
         fprintf(stderr, "Failed to parse IXML grammar: %s\n", grammar);
         return false;
@@ -326,6 +728,45 @@ void tst_combinable(unordered_map<string,pair<int,DVEntry>> &values, const char 
     {
         fprintf(stderr, "Error in dvparser testnr %d: key %s %s combinable %s\n",
                 testnr, key, got ? "has unexpected" : "is missing", toString(vc));
+    }
+}
+
+void test_bcd_measurements()
+{
+    const char *keys[] = {"0913", "0A13", "0B13", "0C13", "0E13"};
+    const int sizes[] = {1, 2, 3, 4, 6};
+    int testnr = 1;
+    for (int i = 0; i < 5; ++i)
+    {
+        const string key = keys[i];
+        const size_t digits = sizes[i] * 2;
+        vector<string> invalid = {string(digits, 'A'), string(digits, 'F')};
+        for (size_t pos = 0; pos < digits; ++pos)
+        {
+            string value(digits, '0');
+            value[pos] = 'A';
+            invalid.push_back(value);
+        }
+        for (const string &value : invalid)
+        {
+            unordered_map<string,pair<int,DVEntry>> entries;
+            tst_parse((key + value).c_str(), &entries, testnr++);
+            double decoded = 0;
+            bool ok = entries.at(key).second.extractDouble(&decoded, false, false);
+            assert(ok == (value != string(digits, 'F')));
+            assert(std::isnan(decoded));
+        }
+        for (const bool negative : {false, true})
+        {
+            string value(digits, '0');
+            value[1] = '5';
+            if (negative) value[digits - 2] = 'F';
+            unordered_map<string,pair<int,DVEntry>> entries;
+            tst_parse((key + value).c_str(), &entries, testnr++);
+            double decoded = 0;
+            assert(entries.at(key).second.extractDouble(&decoded, false, false));
+            assert(decoded == (negative ? -5 : 5));
+        }
     }
 }
 
@@ -529,6 +970,194 @@ void test_dvparser()
     tst_double(dv_entries, "8402747F77", 10.0/3600.0, testnr);
     tst_double(dv_entries, "C402747F77", 18.0/3600.0, testnr);
     tst_double(dv_entries, "8403747F77", 26.0/3600.0, testnr);
+
+    testnr++;
+    dv_entries.clear();
+    // OMS Spec Vol.2 Annex N (Release E), N.13: TAF7 data with two inverse compact profiles.
+    // The base time CD 01 6D E2 03 30 is a Type M date/time behind the LVAR E2h, which
+    // EN 13757-3 table 5 defines as a binary value of 2 bytes, not as 226 bytes of text.
+    // Every record behind it must therefore still be found.
+    tst_parse("2F2F0E026099010000000E823C513000000000CD016DE20330CE0103951900000000"
+              "CD01831330410801030507090806040200000000000000000000000103050709080604020000000000000000000000010305070908"
+              "CE01833C050300000000"
+              "CD0183BC1330410800000000000000000000010305070908060402000000000000000000000001030507090806040200000000000000"
+              "C101740302FD971D00002F2F2F2F2F2F2F2F2F2F2F2F2F2F2F", &dv_entries, testnr);
+    tst_string(dv_entries, "CD016D", "0330", testnr);
+    tst_double(dv_entries, "CE0103", 1.995, testnr);
+    tst_double(dv_entries, "CE01833C", 0.305, testnr);
+    tst_string(dv_entries, "C10174", "03", testnr);
+    // The profile points, Annex N.13 prints them: import 1994, 1991, 1986 Wh, export stays 305 Wh.
+    tst_double(dv_entries, "8E02037F77", 1.994, testnr);
+    tst_double(dv_entries, "CE02037F77", 1.991, testnr);
+    tst_double(dv_entries, "8E03037F77", 1.986, testnr);
+    tst_double(dv_entries, "8E02037F77_2", 0.305, testnr);
+    // The actuality duration C1 01 74 03 comes after both profiles, still every point gets
+    // its own: 3 s plus 8 s spacing per point, point 1 at 11 s, point 46 (storage 49) at 371 s.
+    tst_string(dv_entries, "8402747F77", "0B000000", testnr);
+    tst_string(dv_entries, "C48801747F77", "73010000", testnr);
+    tst_string(dv_entries, "8402747F77_2", "0B000000", testnr);
+}
+
+void test_lvar()
+{
+    // EN 13757-3:2018 table 5.
+    struct { int lvar; int len; const char *type; } cases[] = {
+        { 0x00,  0, "text" },
+        { 0x30, 48, "text" },
+        { 0xbf, 191, "text" },
+        { 0xc0,  0, "bcd" },
+        { 0xc9,  9, "bcd" },
+        { 0xca, -1, "reserved" },
+        { 0xcf, -1, "reserved" },
+        { 0xd0,  0, "negative_bcd" },
+        { 0xd9,  9, "negative_bcd" },
+        { 0xda, -1, "reserved" },
+        { 0xdf, -1, "reserved" },
+        { 0xe0,  0, "binary" },
+        { 0xe2,  2, "binary" },
+        { 0xef, 15, "binary" },
+        { 0xf0, 16, "binary" },
+        { 0xf4, 32, "binary" },
+        { 0xf5, 48, "binary" },
+        { 0xf6, 64, "binary" },
+        { 0xf7, -1, "reserved" },
+        { 0xff, -1, "reserved" },
+    };
+    for (auto &c : cases)
+    {
+        int len = lvarLenBytes(c.lvar);
+        string type = lvarType(c.lvar);
+        if (len != c.len || type != c.type)
+        {
+            printf("ERROR! lvar %02x expected %d %s but got %d %s\n", c.lvar, c.len, c.type, len, type.c_str());
+        }
+    }
+
+    // A reserved LVAR leaves the length unknown. The records before it stay, nothing after it is guessed.
+    unordered_map<string,pair<int,DVEntry>> dv_entries;
+    tst_parse("01FD1705 0D03F7010203 01FD1706", &dv_entries, 1);
+    tst_string(dv_entries, "01FD17", "05", 1);
+    tst_no_key(dv_entries, "0D03", 1);
+    tst_no_key(dv_entries, "01FD17_2", 1);
+}
+
+void tst_type_m(const char *hex, bool ok_expected, double seconds_expected)
+{
+    vector<uchar> bytes;
+    hex2bin(hex, &bytes);
+    double seconds = 0;
+    bool ok = decodeTypeMDuration(bytes, &seconds);
+    if (ok != ok_expected || (ok && seconds != seconds_expected))
+    {
+        printf("ERROR! type m %s expected ok=%d %g s but got ok=%d %g s\n",
+               hex, ok_expected, seconds_expected, ok, seconds);
+    }
+}
+
+void tst_combinable_scale(const char *data, const char *key, double expected, int testnr)
+{
+    unordered_map<string,pair<int,DVEntry>> dv_entries;
+    tst_parse(data, &dv_entries, testnr);
+    int offset;
+    double value = 0;
+    bool ok = extractDVdouble(&dv_entries, key, &offset, &value);
+    if (!ok || fabs(value - expected) > fabs(expected) * 1e-12)
+    {
+        printf("ERROR! combinable scale test %d: got %.12g but expected %.12g for key %s\n", testnr, value, expected, key);
+    }
+}
+
+void test_combinable_scale()
+{
+    int exp = 0;
+    if (!combinableScaleExponent(0x70, &exp) || exp != -6) printf("ERROR! combinable 70 should scale 10^-6\n");
+    if (!combinableScaleExponent(0x77, &exp) || exp != 1) printf("ERROR! combinable 77 should scale 10^1\n");
+    if (!combinableScaleExponent(0x7d, &exp) || exp != 3) printf("ERROR! combinable 7d should scale 10^3\n");
+    if (combinableScaleExponent(0x78, &exp)) printf("ERROR! combinable 78 is an additive constant, not a scale\n");
+    if (combinableScaleExponent(0x3b, &exp)) printf("ERROR! combinable 3b (ForwardFlow) is not a scale\n");
+
+    // The Diehl Hydrus 2.0 high resolution volume, issue #2204: vif 91 is 10^-5 m3
+    // and the combinable 71 multiplies with 10^-5, 638618038717 gives 63.8618038717 m3.
+    tst_combinable_scale("0E9171178703188663", "0E9171", 63.8618038717, 1);
+    // The same value with a binary integer and the factor 10^3 (7d).
+    tst_combinable_scale("04937D0A000000", "04937D", 10.0, 2);
+    // Without a combinable the vif scale alone is used.
+    tst_combinable_scale("04130A000000", "0413", 0.01, 3);
+}
+
+void tst_value_to_string(double v, int decimals, const char *expected)
+{
+    string s = valueToString(v, Unit::M3, decimals);
+    if (s != expected)
+    {
+        printf("ERROR! valueToString(%.17g, %d) gave \"%s\" but expected \"%s\"\n", v, decimals, s.c_str(), expected);
+    }
+}
+
+void test_value_to_string()
+{
+    // The default 6 decimals, as std::to_string printed before.
+    tst_value_to_string(63.8618038717, 6, "63.861804");
+    tst_value_to_string(1.174, 6, "1.174");
+    tst_value_to_string(0, 6, "0");
+    tst_value_to_string(17, 6, "17");
+    tst_value_to_string(-0.002, 6, "-0.002");
+    tst_value_to_string(0.0000004, 6, "0");
+    tst_value_to_string(123456789.123456789, 6, "123456789.123457");
+    tst_value_to_string(std::nan(""), 6, "null");
+    // All digits of the Hydrus 2.0 high resolution volume, but no float noise.
+    tst_value_to_string(638618038717.0 / 1e10, 15, "63.8618038717");
+    tst_value_to_string(0.1 + 0.2, 15, "0.3");
+    tst_value_to_string(0.00001, 15, "0.00001");
+    // At most 15 significant digits: the decimals are cut when the integer part grows.
+    tst_value_to_string(12345678.1234567, 15, "12345678.1234567");
+    tst_value_to_string(123456789.1234567, 7, "123456789.123457");
+    tst_value_to_string(1e17, 15, "100000000000000000");
+    // Fewer decimals than the default.
+    tst_value_to_string(9.4170000001, 2, "9.42");
+    tst_value_to_string(2.4, 0, "2");
+    tst_value_to_string(2.6, 0, "3");
+}
+
+void test_type_m()
+{
+    // EN 13757-3:2018 table A.12, example 2: an event 34.5 s before the transmission,
+    // 2 byte timer, resolution 1/256 s.
+    tst_type_m("80DD" "50", true, -34.5);
+    // OMS Vol.2 Annex N.13 and the Apator TAF7 telegrams: the base time of a compact profile, 3 s.
+    tst_type_m("03" "30", true, 3);
+    // Resolution 2 s, and 1/32768 s.
+    tst_type_m("0A" "10", true, 20);
+    tst_type_m("0040" "70", true, 0.5);
+    // The start time does not matter for a relative time.
+    tst_type_m("03" "B0", true, 3);
+    // The most negative count signals "invalid", one above it is a valid value.
+    tst_type_m("80" "30", false, 0);
+    tst_type_m("81" "30", true, -127);
+    // Example 1 is an absolute time, 2013-01-02 01:02:03 UTC, no duration.
+    tst_type_m("0B600100" "21", false, 0);
+    // A reserved time offset (-15) is no duration either.
+    tst_type_m("01" "31", false, 0);
+    // No count byte, or more than LVAR EAh allows.
+    tst_type_m("30", false, 0);
+    tst_type_m("0000000000000000000030", false, 0);
+
+    unordered_map<string,pair<int,DVEntry>> dv_entries;
+    int testnr = 1;
+    // Example 2 as a data record: a duration, but no date.
+    tst_parse("0D6DE380DD50", &dv_entries, testnr);
+    tst_double(dv_entries, "0D6D", -34.5, testnr);
+    struct tm d;
+    int offset;
+    if (extractDVdate(&dv_entries, "0D6D", &offset, &d)) printf("ERROR! relative type m gave a date\n");
+
+    testnr++;
+    dv_entries.clear();
+    // A text of 2 bytes behind the same vif is neither a duration nor a Type G date.
+    tst_parse("0D6D020330", &dv_entries, testnr);
+    double v;
+    if (extractDVdouble(&dv_entries, "0D6D", &offset, &v)) printf("ERROR! text gave a duration\n");
+    if (extractDVdate(&dv_entries, "0D6D", &offset, &d)) printf("ERROR! text gave a date\n");
 }
 
 void test_ixmlparser()
@@ -786,6 +1415,13 @@ void test_ids()
 
     test_does_id_match_expression("78563413", "78563412,78563413", true, false);
     test_does_id_match_expression("78563413", "*,!00156327,!00048713", true, true);
+
+    // Some meters have hex digits in the id. The case of the digits in the expression must not matter.
+    test_does_id_match_expression("004444dd", "004444dd", true, false);
+    test_does_id_match_expression("004444dd", "004444DD", true, false);
+    test_does_id_match_expression("004444dd", "004444D*", true, true);
+    test_does_id_match_expression("004444dd", "*,!004444DD", false, false);
+    test_does_id_match_expression("004444dd", "004444DE", false, false);
 }
 
 void tst_address(string s, bool valid,
@@ -932,6 +1568,10 @@ void test_addresses()
     tst_address("12*", true, "12*", true, "___", 0xff, 0xff, false, false);
     tst_address("!1234567*", true, "1234567*", true, "___", 0xff, 0xff, false, true);
 
+    // The id is stored with lower case hex digits.
+    tst_address("004444DD.M=APT", true, "004444dd", false, "APT", 0xff, 0xff, false, false);
+    tst_address("004444DD14860303", true, "004444dd", false, "APT", 0x03, 0x03, false, false);
+
     tst_address_match("12345678", "12345678", 1, 1, 1, true, false);
     tst_address_match("12345678.M=ABB.V=77", "12345678", MANUFACTURER_ABB, 0x77, 88, true, false);
     tst_address_match("1*.V=77", "12345678", MANUFACTURER_ABB, 0x77, 1, true, false);
@@ -940,6 +1580,15 @@ void test_addresses()
     tst_address_match("12345678.M=ABB.V=67.T=06", "12345678", MANUFACTURER_ABB, 0x67, 0x07, false, false);
     tst_address_match("12345678.M=ABB.V=67.T=06", "12345678", MANUFACTURER_ABB+1, 0x67, 0x06, false, false);
     tst_address_match("12345678.M=ABB.V=67.T=06", "12345677", MANUFACTURER_ABB, 0x67, 0x06, false, false);
+
+    // Some meters set the top bit of the manufacturer field, eg 0x8614 instead of 0x0614 for APT.
+    // M=APT matches both, but M=1486 (the bytes in the telegram) matches only with the top bit set.
+    tst_address_match("004444DD.M=APT", "004444dd", MANUFACTURER_APT, 3, 3, true, false);
+    tst_address_match("004444DD.M=APT", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, true, false);
+    tst_address_match("!*.M=APT", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, true, true);
+    tst_address_match("*.M=APA", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, false, false);
+    tst_address_match("*.M=1486", "004444dd", MANUFACTURER_APT | 0x8000, 3, 3, true, false);
+    tst_address_match("*.M=1486", "004444dd", MANUFACTURER_APT, 3, 3, false, false);
 
     // Now verify filter out ! character. The filter out does notchange the test. It is still the same
     // test, but the match will be used as a filter out. Ie if the match triggers, then the telegram will be filtered out.
@@ -1511,6 +2160,7 @@ void testc(string file, string file_content,
                xbps.c_str(),
                xlm.c_str()
             );
+        assert(0); // Fail the test hard, a printed error is not enough.
     }
 }
 
@@ -1577,6 +2227,32 @@ void test_meters()
           "", // bus
           "0", // bps
           "c1"); // linkmodes)
+
+    // The bus key in the meter file sets the bus alias for the meter.
+    config_content =
+        "name=test\n"
+        "driver=multical21:c1\n"
+        "id=01234567\n"
+        "bus=BUS1\n";
+    testc("meter/buskey", config_content,
+          "kamwater", // driver
+          "", // extras
+          "BUS1", // bus
+          "0", // bps
+          "c1"); // linkmodes)
+
+    // The bus key overrides a bus in the driver string.
+    config_content =
+        "name=test\n"
+        "driver=piigth:BUS2:2400:mbus\n"
+        "id=01234567\n"
+        "bus=BUS1\n";
+    testc("meter/buskey-override", config_content,
+          "piigth", // driver
+          "", // extras
+          "BUS1", // bus
+          "2400", // bps
+          "mbus"); // linkmodes)
 
 
     testm("unknown(offset=162)", true,
@@ -1909,85 +2585,90 @@ void test_translate()
 
 }
 
-void test_reserved_bits()
+void test_translate_unknown_bits()
 {
-    // Narrow field: bit 0 named, bits 1-2 should become RESERVED_BIT_1/RESERVED_BIT_2.
-    Translate::Lookup marked =
+    // BitToString with explicit mask 0xf0, but map entries only cover 0x10/0x20/0x40,
+    // so 0x80 is inside the mask yet has no map entry -> it is an "unknown" bit.
+    // Also has an IndexToString rule which must never contribute unknowns or names.
+    Translate::Lookup lookup =
         Translate::Lookup()
         .add(Translate::Rule("FLAGS", Translate::MapType::BitToString)
-             .set(MaskBits(0x07))
-             .add(Translate::Map(0x01, "FOO", TestBit::Set))
-             .markReservedBits()
-            );
+             .set(MaskBits(0xf0))
+             .add(Translate::Map(0x10, "A", TestBit::Set))
+             .add(Translate::Map(0x20, "B", TestBit::Set))
+             .add(Translate::Map(0x40, "C", TestBit::Set))
+             )
+        .add(Translate::Rule("INDEX", Translate::MapType::IndexToString)
+             .set(MaskBits(0x0f))
+             .add(Translate::Map(0x00, "IDX0", TestBit::Set))
+             )
+        ;
 
-    string s = sortStatusString(marked.translate(0x07));
-    string e = sortStatusString("FOO RESERVED_BIT_1 RESERVED_BIT_2");
-    if (s != e)
+    // 0x80: in-mask but uncovered -> unknown = 0x80.
     {
-        printf("ERROR reserved_bits marked translate expected \"%s\" but got \"%s\"\n", e.c_str(), s.c_str());
+        auto u = lookup.unknownBits(0x80);
+        if (u.size() != 1) { printf("ERROR unknownBits(0x80): expected 1 rule, got %zu\n", u.size()); }
+        auto i = u.find("FLAGS");
+        if (i == u.end()) { printf("ERROR unknownBits(0x80): expected FLAGS key\n"); }
+        else if (i->second != 0x80) { printf("ERROR unknownBits(0x80): expected 0x80 got 0x%llx\n", (unsigned long long)i->second); }
     }
 
-    // Reserved bit markers behave like any other map entry: only listed when actually set.
-    s = marked.translate(0x01);
-    e = "FOO";
-    if (s != e)
+    // 0xb0: covered bits also set; only 0x80 remains unknown.
     {
-        printf("ERROR reserved_bits marked translate(0x01) expected \"%s\" but got \"%s\"\n", e.c_str(), s.c_str());
+        auto u = lookup.unknownBits(0x80 | 0x10 | 0x20);
+        auto i = u.find("FLAGS");
+        if (i == u.end() || i->second != 0x80) { printf("ERROR unknownBits(0xb0): expected FLAGS=0x80\n"); }
     }
 
-    map<string,bool> obj = marked.translateToObject(0x07);
-    if (obj.size() != 3 || !obj["FOO"] || !obj["RESERVED_BIT_1"] || !obj["RESERVED_BIT_2"])
+    // 0x30: only covered bits set -> the rule is still reported, with unknown 0.
     {
-        printf("ERROR reserved_bits marked translateToObject(0x07) did not contain expected 3 true members\n");
+        auto u = lookup.unknownBits(0x30);
+        auto i = u.find("FLAGS");
+        if (i == u.end() || i->second != 0) { printf("ERROR unknownBits(0x30): expected FLAGS=0\n"); }
     }
 
-    // Same lookup, but without opting in: unhandled bits fall back to the old numeric suffix.
-    Translate::Lookup unmarked =
-        Translate::Lookup()
-        .add(Translate::Rule("FLAGS", Translate::MapType::BitToString)
-             .set(MaskBits(0x07))
-             .add(Translate::Map(0x01, "FOO", TestBit::Set))
-            );
-
-    s = sortStatusString(unmarked.translate(0x07));
-    e = sortStatusString("FOO FLAGS_6");
-    if (s != e)
+    // flagNames: only BitToString "to" names, IndexToString names excluded.
     {
-        printf("ERROR reserved_bits unmarked translate expected \"%s\" but got \"%s\"\n", e.c_str(), s.c_str());
+        auto n = lookup.flagNames();
+        string j;
+        for (string s : n) j += s + ",";
+        if (j != "A,B,C,") { printf("ERROR flagNames: expected \"A,B,C,\" got \"%s\"\n", j.c_str()); }
     }
 
-    obj = unmarked.translateToObject(0x07);
-    if (obj.size() != 1 || !obj["FOO"])
+    // AutoMask rules still report 0: with no explicit mask their span is the OR of
+    // their map bits, so every bit they touch is by definition mapped.
     {
-        printf("ERROR reserved_bits unmarked translateToObject(0x07) should only contain FOO\n");
+        Translate::Lookup am =
+            Translate::Lookup()
+            .add(Translate::Rule("AUTO", Translate::MapType::BitToString)
+                 .add(Translate::Map(0x01, "X", TestBit::Set))
+                 .add(Translate::Map(0x02, "Y", TestBit::Set))
+                 )
+            ;
+        auto u = am.unknownBits(0xff);
+        auto i = u.find("AUTO");
+        if (i == u.end() || i->second != 0) { printf("ERROR auto unknownBits: expected AUTO=0\n"); }
     }
 
-    // AutoMask: nothing to reserve against, since the mask itself is only known at translate time.
-    Translate::Lookup autoMasked =
-        Translate::Lookup()
-        .add(Translate::Rule("AUTO", Translate::MapType::BitToString)
-             .add(Translate::Map(0x01, "FOO", TestBit::Set))
-             .markReservedBits()
-            );
-
-    if (autoMasked.rules[0].map.size() != 1)
+    // A rule whose trigger bits are not present in the input must be skipped.
     {
-        printf("ERROR reserved_bits AutoMask rule should not have gained any markers\n");
+        Translate::Lookup tr =
+            Translate::Lookup()
+            .add(Translate::Rule("TRIG", Translate::MapType::BitToString)
+                 .set(TriggerBits(0x02))
+                 .set(MaskBits(0x38))
+                 .add(Translate::Map(0x08, "T1", TestBit::Set))
+                 )
+            ;
+        // 0x20 is unknown for the rule, but the trigger bit 0x02 is not set -> skipped.
+        auto u = tr.unknownBits(0x20);
+        if (u.find("TRIG") != u.end()) { printf("ERROR trigger not set should be skipped\n"); }
+        // With the trigger bit set, 0x20 is reported as unknown.
+        auto u2 = tr.unknownBits(0x20 | 0x02);
+        auto i = u2.find("TRIG");
+        if (i == u2.end() || i->second != 0x20) { printf("ERROR trigger set should report TRIG=0x20\n"); }
     }
 
-    // Only BitToString rules support markers.
-    Translate::Lookup indexed =
-        Translate::Lookup()
-        .add(Translate::Rule("IDX", Translate::MapType::IndexToString)
-             .set(MaskBits(0x03))
-             .add(Translate::Map(0x00, "ZERO", TestBit::Set))
-             .markReservedBits()
-            );
-
-    if (indexed.rules[0].map.size() != 1)
-    {
-        printf("ERROR reserved_bits IndexToString rule should not have gained any markers\n");
-    }
 }
 
 void test_translate_pre_shift_right()
@@ -2343,6 +3024,92 @@ void test_iu891a_slip()
         if (out != expected)
             printf("ERROR iu891a_slip 7: bad real-frame payload after skip (got %zu bytes)\n", out.size());
     }
+}
+
+void test_metise()
+{
+    // The checksum test vectors from appendix A.2 of the Metis-e manual.
+    vector<uchar> v;
+    hex2bin("0201000002870100160204040041424344", &v);
+    if (metiseChecksum(v, 0, 4) != 0x03) printf("ERROR metise 1: checksum vector 1\n");
+    if (metiseChecksum(v, 4, 5) != 0x92) printf("ERROR metise 1: checksum vector 2\n");
+    if (metiseChecksum(v, 9, 8) != 0x06) printf("ERROR metise 1: checksum vector 3\n");
+
+    // Requests from the examples in the manual.
+    struct { uchar cmd; const char *options; const char *expected; } reqs[] = {
+        { METISE_CMD_DATARX_START_REQ, "", "0202000000" },
+        { METISE_CMD_DATARX_STOP_REQ, "", "0203000001" },
+        { METISE_CMD_GET_REQ, "090181", "02050300090181" "8D" },
+        { METISE_CMD_GET_REQ, "090180", "02050300090180" "8C" },
+        { METISE_CMD_SETRAM_REQ, "0B010A", "021203000B010A" "13" },
+        { METISE_CMD_SET_REQ, "070101", "02040300070101" "02" },
+    };
+    for (auto &r : reqs)
+    {
+        vector<uchar> options, request;
+        hex2bin(r.options, &options);
+        buildMetisERequest(r.cmd, options, request);
+        string got = bin2hex(request);
+        if (got != r.expected) printf("ERROR metise 2: expected %s got %s\n", r.expected, got.c_str());
+    }
+
+    // The CMD_DATAEX_IND example of the manual, rssi -45, a timestamp, T mode, frame format A,
+    // preceded by garbage and followed by the start of the next frame.
+    string ind = "02812A000D01D30E04FA9CAE06030102050101"
+        "0619" "4793444433221155378C20758B8877665593445508FF040000" "F1";
+    vector<uchar> data;
+    hex2bin("FF0002AA" + ind + "0281", &data);
+
+    size_t skipped = 0, frame_length = 0;
+    int cmd = 0;
+    vector<uchar> payload;
+    FrameStatus status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    if (status != FullFrame || skipped != 4 || frame_length != ind.length()/2 || cmd != METISE_CMD_DATAEX_IND)
+    {
+        printf("ERROR metise 3: got %s skipped=%zu frame_length=%zu cmd=%02x\n",
+               toString(status), skipped, frame_length, cmd);
+    }
+
+    vector<uchar> frame;
+    int rssi = 0;
+    LinkMode lm = LinkMode::UNKNOWN;
+    bool ok = decodeMetisEDataInd(payload, frame, &rssi, &lm);
+    string got = bin2hex(frame);
+    if (!ok || rssi != -45 || lm != LinkMode::T1 ||
+        got != "194793444433221155378C20758B8877665593445508FF040000")
+    {
+        printf("ERROR metise 4: ok=%d rssi=%d lm=%s frame=%s\n", ok, rssi, toString(lm), got.c_str());
+    }
+
+    // What remains is the start of a frame.
+    data.erase(data.begin(), data.begin()+skipped+frame_length);
+    status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    if (status != PartialFrame || skipped != 0) printf("ERROR metise 5: expected partial frame\n");
+
+    // A bad checksum is skipped.
+    data.clear();
+    hex2bin("02440300010100" "00", &data);
+    status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    if (status != PartialFrame || skipped != data.size()) printf("ERROR metise 6: bad checksum not skipped\n");
+
+    // The factory settings confirmation of the manual (10.2.7.1), where the checksum is
+    // printed as C5 (copied from the firmware version example) but the bytes give CE.
+    data.clear();
+    hex2bin("02450D000101008008332211" "0C02020000" "CE", &data);
+    status = checkMetisEFrame(data, &skipped, &frame_length, &cmd, payload);
+    vector<uchar> fs;
+    if (status != FullFrame || cmd != (METISE_CMD_GET_REQ|METISE_CNF) ||
+        !findMetisEOption(payload, METISE_OPT_FACTORYSETTINGS, &fs) || fs.size() != 8 || fs[3] != METISE_PRODUCT_ID)
+    {
+        printf("ERROR metise 7: factory settings not found\n");
+    }
+
+    // Receive modes.
+    if (metisERxMode(parseLinkModes("t1")) != METISE_RXMODE_T) printf("ERROR metise 8: t1\n");
+    if (metisERxMode(parseLinkModes("c1")) != METISE_RXMODE_C) printf("ERROR metise 8: c1\n");
+    if (metisERxMode(parseLinkModes("c1,t1")) != METISE_RXMODE_CT) printf("ERROR metise 8: c1,t1\n");
+    if (metisERxMode(parseLinkModes("s1")) != METISE_RXMODE_S) printf("ERROR metise 8: s1\n");
+    if (metisERxMode(parseLinkModes("s1,t1")) != -1) printf("ERROR metise 8: s1,t1\n");
 }
 
 void test_dvs()
@@ -3077,10 +3844,14 @@ LIST_OF_QUANTITIES
     // Test text unit: text
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    // I do not know how to handle the text unit yet.
+    // I do not know how to handle the text quantity yet.
     // Mark it as tested....
     q_set.erase(Quantity::Text);
     q_set.erase(Quantity::Hex);
+
+    // I do not know how to handle the flags quantity yet.
+    // Mark it as tested....
+    q_set.erase(Quantity::Flags);
 
     check_quantities_tested(q_set);
 }
@@ -3409,6 +4180,29 @@ void test_formulas_datetimes()
     test_datetime(f.get(), "'2001-02-28' -12month", 2000, 2, 29);
     // 2100 is not a leap year since %100=0 and not overriden %400 != 0.
     test_datetime(f.get(), "'2000-02-29' +(12month * 100counter)", 2100,2,28);
+
+    // A month or year shift that does not fit an int, or a timestamp too far away, is a missing
+    // value. The fuzzer fed such a corrupt date register to the month formula of mkradio3.
+    const char *too_far[] = {
+        "'2000-01-01' + ((1000000counter * 1000000counter * 1000000counter) * 1month)",
+        "'2000-01-01' - ((1000000counter * 1000000counter * 1000000counter) * 1month)",
+        "'2000-01-01' + ((1000000counter * 1000000counter) * 1y)",
+        "('2000-01-01' + ((1000000counter * 1000000counter * 1000000counter) * 1s)) + 1month",
+    };
+    for (const char *formula : too_far)
+    {
+        f->clear();
+        f->parse(NULL, formula);
+        if (!f->valid())
+        {
+            printf("ERROR formula \"%s\" is not valid: %s\n", formula, f->errors().c_str());
+        }
+        double v = f->calculate(Unit::UnixTimestamp);
+        if (!std::isnan(v))
+        {
+            printf("ERROR expected a missing value (nan) but got %.17g when testing \"%s\"\n", v, formula);
+        }
+    }
 }
 
 void test_formulas_parsing_1()
@@ -3694,5 +4488,45 @@ void test_dynamic_loading()
     {
         printf("ERROR in dynamic loading got %s but expected %s!\n",
                toString(vr), toString(VIFRange::DateTime));
+    }
+}
+
+void test_response_waiter()
+{
+    ResponseWaiter rw("test_response_waiter");
+    int value = -1;
+
+    // A response that arrives before the wait is entered must not be lost.
+    rw.expect();
+    if (!rw.respond(7)) printf("ERROR in response waiter, expected response was not delivered!\n");
+    if (!rw.wait(1000, &value) || value != 7)
+    {
+        printf("ERROR in response waiter, early response was lost, got value %d!\n", value);
+    }
+
+    // A response that nobody expects is ignored, and does not satisfy the next wait.
+    if (rw.respond(8)) printf("ERROR in response waiter, unexpected response was delivered!\n");
+    rw.expect();
+    if (rw.wait(50, &value)) printf("ERROR in response waiter, wait returned without a response!\n");
+
+    // A response with another id than the expected one is ignored.
+    rw.expect(5);
+    if (rw.respond(0, 6)) printf("ERROR in response waiter, response with wrong id was delivered!\n");
+    if (!rw.respond(0, 5)) printf("ERROR in response waiter, response with expected id was not delivered!\n");
+    if (!rw.wait(1000, NULL)) printf("ERROR in response waiter, response with expected id was lost!\n");
+
+    // A response delivered by another thread wakes the waiting thread.
+    value = -1;
+    rw.expect();
+    std::thread responder([&rw]()
+    {
+        usleep(20*1000);
+        rw.respond(1);
+    });
+    bool ok = rw.wait(5000, &value);
+    responder.join();
+    if (!ok || value != 1)
+    {
+        printf("ERROR in response waiter, response from other thread was lost, got value %d!\n", value);
     }
 }

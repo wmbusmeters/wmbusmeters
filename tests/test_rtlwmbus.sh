@@ -24,6 +24,8 @@ if [ "$?" = "0" ]
 then
     printOK "$TESTNAME"
     TESTRESULT="OK"
+else
+    printERROR "$TESTNAME"
 fi
 
 if [ "$TESTRESULT" = "ERROR" ]; then printERROR "$TESTNAME";  exit 1; fi

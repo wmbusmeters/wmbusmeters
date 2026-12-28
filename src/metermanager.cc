@@ -48,7 +48,18 @@ private:
     string analyze_key_;
     bool analyze_verbose_;
     vector<MeterInfo> meter_templates_;
+    struct TemplateUpdates
+    {
+        bool received {};
+        vector<bool> addresses;
+    };
+    vector<TemplateUpdates> template_updates_;
+    // The meters are added by the receiving thread (when a template creates a meter)
+    // while the timer thread polls them. Always take this lock when touching meters_,
+    // and iterate over a snapshot so that the lock is not held during slow bus I/O.
     vector<shared_ptr<Meter>> meters_;
+    RecursiveMutex meters_mutex_;
+#define LOCK_METERS(where) WITH(meters_mutex_, meters_mutex, where)
     vector<function<bool(AboutTelegram&,vector<uchar>)>> telegram_listeners_;
     function<void(Telegram*t,Meter*)> on_meter_updated_;
 
@@ -56,10 +67,19 @@ public:
     void addMeterTemplate(MeterInfo &mi)
     {
         meter_templates_.push_back(mi);
+        template_updates_.push_back({false, vector<bool>(mi.address_expressions.size(), false)});
+    }
+
+    // Return a copy of the meters, which can be iterated without holding the lock.
+    vector<shared_ptr<Meter>> snapshot()
+    {
+        LOCK_METERS(snapshot);
+        return meters_;
     }
 
     void addMeter(shared_ptr<Meter> meter)
     {
+        LOCK_METERS(addMeter);
         meters_.push_back(meter);
         meter->setIndex(meters_.size());
         meter->onUpdate(on_meter_updated_);
@@ -68,27 +88,55 @@ public:
 
     Meter *lastAddedMeter()
     {
+        LOCK_METERS(lastAddedMeter);
         return meters_.back().get();
     }
 
     void removeAllMeters()
     {
+        LOCK_METERS(removeAllMeters);
         meters_.clear();
+        for (auto &updates : template_updates_)
+        {
+            updates.received = false;
+            fill(updates.addresses.begin(), updates.addresses.end(), false);
+        }
     }
 
     void forEachMeter(std::function<void(Meter*)> cb)
     {
-        for (auto &meter : meters_)
+        for (auto &meter : snapshot())
         {
             cb(meter.get());
         }
     }
 
+    bool allTemplatesUpdated()
+    {
+        LOCK_METERS(allTemplatesUpdated);
+        for (size_t i = 0; i < meter_templates_.size(); ++i)
+        {
+            auto &updates = template_updates_[i];
+            if (!updates.received) return false;
+            auto &expressions = meter_templates_[i].address_expressions;
+            for (size_t j = 0; j < expressions.size(); ++j)
+            {
+                auto &expression = expressions[j];
+                // Wildcards cannot enumerate every meter; keep waiting for one match
+                // per template, but require every explicitly listed meter address.
+                if (!expression.has_wildcard && !expression.filter_out && !expression.required &&
+                    !updates.addresses[j]) return false;
+            }
+        }
+        return true;
+    }
+
     bool hasAllMetersReceivedATelegram()
     {
-        if (meters_.size() < meter_templates_.size()) return false;
+        if (!allTemplatesUpdated()) return false;
+        vector<shared_ptr<Meter>> meters = snapshot();
 
-        for (auto &meter : meters_)
+        for (auto &meter : meters)
         {
             if (meter->numUpdates() == 0) return false;
         }
@@ -98,6 +146,7 @@ public:
 
     bool hasMeters()
     {
+        LOCK_METERS(hasMeters);
         return meters_.size() != 0 || meter_templates_.size() != 0;
     }
 
@@ -144,7 +193,7 @@ public:
         string verbose_info;
 
         vector<Address> addresses;
-        for (auto &m : meters_)
+        for (auto &m : snapshot())
         {
             bool h = m->handleTelegram(about, input_frame, simulated, &addresses, &exact_id_match);
             if (h) handled = true;
@@ -154,7 +203,7 @@ public:
         // then lets check if there is a template that can create a meter for it.
         if (!handled && !exact_id_match)
         {
-            debug("(meter) no meter handled %s checking %d templates.\n",
+            debug("(meter) no meter handled %s checking %zu templates.\n",
                     Address::concat(addresses).c_str(), meter_templates_.size());
             // Not handled, maybe we have a template to create a new meter instance for this telegram?
             Telegram t;
@@ -164,8 +213,9 @@ public:
 
             if (ok)
             {
-                for (auto &mi : meter_templates_)
+                for (size_t template_index = 0; template_index < meter_templates_.size(); ++template_index)
                 {
+                    auto &mi = meter_templates_[template_index];
                     if (MeterCommonImplementation::isTelegramForMeter(&t, NULL, &mi))
                     {
                         // We found a match, make a copy of the meter info.
@@ -212,6 +262,24 @@ public:
                         }
                         // Now build a meter object with for this exact id.
                         auto meter = createMeter(&meter_info);
+                        // Record successful updates before the application's oneshot check.
+                        meter->onUpdate([this, template_index](Telegram *telegram, Meter *) {
+                            LOCK_METERS(recordUpdate);
+                            auto &updates = template_updates_[template_index];
+                            updates.received = true;
+                            auto &expressions = meter_templates_[template_index].address_expressions;
+                            for (size_t i = 0; i < expressions.size(); ++i)
+                            {
+                                for (auto &address : telegram->addresses)
+                                {
+                                    if (expressions[i].match(address.id, address.mfct,
+                                                             address.version, address.type))
+                                    {
+                                        updates.addresses[i] = true;
+                                    }
+                                }
+                            }
+                        });
                         addMeter(meter);
                         verbose("(meter) used meter template %s %s %s to match %s\n",
                                 mi.name.c_str(),
@@ -248,7 +316,7 @@ public:
                             string aesc = AddressExpression::concat(meter->addressExpressions());
                             // Oups, we added a new meter object tailored for this telegram
                             // but it still did not match! This is probably an error in wmbusmeters!
-                            warning("(meter) newly created meter (%s %s %s) did not match telegram! ",
+                            warning("(meter) newly created meter (%s %s %s) did not match telegram! "
                                     "Please open an issue at https://github.com/wmbusmeters/wmbusmeters/\n",
                                     meter->name().c_str(), aesc.c_str(), meter->driverName().str().c_str());
                         }
@@ -322,7 +390,7 @@ public:
 
     void pollMeters(shared_ptr<BusManager> bus)
     {
-        for (auto &m : meters_)
+        for (auto &m : snapshot())
         {
             m->poll(bus);
         }
@@ -341,7 +409,7 @@ public:
         analyze_verbose_ = verbose;
     }
 
-    string findBestNewStyleDriver(MeterInfo &mi,
+    string findBestNewStyleDriver(Address &address,
                                   int *best_length,
                                   int *best_understood,
                                   Telegram &t,
@@ -357,7 +425,7 @@ public:
             DriverInfo di;
             if (!lookupDriverInfo(only, &di))
             {
-                error(EXIT_DRIVER_ERROR, "No such driver %s\n", only.c_str());
+                errorAndExit(EXIT_DRIVER_ERROR, "No such driver %s\n", only.c_str());
             }
             only = di.name().str();
         }
@@ -365,11 +433,8 @@ public:
         for (DriverInfo *ndr : allDrivers())
         {
             string driver_name = toString(*ndr);
-            if (only != "")
-            {
-                if (driver_name != only) continue;
-                return driver_name;
-            }
+            // When only one driver is requested, analyze the telegram with that driver alone.
+            if (only != "" && driver_name != only) continue;
 
             if (only == "" &&
                 !isMeterDriverReasonableForMedia(driver_name, t.dll_type) &&
@@ -380,10 +445,7 @@ public:
             }
 
             debug("Testing driver %s...\n", driver_name.c_str());
-            mi.driver_name = driver_name;
-            mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning about poll inteval.
-
-            auto meter = createMeter(&mi);
+            auto meter = createMeterForAddress(address, analyze_key_, driver_name);
 
             bool match = false;
             vector<Address> addresses;
@@ -407,16 +469,24 @@ public:
                 int l = 0;
                 int u = 0;
                 t.analyzeParse(OutputFormat::NONE, &l, &u);
-                if (analyze_verbose_ && only == "") printf("(verbose) new %02d/%02d %s\n", u, l, driver_name.c_str());
+                if (only != "")
+                {
+                    *best_understood = u;
+                    *best_length = l;
+                    return driver_name;
+                }
+                if (analyze_verbose_) printf("(verbose) new %02d/%02d %s\n", u, l, driver_name.c_str());
                 if (u > *best_understood)
                 {
                     *best_understood = u;
                     *best_length = l;
                     best_driver = ndr->name().str();
-                    if (analyze_verbose_ && only == "") printf("(verbose) new best so far: %s %02d/%02d\n", best_driver.c_str(), u, l);
+                    if (analyze_verbose_) printf("(verbose) new best so far: %s %02d/%02d\n", best_driver.c_str(), u, l);
                 }
             }
         }
+        // The requested driver is used even if it did not handle the telegram, eg with a wrong key.
+        if (only != "") return only;
         return best_driver;
     }
 
@@ -437,7 +507,7 @@ public:
 
         if (meter_templates_.size() > 0)
         {
-            error(EXIT_USAGE_ERROR, "You cannot specify a meter quadruple when analyzing.\n"
+            errorAndExit(EXIT_USAGE_ERROR, "You cannot specify a meter quadruple when analyzing.\n"
                   "Instead use --analyze=<format>:<driver>:<key>\n"
                   "where <formt> <driver> <key> are all optional.\n"
                   "E.g.        --analyze=terminal:multical21:001122334455667788001122334455667788\n"
@@ -445,11 +515,7 @@ public:
                   "            --analyze\n");
         }
 
-        // Overwrite the id with the id from the telegram to be analyzed.
-        MeterInfo mi;
-        mi.key = analyze_key_;
-        mi.address_expressions.clear();
-        mi.address_expressions.push_back(AddressExpression(t.addresses.back()));
+        Address address = t.addresses.back();
 
         // This will be the driver that will actually decode and print with.
         string using_driver;
@@ -459,11 +525,9 @@ public:
         // Driver that understands most of the telegram content.
         int best_length = 0;
         int best_understood = 0;
-        string best_driver = findBestNewStyleDriver(mi, &best_length, &best_understood, t, about, input_frame, simulated, "");
+        string best_driver = findBestNewStyleDriver(address, &best_length, &best_understood, t, about, input_frame, simulated, "");
 
         if (best_driver == "") best_driver = "unknown";
-
-        mi.driver_name = DriverName(best_driver);
 
         // Default to best driver....
         using_driver = best_driver;
@@ -487,15 +551,13 @@ public:
 
         if (force_driver != "")
         {
-            using_driver = findBestNewStyleDriver(mi, &force_length, &force_understood, t, about, input_frame, simulated,
+            using_driver = findBestNewStyleDriver(address, &force_length, &force_understood, t, about, input_frame, simulated,
                                                   force_driver);
             using_length = force_length;
             using_understood = force_understood;
         }
 
-        mi.driver_name = using_driver;
-        mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning about poll inteval.
-        auto meter = createMeter(&mi);
+        auto meter = createMeterForAddress(address, analyze_key_, using_driver);
 
         assert(meter != NULL);
 
@@ -518,9 +580,9 @@ public:
                 string hr, fields, json;
                 vector<string> envs, more_json, selected_fields;
 
-                auto rd = xmqNewDoc();
-                assert(rd.status == XMQ_OK);
-                XMQDoc *doc = rd.doc;
+                XMQDoc *doc = NULL;
+                XMQStatus rc = xmqNewDoc(&doc);
+                assert(rc == XMQ_OK);
                 meter->printMeter(&t, &hr, &fields, '\t', &envs, &more_json, &selected_fields, doc);
                 json = docToString(doc, XMQ_CONTENT_JSON, true);
                 xmqFreeDoc(doc);
@@ -555,9 +617,9 @@ public:
 
         string hr, fields, json;
         vector<string> envs, more_json, selected_fields;
-        auto rd = xmqNewDoc();
-        assert(rd.status == XMQ_OK);
-        XMQDoc *doc = rd.doc;
+        XMQDoc *doc = NULL;
+        XMQStatus rc = xmqNewDoc(&doc);
+        assert(rc == XMQ_OK);
         meter->printMeter(&t, &hr, &fields, '\t', &envs, &more_json, &selected_fields, doc);
         json = docToString(doc, XMQ_CONTENT_JSON, true);
         xmqFreeDoc(doc);
@@ -580,7 +642,7 @@ public:
         }
     }
 
-    MeterManagerImplementation(bool daemon) : is_daemon_(daemon) {}
+    MeterManagerImplementation(bool daemon) : is_daemon_(daemon), meters_mutex_("meters_mutex") {}
     ~MeterManagerImplementation() {}
 };
 

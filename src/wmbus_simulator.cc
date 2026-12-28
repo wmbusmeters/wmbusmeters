@@ -145,11 +145,11 @@ void WMBusSimulator::simulate()
             }
             if (found_time)
             {
-                debug("(simulation) from file \"%s\" to trigger at relative time %ld\n", hex.c_str(), rel_time);
+                debug("(simulation) from file \"%s\" to trigger at relative time %lld\n", hex.c_str(), (long long)rel_time);
                 time_t curr = time(NULL);
                 if (curr < start_time+rel_time)
                 {
-                    debug("(simulation) waiting %d seconds before simulating telegram.\n", (start_time+rel_time)-curr);
+                    debug("(simulation) waiting %lld seconds before simulating telegram.\n", (long long)((start_time+rel_time)-curr));
                     for (;;)
                     {
                         curr = time(NULL);
@@ -177,7 +177,7 @@ void WMBusSimulator::simulate()
         bool ok = hex2bin(hex.c_str(), &payload);
         if (!ok)
         {
-            error(EXIT_BUS_DEVICE_ERROR, "Not a valid string of hex bytes! \"%s\"\n", l.c_str());
+            errorAndExit(EXIT_BUS_DEVICE_ERROR, "Not a valid string of hex bytes! \"%s\"\n", l.c_str());
         }
 
         size_t frame_length;

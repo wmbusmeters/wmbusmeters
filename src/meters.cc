@@ -87,6 +87,7 @@ DriverInfo *lookupDriver(string name)
 
 vector<DriverInfo*> &allDrivers()
 {
+    verifyDriverLookupCreated();
     return *registered_drivers_list_;
 }
 
@@ -121,7 +122,7 @@ void addRegisteredDriver(DriverInfo di)
     verifyDriverLookupCreated();
     if (registered_drivers_->count(di.name().str()) != 0)
     {
-        error(EXIT_DRIVER_ERROR, "Two drivers trying to register the name \"%s\"\n", di.name().str().c_str());
+        errorAndExit(EXIT_DRIVER_ERROR, "Two drivers trying to register the name \"%s\"\n", di.name().str().c_str());
     }
 
     (*registered_drivers_)[di.name().str()] = di;
@@ -131,15 +132,40 @@ void addRegisteredDriver(DriverInfo di)
 
 bool DriverInfo::detect(uint16_t mfct, uchar version, uchar type)
 {
+    return detectRank(mfct, version, type) >= 0;
+}
+
+int DriverInfo::detectRank(uint16_t mfct, uchar version, uchar type)
+{
+    int best = -1;
     for (auto &dd : mvts_)
     {
         if (dd.mfct == 0 && dd.type == 0 && dd.version == 0) continue; // Ignore drivers with no detection.
-        bool version_match = dd.version == 0xff || dd.version == version;
-        bool type_match = dd.type == 0xff || dd.type == type;
         // Some weird meters (aptor08 and itronheat) send a mfct where the first character is lower case,
         // which results in mfct which are bigger than 32767, therefore restrict mfct to correct range
         // and the normal check will work.
-        if ((dd.mfct & 0x7fff) == (mfct & 0x7fff) && version_match && type_match ) return true;
+        if ((dd.mfct & 0x7fff) != (mfct & 0x7fff)) continue;
+        int rank = 0;
+        if (dd.version != version)
+        {
+            if (dd.version != 0xff) continue;
+            rank++;
+        }
+        if (dd.type != type)
+        {
+            if (dd.type != 0xff) continue;
+            rank++;
+        }
+        if (best == -1 || rank < best) best = rank;
+    }
+    return best;
+}
+
+bool DriverInfo::hasMVT(uint16_t mfct, uchar version, uchar type)
+{
+    for (auto &dd : mvts_)
+    {
+        if ((dd.mfct & 0x7fff) == (mfct & 0x7fff) && dd.version == version && dd.type == type) return true;
     }
     return false;
 }
@@ -193,7 +219,7 @@ bool staticRegisterDriver(function<void(DriverInfo&)> setup)
             bool foo = p->detect(d.mfct, d.version, d.type);
             if (foo)
             {
-                error(EXIT_DRIVER_ERROR, "Internal error: driver %s tried to register the same auto detect combo as driver %s alread has taken!\n",
+                errorAndExit(EXIT_DRIVER_ERROR, "Internal error: driver %s tried to register the same auto detect combo as driver %s alread has taken!\n",
                       di.name().str().c_str(), p->name().str().c_str());
             }
         }
@@ -207,44 +233,6 @@ bool staticRegisterDriver(function<void(DriverInfo&)> setup)
     // To debug this you have to uncomment the printf below.
     // fprintf(stderr, "(STATIC) added driver: %s\n", di.name().str().c_str());
     return true;
-}
-
-static XMQProceed collect_mvt_cb(XMQDoc *doc, XMQNode *node, vector<MVT> *mvts)
-{
-    string mvt_s = xmqGetStringRel(doc, ".", node);
-    auto fields = splitString(mvt_s, ',');
-    if (fields.size() != 3) return XMQ_CONTINUE;
-    uint16_t mfct = 0;
-    if (fields[0].length() == 3)
-    {
-        mfct = toMfctCode(fields[0][0], fields[0][1], fields[0][2]);
-    }
-    else
-    {
-        char *eptr;
-        mfct = (uint16_t)strtol(fields[0].c_str(), &eptr, 16);
-        if (*eptr) return XMQ_CONTINUE;
-    }
-    uchar version = (uchar)strtol(fields[1].c_str(), NULL, 16);
-    uchar type    = (uchar)strtol(fields[2].c_str(), NULL, 16);
-    mvts->push_back({ mfct, version, type });
-    return XMQ_CONTINUE;
-}
-
-struct RegisterCFFContext { vector<MVT> *mvts; };
-
-static XMQProceed register_compact_frame_format_cb(XMQDoc *doc, XMQNode *node, RegisterCFFContext *ctx)
-{
-    const char *difvif_s = xmqGetStringRel(doc, ".", node);
-    if (!difvif_s) return XMQ_CONTINUE;
-    vector<uchar> difvif;
-    hex2bin(difvif_s, &difvif);
-    uint16_t sig = crc16_EN13757(difvif.data(), difvif.size());
-    for (auto &mvt : *ctx->mvts)
-    {
-        registerCompactFormatForMVT(mvt, sig, difvif);
-    }
-    return XMQ_CONTINUE;
 }
 
 string loadDriver(const string &file, const char *content)
@@ -265,7 +253,7 @@ string loadDriver(const string &file, const char *content)
     bool ok = DriverDynamic::load(&di, file, content);
     if (!ok)
     {
-        error(EXIT_DRIVER_ERROR, "Failed to load driver from file: %s\n", file.c_str());
+        errorAndExit(EXIT_DRIVER_ERROR, "Failed to load driver from file: %s\n", file.c_str());
     }
 
     for (auto &mvt : di.mvts())
@@ -306,11 +294,21 @@ string loadDriver(const string &file, const char *content)
         else
         {
             // Ok, two xmq drivers in /etc/wmbusmeters.drivers.d that declare the same driver name are NOT ok.
-            error(EXIT_DRIVER_ERROR, "Conflicting driver names are not permitted. Plese change the driver name in file %s "
+            errorAndExit(EXIT_DRIVER_ERROR, "Conflicting driver names are not permitted. Plese change the driver name in file %s "
                   "to something that is different from %s since the existing driver file %s has already taken the name!\n",
                   file.c_str(), di.name().str().c_str(),
                   existing->getDynamicFileName().c_str());
         }
+    }
+    else if (!loading_builtin && hasBuiltinDriver(di.name().str()))
+    {
+        // We found a builtin xmq driver that is not yet loaded. Remove it, including its mvts,
+        // otherwise auto detection would still find its mvts and use the new driver for them.
+        string exp = tostrprintf("new driver %s (%s) triggered a removal of the (not yet loaded) builtin driver with the same name.",
+                                 di.name().str().c_str(),
+                                 di.getDynamicFileName().c_str());
+        debug("(driver) %s\n", exp.c_str());
+        removeDriver(di.name().str(), exp);
     }
 
     // For new drivers in xmq format from /etc/wmbusmeters.drivers.d check that no builtin mvt has been registered with the same mvt.
@@ -319,7 +317,7 @@ string loadDriver(const string &file, const char *content)
         for (auto &d : di.mvts())
         {
             string mfct = manufacturerFlag(d.mfct);
-            const char *old_name = findBuiltinDriver(d.mfct, d.version, d.type);
+            const char *old_name = findBuiltinDriverWithMVT(d.mfct, d.version, d.type);
             if (old_name != NULL)
             {
                 string exp = tostrprintf("new driver %s (%s) triggered a removal of the (not yet loaded) builtin driver %s because of the same mvt=%s,%02x,%02x",
@@ -336,13 +334,18 @@ string loadDriver(const string &file, const char *content)
     }
 
     // Check that no other driver also triggers on the same detection values.
-    // If there is another driver (or more drivers) which would trigger on the same mvt, then remove those drivers entirely!
+    // If there is another builtin or c++ driver which would trigger on the same mvt, then remove that driver entirely!
+    // If another dynamically loaded driver has already taken the mvt, then the new driver does not get that mvt.
+    vector<MVT> registered_mvts;
     for (auto &d : di.mvts())
     {
         // For each mvt triplet in the new driver.
+        bool taken = false;
         for (DriverInfo *old : allDrivers())
         {
-            bool detect = old->detect(d.mfct, d.type, d.version);
+            // Only an identical mvt conflicts, an exact mvt and an overlapping wildcard mvt
+            // can both be registered, auto detection prefers the exact one.
+            bool detect = old->hasMVT(d.mfct, d.version, d.type);
             if (detect)
             {
                 // Oups, the old driver as the same mvt as the new.
@@ -373,20 +376,24 @@ string loadDriver(const string &file, const char *content)
                 }
                 else
                 {
-                    // It is not ok to override an previously dynamically loaded driver though!
-                    error(EXIT_DRIVER_ERROR, "Newly loaded driver %s (%s) tries to register the same "
-                          "auto detect combo as driver %s (%s) alread has taken! mvt=%s,%02x,%02x\n",
-                          di.name().str().c_str(),
-                          di.getDynamicFileName().c_str(),
-                          old->name().str().c_str(),
-                          old->getDynamicFileName().c_str(),
-                          mfct.c_str(),
-                          d.version,
-                          d.type);
+                    // It is not ok to override a previously dynamically loaded driver though!
+                    warning("(driver) driver %s (%s) fails to register mvt=%s,%02x,%02x for auto detect "
+                            "since driver %s (%s) has already taken it.\n",
+                            di.name().str().c_str(),
+                            di.getDynamicFileName().c_str(),
+                            mfct.c_str(),
+                            d.version,
+                            d.type,
+                            old->name().str().c_str(),
+                            old->getDynamicFileName().c_str());
+                    taken = true;
+                    break;
                 }
             }
         }
+        if (!taken) registered_mvts.push_back(d);
     }
+    di.mvts() = registered_mvts;
 
     // Everything looks, good install this driver.
     addRegisteredDriver(di);
@@ -480,13 +487,17 @@ MeterCommonImplementation::MeterCommonImplementation(MeterInfo &mi,
     name_(mi.name),
     mfct_tpl_status_bits_(di.mfctTPLStatusBits()),
     has_process_content_(di.hasProcessContent()),
-    waiting_for_poll_response_sem_("waiting_for_poll_response"),
-    more_records_follow_(false)
+    poll_response_("poll_response")
 {
     address_expressions_ = mi.address_expressions;
     identity_mode_ = mi.identity_mode;
     link_modes_ = mi.link_modes;
     poll_interval_= mi.poll_interval;
+    if (!mi.poll_on_start)
+    {
+        // Do not poll directly after startup, wait a full poll interval for the first poll.
+        datetime_of_poll_ = time(NULL);
+    }
 
     if (mi.key.length() > 0)
     {
@@ -782,14 +793,15 @@ void MeterCommonImplementation::addStringFieldWithExtractor(string vname,
                                                             PrintProperties print_properties,
                                                             FieldMatcher matcher,
                                                             string ixml,
-                                                            bool match_entire_payload)
+                                                            bool match_entire_payload,
+                                                            Quantity vquantity)
 {
     size_t index = num_driver_fields_++;
     field_infos_.emplace_back(
         FieldInfo(index,
                   vname,
-                  Quantity::Text,
-                  defaultUnitForQuantity(Quantity::Text),
+                  vquantity,
+                  defaultUnitForQuantity(vquantity),
                   Unit::Unknown, // Do not override VIF unit.
                   VifScaling::None,
                   DifSignedness::Signed,
@@ -819,14 +831,15 @@ void MeterCommonImplementation::addStringFieldWithExtractorAndLookup(string vnam
                                                                      string help,
                                                                      PrintProperties print_properties,
                                                                      FieldMatcher matcher,
-                                                                     Translate::Lookup lookup)
+                                                                     Translate::Lookup lookup,
+                                                                     Quantity vquantity)
 {
     size_t index = num_driver_fields_++;
     field_infos_.emplace_back(
         FieldInfo(index,
                   vname,
-                  Quantity::Text,
-                  defaultUnitForQuantity(Quantity::Text),
+                  vquantity,
+                  defaultUnitForQuantity(vquantity),
                   Unit::Unknown, // No forced unit.
                   VifScaling::None,
                   DifSignedness::Signed,
@@ -846,14 +859,15 @@ void MeterCommonImplementation::addStringFieldWithExtractorAndLookup(string vnam
 
 void MeterCommonImplementation::addStringField(string vname,
                                                string help,
-                                               PrintProperties print_properties)
+                                               PrintProperties print_properties,
+                                               Quantity vquantity)
 {
     size_t index = num_driver_fields_++;
     field_infos_.emplace_back(
         FieldInfo(index,
                   vname,
-                  Quantity::Text,
-                  defaultUnitForQuantity(Quantity::Text),
+                  vquantity,
+                  defaultUnitForQuantity(vquantity),
                   Unit::Unknown, // No forced unit.
                   VifScaling::None,
                   DifSignedness::Signed,
@@ -1029,6 +1043,8 @@ void MeterCommonImplementation::poll(shared_ptr<BusManager> bus_manager)
     int num_repolls = 0;
     for (;;)
     {
+        // Expect the response before sending, so that a fast response is not lost.
+        poll_response_.expect();
         if (ae.mbus_primary)
         {
             bool ok = send_primary_poll(this, bus_device, &ae, next_telegram, fcb);
@@ -1040,13 +1056,14 @@ void MeterCommonImplementation::poll(shared_ptr<BusManager> bus_manager)
             if (!ok) return;
         }
 
-        bool ok = waiting_for_poll_response_sem_.wait();
+        int more_records_follow = 0;
+        bool ok = poll_response_.wait(5000, &more_records_follow);
         if (!ok)
         {
             warning("(meter) %s %s did not send a response!\n", name().c_str(), ae.id.c_str());
             break;
         }
-        if (!more_records_follow_) break;
+        if (!more_records_follow) break;
         next_telegram = true;
         // Toggle fcb
         if (fcb == 0) fcb = 1;
@@ -1125,7 +1142,7 @@ string MeterCommonImplementation::unixTimestampOfUpdate()
 {
     char ut[40];
     memset(ut, 0, sizeof(ut));
-    snprintf(ut, sizeof(ut)-1, "%lu", datetime_of_update_);
+    snprintf(ut, sizeof(ut)-1, "%lld", (long long)datetime_of_update_);
     return string(ut);
 }
 
@@ -1174,7 +1191,7 @@ bool driverNeedsPolling(DriverName& dn)
 
 const char *toString(MeterType type)
 {
-#define X(tname) if (type == MeterType::tname) return #tname;
+#define X(tname,desc) if (type == MeterType::tname) return #tname;
 LIST_OF_METER_TYPES
 #undef X
     return "unknown";
@@ -1182,10 +1199,18 @@ LIST_OF_METER_TYPES
 
 MeterType toMeterType(string type)
 {
-#define X(tname) if (type == #tname) return MeterType::tname;
+#define X(tname,desc) if (type == #tname) return MeterType::tname;
 LIST_OF_METER_TYPES
 #undef X
     return MeterType::UnknownMeter;
+}
+
+const char *defaultMeterTypeText(MeterType type)
+{
+#define X(tname,desc) if (type == MeterType::tname) return desc;
+LIST_OF_METER_TYPES
+#undef X
+    return "";
 }
 
 const char *toString(ReadableString rs)
@@ -1257,6 +1282,48 @@ bool MeterCommonImplementation::isTelegramForMeter(Telegram *t, Meter *meter, Me
     return true;
 }
 
+// Warn once per id when the driver of this meter does not detect the dll or the tpl mvt of
+// the telegram, ie auto detection would not pick this driver. The telegram is still decoded,
+// since a user can force a driver, eg the old driver for a new version of a meter.
+// A meter with a wildcard id listens to many meters, so it is not warned for.
+void MeterCommonImplementation::warnIfDriverDoesNotDetect(Telegram *t)
+{
+    string driver = driverName().str();
+    if (driver == "" || driver == "auto" || driver == "unknown") return;
+
+    for (AddressExpression &ae : address_expressions_)
+    {
+        if (ae.has_wildcard) return;
+    }
+
+    DriverInfo *di = lookupDriver(driver);
+    if (di == NULL) return;
+
+    if (di->detect(t->dll_mfct, t->dll_version, t->dll_type)) return;
+    if (t->tpl_id_found && di->detect(t->tpl_mfct, t->tpl_version, t->tpl_type)) return;
+
+    if (!isVerboseEnabled() && !isDebugEnabled() && warned_for_telegram_before(t, t->dll_a)) return;
+
+    string possible_drivers = t->autoDetectPossibleDrivers();
+    warning("(meter) %s: meter detection did not match the selected driver %s! correct driver is: %s\n"
+            "(meter) Not printing this warning again for id: %02x%02x%02x%02x mfct: (%s) %s (0x%02x) type: %s (0x%02x) ver: 0x%02x\n",
+            name().c_str(),
+            driver.c_str(),
+            possible_drivers.c_str(),
+            t->dll_id_b[3], t->dll_id_b[2], t->dll_id_b[1], t->dll_id_b[0],
+            manufacturerFlag(t->dll_mfct).c_str(),
+            manufacturer(t->dll_mfct).c_str(),
+            t->dll_mfct,
+            mediaType(t->dll_type, t->dll_mfct).c_str(), t->dll_type,
+            t->dll_version);
+
+    if (possible_drivers == "unknown!")
+    {
+        warning("(meter) please consider opening an issue at https://github.com/wmbusmeters/wmbusmeters/\n");
+        warning("(meter) to add support for this unknown mfct,media,version combination\n");
+    }
+}
+
 MeterKeys *MeterCommonImplementation::meterKeys()
 {
     return &meter_keys_;
@@ -1282,8 +1349,9 @@ void MeterCommonImplementation::triggerUpdate(Telegram *t)
     // Check if processContent has discarded this telegram.
     if (t->discard) return;
 
-    datetime_of_poll_ = time(NULL);
-    datetime_of_update_ = t->about.timestamp ? t->about.timestamp : datetime_of_poll_;
+    time_t now = time(NULL);
+    datetime_of_poll_ = now;
+    datetime_of_update_ = t->about.timestamp ? t->about.timestamp : now;
     num_updates_++;
     for (auto &cb : on_update_) if (cb) cb(t, this);
     t->handled = true;
@@ -1392,7 +1460,8 @@ static bool tryExpandedTemplateField(string *buf,
     }
     else
     {
-        *buf += valueToString(v, u);
+        FieldInfo *fi = m->getNumericFieldInfo(base, u);
+        *buf += valueToString(v, u, fi ? fi->decimals() : DEFAULT_DECIMALS);
         if (human_readable)
         {
             *buf += " ";
@@ -1415,7 +1484,7 @@ bool checkPrintableField(string *buf, string desired_field, Meter *m, Telegram *
 
     for (FieldInfo &fi : fields)
     {
-        if (isStringQuantity(fi.xuantity()))
+        if (nonNumericQuantity(fi.xuantity()))
         {
             // Strings are simply just print them.
             if (desired_field == fi.vname())
@@ -1423,7 +1492,7 @@ bool checkPrintableField(string *buf, string desired_field, Meter *m, Telegram *
                 // Unless it is the status field...
                 if (fi.printProperties().hasSTATUS())
                 {
-                    string s = ((MeterCommonImplementation*)m)->getStatusField(&fi);
+                    string s = ((MeterCommonImplementation*)m)->getStatusFlags(&fi);
                     if (t->decoding_errors != "")
                     {
                         s = joinStatusOKStrings(s, t->decoding_errors);
@@ -1470,7 +1539,7 @@ bool checkPrintableField(string *buf, string desired_field, Meter *m, Telegram *
             else
             {
                 // Default unit.
-                *buf += valueToString(m->getNumericValue(&fi, fi.displayUnit()), fi.displayUnit());
+                *buf += valueToString(m->getNumericValue(&fi, fi.displayUnit()), fi.displayUnit(), fi.decimals());
                 if (human_readable)
                 {
                     *buf += " ";
@@ -1555,11 +1624,18 @@ void MeterCommonImplementation::buildOutputDoc(XMQDoc *doc,
                                                Telegram *t,
                                                vector<FieldInfo> &prints,
                                                vector<string> *extra_constant_fields,
-                                               bool first)
+                                               bool fields_added)
 {
-    XMQReturnNode rn = xmqAddRootElement(doc, "telegram", NS_NONE);
-    assert(rn.status == XMQ_OK);
-    XMQNode *telegram = rn.node;
+    XMQNode *telegram = NULL;
+    XMQStatus rc = xmqAddRootElement(doc, "telegram", NS_NONE, &telegram);
+    assert(rc == XMQ_OK);
+
+    if (driverInfo()->hasError())
+    {
+        string e = driverInfo()->errorInDriverMsg();
+        trimWhitespace(&e);
+        xmqAddKeyValue(doc, telegram, "driver_error", e.c_str(), NS_PARENT);
+    }
 
     xmqAddKeyValue(doc, telegram, "media", media.c_str(), NS_PARENT);
     xmqAddKeyValue(doc, telegram, "driver", driverName().str().c_str(), NS_PARENT);
@@ -1570,7 +1646,7 @@ void MeterCommonImplementation::buildOutputDoc(XMQDoc *doc,
 
     xmqAddKeyValue(doc, telegram, "name", name().c_str(), NS_PARENT);
     xmqAddKeyValueWithAttrs(doc, telegram, "id", id.c_str(), NS_PARENT,
-                            XMQ_ATTRS( {"S", "" }) ); // S means id will be a string in json, even though
+                            XMQ_ATTRS( {"S", "" })); // S means id will be a string in json, even though
                                                       // it looks like a number.
 
     // /details hold meta-data about the telegram
@@ -1581,22 +1657,35 @@ void MeterCommonImplementation::buildOutputDoc(XMQDoc *doc,
     XMQNode *structured = NULL;
 
     if (getTelegramDetails() == TelegramDetails::ALWAYS ||
-        (first && getTelegramDetails() == TelegramDetails::FIRST))
+        (fields_added && getTelegramDetails() == TelegramDetails::ONCHANGE))
     {
-        rn = xmqAddElement(doc, telegram, "details", NS_PARENT);
-        details = rn.node;
-
-        rn = xmqAddElement(doc, details, "fields", NS_PARENT);
-        details_fields = rn.node;
+        xmqAddElementOut(doc, telegram, "details", NS_PARENT, &details);
+        xmqAddElementOut(doc, details, "fields", NS_PARENT, &details_fields);
 
         string mvts = extractMVTs(t);
         xmqAddKeyValue(doc, details, "mvt", mvts.c_str(), NS_PARENT);
+
+        string info = t->meter->driverInfo()->getInfo();
+        if (info == "") {
+            info = defaultMeterTypeText(t->meter->driverInfo()->getMeterType());
+        }
+        xmqAddKeyValue(doc, details, "info", info.c_str(), NS_PARENT);
+
+        XMQNode *flags = NULL;
+        rc = xmqAddElementOut(doc, details, "flags", NS_PARENT, &flags);
+        assert(rc == XMQ_OK);
+
+        vector<string> sorted_flags = driverInfo()->sortedFlags();
+        for (string s : sorted_flags)
+        {
+            string info = driverInfo()->getFlagInfo(s);
+            xmqAddKeyValue(doc, flags, s.c_str(), info.c_str(), NS_PARENT);
+        }
     }
 
     if (getAddTelegramStructured())
     {
-        rn = xmqAddElement(doc, telegram, "structured", NS_PARENT);
-        structured = rn.node;
+        xmqAddElementOut(doc, telegram, "structured", NS_PARENT, &structured);
     }
 
     if (getAddTelegramHex())
@@ -1687,6 +1776,11 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
 
     debug("(meter) %s %s \"%s\"\n", name().c_str(), t.addresses.back().str().c_str(), bin2hex(input_frame).c_str());
 
+    if (!t.beingAnalyzed())
+    {
+        warnIfDriverDoesNotDetect(&t);
+    }
+
     // For older meters with manufacturer specific data without a nice 0f dif marker.
     if (force_mfct_index_ != -1)
     {
@@ -1718,9 +1812,12 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
     {
         // Did the parser find a 0x1b record? If so, then we should poll again for the next
         // telegram using REQ_UD2 0x7b instead of 0x5b.
-        more_records_follow_ = (t.mfct_1f_index != -1);
-        waiting_for_poll_response_sem_.notify();
+        poll_response_.respond(t.mfct_1f_index != -1 ? 1 : 0);
     }
+
+    // Reset the detection boolean, so that we can easily detect if the telegram has more fields than before.
+    // It cannot detect lost fields, which is not interesting anyway right now.
+    clearNewFieldDetector();
 
     // Decode Diehl PRIOS payload and inject SAP_PRIOS string fields before ixml runs.
     diehl_prios_combined_hex_ = "";
@@ -1763,9 +1860,12 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
                 setStringValue("manufacture_y", tostrprintf("%d", manufacture_y), NULL);
             }
         }
-        else if (!t.beingAnalyzed())
+        else
         {
-            warning("(izar) Decoding PRIOS data failed. Ignoring telegram.\n");
+            // Without the decoded payload, the ixml fields would read the encrypted bytes as values.
+            t.decryption_failed = true;
+            if (out_analyzed != NULL) *out_analyzed = t;
+            if (!t.beingAnalyzed()) warning("(izar) Decoding PRIOS data failed. Ignoring telegram.\n");
             return false;
         }
     }
@@ -2144,7 +2244,7 @@ void MeterCommonImplementation::processFieldCalculators()
     }
 }
 
-string MeterCommonImplementation::getStatusField(FieldInfo *fi)
+string MeterCommonImplementation::getStatusFlags(FieldInfo *fi)
 {
     string field_name_no_unit = fi->vname();
     if (string_values_.count(field_name_no_unit) == 0)
@@ -2155,18 +2255,15 @@ string MeterCommonImplementation::getStatusField(FieldInfo *fi)
     string value = sf.value;
 
     // This is >THE< status field, only one is allowed.
-    // Look for other fields with the JOIN_INTO_STATUS marker.
+    // Look for other fields with the INJECT_INTO_STATUS marker.
     // These other fields will not be printed, instead
     // joined into this status field.
     for (FieldInfo &f : field_infos_)
     {
         if (f.printProperties().hasINJECTINTOSTATUS())
         {
-            //printf("NOW >%s<\n", value.c_str());
             string more = getStringValue(&f);
-            //printf("MORE >%s<\n", more.c_str());
             string joined = joinStatusOKStrings(value, more);
-            //printf("JOINED >%s<\n", joined.c_str());
             value = joined;
         }
     }
@@ -2194,12 +2291,16 @@ void MeterCommonImplementation::setNumericValue(FieldInfo *fi, DVEntry *dve, Uni
     if (dve == NULL)
     {
         string field_name_no_unit = fi->vname();
-        numeric_values_[pair<string,Unit>(field_name_no_unit, fi->displayUnit())] = NumericField(u, v, fi);
+        pair<string,Unit> key(field_name_no_unit, fi->displayUnit());
+        if (numeric_values_.count(key) == 0) new_field_detected_ = true;
+        numeric_values_[key] = NumericField(u, v, fi);
     }
     else
     {
         field_name_no_unit = fi->generateFieldNameNoUnit(this, dve);
-        numeric_values_[pair<string,Unit>(field_name_no_unit, fi->displayUnit())] = NumericField(u, v, fi, *dve);
+        pair<string,Unit> key(field_name_no_unit, fi->displayUnit());
+        if (numeric_values_.count(key) == 0) new_field_detected_ = true;
+        numeric_values_[key] = NumericField(u, v, fi, *dve);
     }
 }
 
@@ -2256,6 +2357,14 @@ double MeterCommonImplementation::getNumericValue(string vname, Unit to)
     return convert(nf.value, nf.unit, to);
 }
 
+FieldInfo *MeterCommonImplementation::getNumericFieldInfo(string vname, Unit u)
+{
+    pair<string,Unit> key(vname,u);
+    auto it = numeric_values_.find(key);
+    if (it == numeric_values_.end()) return NULL;
+    return it->second.field_info;
+}
+
 void MeterCommonImplementation::setStringValue(FieldInfo *fi, string v, DVEntry *dve)
 {
     string field_name_no_unit;
@@ -2263,11 +2372,13 @@ void MeterCommonImplementation::setStringValue(FieldInfo *fi, string v, DVEntry 
     if (dve == NULL)
     {
         string field_name_no_unit = fi->vname();
+        if (string_values_.count(field_name_no_unit) == 0) new_field_detected_ = true;
         string_values_[field_name_no_unit] = StringField(v, fi, dve);
     }
     else
     {
         field_name_no_unit = fi->generateFieldNameNoUnit(this, dve);
+        if (string_values_.count(field_name_no_unit) == 0) new_field_detected_ = true;
         string_values_[field_name_no_unit] = StringField(v, fi, dve);
     }
 }
@@ -2297,7 +2408,7 @@ string MeterCommonImplementation::getStringValue(FieldInfo *fi)
     if (fi->printProperties().hasSTATUS())
     {
         // This is >THE< status field, only one is allowed.
-        // Look for other fields with the JOIN_INTO_STATUS marker.
+        // Look for other fields with the INJECT_INTO_STATUS marker.
         // These other fields will not be printed, instead
         // joined into this status field.
         for (FieldInfo &f : field_infos_)
@@ -2386,6 +2497,85 @@ LIST_OF_TPL_STATUS_BITS
         }
     }
 
+    return out;
+}
+
+static void mergeStatusLookupUnknowns(map<string,uint64_t> &out, const map<string,uint64_t> &in)
+{
+    for (const auto &e : in)
+    {
+        out[e.first] |= e.second;
+    }
+}
+
+map<string,uint64_t> MeterCommonImplementation::getStatusLookupUnknowns(FieldInfo *fi, Telegram *t)
+{
+    map<string,uint64_t> out;
+
+    uint64_t bits;
+    if (getFieldBits(fi, &bits))
+        mergeStatusLookupUnknowns(out, fi->lookup().unknownBits(bits));
+
+    // Aggregate the INJECT_INTO_STATUS fields' unknowns, deduped per rule name.
+    for (FieldInfo &f : field_infos_)
+    {
+        if (f.printProperties().hasINJECTINTOSTATUS())
+        {
+            uint64_t fbits;
+            if (getFieldBits(&f, &fbits))
+                mergeStatusLookupUnknowns(out, f.lookup().unknownBits(fbits));
+        }
+    }
+
+    // A field with INCLUDE_TPL_STATUS always reports a TPL_STS entry (0 when the
+    // vendor-specific bits are fully known), just like the other lookups. The
+    // standard bits 0-4 are always named (BUSY/ERROR/ALARM/POWER_LOW/PERMANENT_ERROR/
+    // TEMPORARY_ERROR) so they never contribute to the unknown bits.
+    if (fi->printProperties().hasINCLUDETPLSTATUS())
+    {
+        uint64_t vendor = t->tpl_sts & 0xe0;
+        out["TPL_STS"] |= (vendor & ~mfct_tpl_status_bits_.coveredBits());
+    }
+
+    return out;
+}
+
+vector<string> MeterCommonImplementation::getFieldFlags(FieldInfo *fi)
+{
+    // Use a set so the flag list is deterministic and a name appearing in several
+    // lookups is only reported once.
+    set<string> names;
+    auto addFlags = [&names](const vector<string> &v)
+    {
+        for (const string &s : v)
+            if (s != "") names.insert(s);
+    };
+
+    addFlags(fi->lookup().flagNames());
+
+    // The STATUS field aggregates the lookups of all INJECT_INTO_STATUS fields.
+    if (fi->printProperties().hasSTATUS())
+    {
+        for (FieldInfo &f : field_infos_)
+        {
+            if (f.printProperties().hasINJECTINTOSTATUS())
+                addFlags(f.lookup().flagNames());
+        }
+    }
+
+    // A field with INCLUDE_TPL_STATUS also carries the standard TPL status flags
+    // and any manufacturer-specific TPL status flags.
+    if (fi->printProperties().hasINCLUDETPLSTATUS())
+    {
+        vector<string> tpl;
+#define X(name,mask,value) tpl.push_back(toString(TPLStatusBit::name));
+LIST_OF_TPL_STATUS_BITS
+#undef X
+        addFlags(tpl);
+        addFlags(mfct_tpl_status_bits_.flagNames());
+    }
+
+    vector<string> out(names.begin(), names.end());
     return out;
 }
 
@@ -2512,7 +2702,7 @@ string FieldInfo::generateFieldNameWithUnit(Meter *m, DVEntry *dve)
 {
     if (!valid_field_name_) return "bad_field_name";
 
-    if (isStringQuantity(xuantity_))
+    if (nonNumericQuantity(xuantity_))
     {
         return field_name_->apply(m, dve);
     }
@@ -2579,7 +2769,7 @@ string FieldInfo::renderJson(Meter *m, DVEntry *dve)
     string display_unit_s = unitToStringLowerCase(displayUnit());
     string field_name = generateFieldNameNoUnit(m, dve);
 
-    if (isStringQuantity(xuantity()))
+    if (nonNumericQuantity(xuantity()))
     {
         string v = m->getStringValue(this);
         if (v == "null")
@@ -2621,7 +2811,7 @@ string FieldInfo::renderJson(Meter *m, DVEntry *dve)
         else
         {
             // All numeric values.
-            s += key+valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit());
+            s += key+valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit(), decimals());
         }
     }
 
@@ -2633,7 +2823,7 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
     string display_unit_s = unitToStringLowerCase(displayUnit());
     string field_name = generateFieldNameNoUnit(m, dve);
 
-    if (isStringQuantity(xuantity()))
+    if (nonNumericQuantity(xuantity()))
     {
         // Should we even get here? A numerical value cannot be text right?
         string v = m->getStringValue(this);
@@ -2678,7 +2868,7 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
         else
         {
             // All numeric values.
-            val = valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit());
+            val = valueToString(m->getNumericValue(field_name, displayUnit()), displayUnit(), decimals());
         }
         xmqAddKeyValue(doc, telegram, key.c_str(), val.c_str(), NS_PARENT);
         if (deprecatedBy().length() > 0)
@@ -2688,8 +2878,8 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
         }
         if (details_fields)
         {
-            auto rn = xmqAddElement(doc, details_fields, key.c_str(), NS_PARENT);
-            XMQNode *info = rn.node;
+            XMQNode *info = NULL;
+            xmqAddElementOut(doc, details_fields, key.c_str(), NS_PARENT, &info);
             xmqAddKeyValue(doc, info, "quantity", toString(xuantity()), NS_PARENT);
             xmqAddKeyValue(doc, info, "unit", display_unit_s.c_str(), NS_PARENT);
             xmqAddKeyValue(doc, info, "change", toString(getChange()), NS_PARENT);
@@ -2706,24 +2896,13 @@ void FieldInfo::insertStringValueIntoDoc(const string &vname, const string &valu
 {
     if (this->printProperties().hasSTATUS())
     {
-        string in = m->getStatusField(this);
+        string in = m->getStatusFlags(this);
         if (t->decoding_errors != "")
         {
             in = joinStatusOKStrings(in, t->decoding_errors);
         }
         xmqAddKeyValueWithAttrs(doc, telegram, vname.c_str(), in.c_str(), NS_PARENT,
                                 XMQ_ATTRS( { "S", "" } )); // S marks this as a json string.
-
-        if (structured)
-        {
-            string vname_flags = vname+"_flags";
-            auto rn = xmqAddElement(doc, structured, vname_flags.c_str(), NS_PARENT);
-            XMQNode *status_object = rn.node;
-            for (auto &member : m->getStatusObjectMembers(this, t))
-            {
-                xmqAddKeyValue(doc, status_object, member.first.c_str(), member.second ? "true" : "false", NS_PARENT);
-            }
-        }
     }
     else
     {
@@ -2738,6 +2917,28 @@ void FieldInfo::insertStringValueIntoDoc(const string &vname, const string &valu
                                     XMQ_ATTRS( { "S", "" } )); // S marks this as a json string.
         }
     }
+
+    if (this->xuantity() == Quantity::Flags && structured)
+    {
+        string vname_flags = vname+"_flags";
+        XMQNode *status_object = NULL;
+        xmqAddElementOut(doc, structured, vname_flags.c_str(), NS_PARENT, &status_object);
+        for (auto &member : m->getStatusObjectMembers(this, t))
+        {
+            xmqAddKeyValue(doc, status_object, member.first.c_str(), member.second ? "true" : "false", NS_PARENT);
+        }
+
+        // Sibling to status_flags: the bits that were set in the input value but have no
+        // map entry, per BitToString lookup rule name. Always present; a rule reports 0
+        // when all of its set bits are mapped.
+        string vname_unknowns = vname+"_lookups_unknowns";
+        XMQNode *unknowns_object = NULL;
+        xmqAddElementOut(doc, structured, vname_unknowns.c_str(), NS_PARENT, &unknowns_object);
+        for (auto &kv : m->getStatusLookupUnknowns(this, t))
+        {
+            xmqAddKeyValue(doc, unknowns_object, kv.first.c_str(), to_string(kv.second).c_str(), NS_PARENT);
+        }
+    }
     if (deprecatedBy().length() > 0)
     {
         string k = vname+"_deprecated_by";
@@ -2745,13 +2946,29 @@ void FieldInfo::insertStringValueIntoDoc(const string &vname, const string &valu
     }
     if (details_fields)
     {
-        auto rn = xmqAddElement(doc, details_fields, vname.c_str(), NS_PARENT);
-        XMQNode *info = rn.node;
-        xmqAddKeyValue(doc, info, "quantity", "Text", NS_PARENT);
+        XMQNode *info = NULL;
+        xmqAddElementOut(doc, details_fields, vname.c_str(), NS_PARENT, &info);
+        xmqAddKeyValue(doc, info, "quantity", toString(xuantity()), NS_PARENT);
         xmqAddKeyValue(doc, info, "info", this->help().c_str(), NS_PARENT);
         if (deprecatedBy().length() > 0)
         {
             xmqAddKeyValue(doc, info, "deprecated_by", deprecatedBy().c_str(), NS_PARENT);
+        }
+        // For Flags quantity fields (STATUS and INJECT_INTO_STATUS) list all the
+        // possible flag names. Only reported when non-empty.
+        if (this->xuantity() == Quantity::Flags)
+        {
+            auto fl = m->getFieldFlags(this);
+            if (fl.size() > 0)
+            {
+                XMQNode *flags_array = NULL;
+                xmqAddElementWithAttrsOut(doc, info, "flags", NS_PARENT,
+                                          XMQ_ATTRS( { "A", "" } ), &flags_array);
+                for (string s : fl)
+                {
+                    xmqAddKeyValue(doc, flags_array, "", s.c_str(), NS_PARENT);
+                }
+            }
         }
     }
 }
@@ -2786,7 +3003,7 @@ void MeterCommonImplementation::printMeter(Telegram *t,
                                            vector<string> *selected_fields,
                                            XMQDoc *doc)
 {
-    bool first = !t->meter->hasReceivedFirstTelegram();
+    bool new_fields_detected = t->meter->detectedNewFields();
     string id = "";
     if (t->addresses.size() > 0)
     {
@@ -2818,7 +3035,7 @@ void MeterCommonImplementation::printMeter(Telegram *t,
     *human_readable = concatFields(this, t, '\t', field_infos_, true, selected_fields, extra_constant_fields);
     *fields = concatFields(this, t, separator, field_infos_, false, selected_fields, extra_constant_fields);
 
-    buildOutputDoc(doc, id, media, t, field_infos_, extra_constant_fields, first);
+    buildOutputDoc(doc, id, media, t, field_infos_, extra_constant_fields, new_fields_detected);
 
     createMeterEnv(id, envs, extra_constant_fields);
 
@@ -2839,14 +3056,14 @@ void MeterCommonImplementation::printMeter(Telegram *t,
         string display_unit_s = unitToStringUpperCase(fi.displayUnit());
         string var = fi.vname();
         std::transform(var.begin(), var.end(), var.begin(), ::toupper);
-        if (isStringQuantity(fi.xuantity()))
+        if (nonNumericQuantity(fi.xuantity()))
         {
             string envvar = "METER_"+var+"="+getStringValue(&fi);
             envs->push_back(envvar);
         }
         else
         {
-            string envvar = "METER_"+var+"_"+display_unit_s+"="+valueToString(getNumericValue(&fi, fi.displayUnit()), fi.displayUnit());
+            string envvar = "METER_"+var+"_"+display_unit_s+"="+valueToString(getNumericValue(&fi, fi.displayUnit()), fi.displayUnit(), fi.decimals());
             envs->push_back(envvar);
         }
     }
@@ -2879,21 +3096,33 @@ ELLSecurityMode MeterCommonImplementation::expectedELLSecurityMode()
     return expected_ell_sec_mode_;
 }
 
-void detectMeterDrivers(int manufacturer, int version, int type, vector<string> *drivers)
+// Find all loaded drivers and all not yet loaded builtin drivers that detect this mvt.
+// The candidates are sorted with the best first: an exact mvt before a wildcard mvt,
+// then alphabetically.
+static vector<string> findDriverCandidates(int manufacturer, int version, int type)
 {
-    bool found = false;
+    map<string,int> ranks;
     for (DriverInfo *p : allDrivers())
     {
-        if (p->detect(manufacturer, version, type))
-        {
-            drivers->push_back(p->name().str());
-            found = true;
-        }
+        int rank = p->detectRank(manufacturer, version, type);
+        if (rank >= 0) ranks[p->name().str()] = rank;
     }
-    if (!found)
+    findBuiltinDrivers(manufacturer, version, type, &ranks);
+
+    vector<pair<int,string>> sorted;
+    for (auto &p : ranks) sorted.push_back({ p.second, p.first });
+    sort(sorted.begin(), sorted.end());
+
+    vector<string> candidates;
+    for (auto &p : sorted) candidates.push_back(p.second);
+    return candidates;
+}
+
+void detectMeterDrivers(int manufacturer, int version, int type, vector<string> *drivers)
+{
+    for (const string &name : findDriverCandidates(manufacturer, version, type))
     {
-        const char *name = findBuiltinDriver(manufacturer, version, type);
-        if (name) drivers->push_back(name);
+        if (find(drivers->begin(), drivers->end(), name) == drivers->end()) drivers->push_back(name);
     }
 }
 
@@ -2916,37 +3145,25 @@ DriverInfo driver_unknown_;
 
 DriverInfo pickMeterDriver(Telegram *t)
 {
-    int manufacturer = t->dll_mfct;
-    int version = t->dll_version;
-    int type = t->dll_type;
-
-    if (t->tpl_id_found)
+    // A match on the dll mvt trumps a match on the tpl mvt.
+    // If several drivers match on the same level, an exact mvt beats a wildcard mvt,
+    // then pick the first one alphabetically.
+    vector<string> candidates = findDriverCandidates(t->dll_mfct, t->dll_version, t->dll_type);
+    if (candidates.empty() && t->tpl_id_found)
     {
-        manufacturer = t->tpl_mfct;
-        version = t->tpl_version;
-        type = t->tpl_type;
+        candidates = findDriverCandidates(t->tpl_mfct, t->tpl_version, t->tpl_type);
     }
+    if (candidates.empty()) return driver_unknown_;
 
-    for (DriverInfo *p : allDrivers())
+    const string &name = candidates.front();
+    DriverInfo *di = lookupDriver(name);
+    if (di == NULL && loadBuiltinDriver(name))
     {
-        if (p->detect(manufacturer, version, type))
-        {
-            return *p;
-        }
+        di = lookupDriver(name);
     }
+    if (di == NULL) return driver_unknown_;
 
-    // No loaded driver matched. Check if a builtin XMQ driver exists for this MVT.
-    const char *builtin_name = findBuiltinDriver(manufacturer, version, type);
-    if (builtin_name)
-    {
-        if (loadBuiltinDriver(builtin_name))
-        {
-            DriverInfo *di = lookupDriver(builtin_name);
-            if (di) return *di;
-        }
-    }
-
-    return driver_unknown_;
+    return *di;
 }
 
 shared_ptr<Meter> createMeter(MeterInfo *mi)
@@ -2979,6 +3196,18 @@ shared_ptr<Meter> createMeter(MeterInfo *mi)
     return newm;
 }
 
+shared_ptr<Meter> createMeterForAddress(Address &address, const string &key, const string &driver_name)
+{
+    if (!lookupDriverInfo(driver_name)) return NULL;
+
+    MeterInfo mi;
+    mi.key = key;
+    mi.address_expressions.push_back(AddressExpression(address));
+    mi.driver_name = DriverName(driver_name);
+    mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning about poll interval.
+    return createMeter(&mi);
+}
+
 bool is_driver_and_extras(const string& t, DriverName *out_driver_name, string *out_extras)
 {
     // piigth(jump=foo)
@@ -3002,7 +3231,7 @@ bool is_driver_and_extras(const string& t, DriverName *out_driver_name, string *
         }
         else
         {
-            error(EXIT_DRIVER_ERROR, "No such driver %s %s\n", t.c_str(), removedDriverExplanation(t).c_str());
+            errorAndExit(EXIT_DRIVER_ERROR, "No such driver %s %s\n", t.c_str(), removedDriverExplanation(t).c_str());
         }
         *out_extras = "";
         return true;
@@ -3022,7 +3251,7 @@ bool is_driver_and_extras(const string& t, DriverName *out_driver_name, string *
     }
     else
     {
-        error(EXIT_DRIVER_ERROR, "No such driver %s %s\n", type.c_str(), removedDriverExplanation(type).c_str());
+        errorAndExit(EXIT_DRIVER_ERROR, "No such driver %s %s\n", type.c_str(), removedDriverExplanation(type).c_str());
     }
 
     string extras = t.substr(ps+1, pe-ps-1);
@@ -3151,7 +3380,7 @@ bool isValidKey(const string& key, MeterInfo &mi)
 
 void FieldInfo::performExtraction(Meter *m, Telegram *t, DVEntry *dve)
 {
-    if (isStringQuantity(xuantity_))
+    if (nonNumericQuantity(xuantity_))
     {
         // Extract a string.
         extractString(m, t, dve);
@@ -3198,22 +3427,25 @@ bool FieldInfo::matches(DVEntry *dve)
 
 string FieldInfo::str()
 {
-    return tostrprintf("%d %s_%s (%s) %s [%s] \"%s\"",
+    string decimals;
+    if (decimals_ != DEFAULT_DECIMALS) decimals = tostrprintf(" decimals=%d", decimals_);
+    return tostrprintf("%d %s_%s (%s) %s%s [%s] \"%s\"",
                        index_,
                        vname_.c_str(),
                        unitToStringLowerCase(display_unit_).c_str(),
                        toString(xuantity_),
                        toString(vif_scaling_),
+                       decimals.c_str(),
                        matcher_.str().c_str(),
                        help_.c_str());
 }
 
 void FieldInfo::useIXML(const string& ixml)
 {
-    XMQReturnDoc rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *g = rd.doc;
-    bool b = xmqParseBufferWithType(g, ixml.c_str(), NULL, NULL, XMQ_CONTENT_IXML, 0);
+    XMQDoc *g = NULL;
+    XMQStatus rc = xmqNewDoc(&g);
+    assert(rc == XMQ_OK);
+    bool b = xmqParseBufferWithType(g, ixml.c_str(), NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
     if (!b) {
         warning("(field) field %s failed to parse ixml grammar:\n--------------\n %s\n--------------\n", vname().c_str(), ixml.c_str());
         xmqFreeDoc(g);
@@ -3239,7 +3471,7 @@ bool FieldInfo::extractNumeric(Meter *m, Telegram *t, DVEntry *dve)
             // Search for key.
             bool ok = findKeyWithNr(matcher_.measurement_type,
                                     matcher_.vif_range,
-                                    matcher_.storage_nr_from.intValue(),
+                                    matcher_.storage_nr_from.uint64Value(),
                                     matcher_.tariff_nr_from.intValue(),
                                     matcher_.index_nr.intValue(),
                                     &key,
@@ -3277,6 +3509,11 @@ bool FieldInfo::extractNumeric(Meter *m, Telegram *t, DVEntry *dve)
             {
                 time_t tmp = mktime(&datetime);
                 extracted_double_value = tmp;
+            }
+            else if (dve->isTypeM())
+            {
+                // A relative Type M date/time, extractDouble already gave its duration in seconds.
+                decoded_unit = Unit::Second;
             }
             else
             {
@@ -3335,6 +3572,15 @@ bool FieldInfo::extractNumeric(Meter *m, Telegram *t, DVEntry *dve)
         {
             // Special case! Transform the decoded unit into the display unit. I.e. kwh was replaced with kvarh.
             decoded_unit = display_unit_;
+        }
+        if (!canConvert(decoded_unit, display_unit_))
+        {
+            // Eg an AnyEnergyVIF field displayed as kvarh receives MJ.
+            warning("(meter) cannot convert %s to %s for field %s, value ignored.\n",
+                    unitToStringLowerCase(decoded_unit).c_str(),
+                    unitToStringLowerCase(display_unit_).c_str(),
+                    vname().c_str());
+            return false;
         }
         double final_value = convert(extracted_double_value, decoded_unit, display_unit_);
         if (hasNullValue() && final_value == nullValue())
@@ -3401,7 +3647,7 @@ bool FieldInfo::extractString(Meter *m, Telegram *t, DVEntry *dve)
                 // Search for key.
                 bool ok = findKeyWithNr(matcher_.measurement_type,
                                         matcher_.vif_range,
-                                        matcher_.storage_nr_from.intValue(),
+                                        matcher_.storage_nr_from.uint64Value(),
                                         matcher_.tariff_nr_from.intValue(),
                                         matcher_.index_nr.intValue(),
                                         &key,
@@ -3500,6 +3746,24 @@ bool FieldInfo::extractString(Meter *m, Telegram *t, DVEntry *dve)
             extracted_device_date = "";
         }
         m->setStringValue(this, extracted_device_date, dve);
+        t->addMoreExplanation(dve->offset, renderJsonText(m, dve));
+        found = true;
+    }
+    else if (readable_string_ == ReadableString::Unknown &&
+             ((matcher_.vif_range == VIFRange::Manufacturer && (dve->dif_vif_key.dif() & 0xf) == 0x2) ||
+              (matcher_.vif_range == VIFRange::Medium && (dve->dif_vif_key.dif() & 0xf) == 0x1)))
+    {
+        // The manufacturer (FD0A) and medium (FD09) are binary coded "as in fixed header",
+        // ie a 16 bit manufacturer code (eg 0x145A = EBZ) and an 8 bit device type.
+        // Some meters instead send them as text using a variable length dif, these are handled below.
+        uint64_t v = 0;
+        string extracted;
+        if (dve->extractLong(&v))
+        {
+            if (matcher_.vif_range == VIFRange::Manufacturer) extracted = manufacturerFlag((int)v);
+            else extracted = mediaTypeJSON((int)v, 0);
+        }
+        m->setStringValue(this, extracted, dve);
         t->addMoreExplanation(dve->offset, renderJsonText(m, dve));
         found = true;
     }
@@ -3627,7 +3891,7 @@ const char *availableMeterTypes()
 {
     if (available_meter_types_[0]) return available_meter_types_;
 
-#define X(m) if (MeterType::m != MeterType::AutoMeter && MeterType::m != MeterType::UnknownMeter) {  \
+#define X(m,desc) if (MeterType::m != MeterType::AutoMeter && MeterType::m != MeterType::UnknownMeter) { \
         strcat(available_meter_types_, #m); strcat(available_meter_types_, "\n"); \
         assert(strlen(available_meter_types_) < 1024); }
 LIST_OF_METER_TYPES
@@ -3646,4 +3910,15 @@ void MeterCommonImplementation::setMeterManager(MeterManager *mm)
 MeterManager *MeterCommonImplementation::meterManager()
 {
     return meter_manager_;
+}
+
+vector<string> DriverInfo::sortedFlags()
+{
+    std::vector<std::string> sorted_flags;
+    for (auto &p : flags_)
+    {
+        sorted_flags.push_back(p.first);
+    }
+    sort(sorted_flags.begin(), sorted_flags.end());
+    return sorted_flags;
 }

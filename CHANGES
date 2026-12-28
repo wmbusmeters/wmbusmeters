@@ -1,3 +1,191 @@
+Added support for the Würth Elektronik Metis-e wmbus module (metise).
+
+Steven Cooreman added support for the efr32 dongle (eg a Z-Wave stick
+with the wmbus-efr32 firmware). Thanks Steven!
+
+The apator162 driver now decodes meter_datetime, operating_time_d,
+target_m3 and the older month end values target_h1_m3 etc.
+
+Jakub Chrzaniuk helped improving amiplus and sanxing: added power_limiter_threshold_kw,
+absolute_max_power_consumption_kw is deprecated, update before
+2027-06-01. Thanks Jakub!
+
+Values with a combinable vif 70-77 or 7D (multiplicative correction
+factor) are now scaled by that factor, and --analyze shows the factor.
+
+The hydrus driver now decodes the high resolution volume
+total_hires_m3 of the Hydrus 2.0.
+
+A driver field can set decimals = 0..15 to print more than the default
+6 decimals, at most 15 significant digits. hydrus total_hires_m3
+prints all its digits.
+
+Several new drivers added: janzeregister, pipersberggas, sontexwater, trinnityheat,
+baylanheat, cyblegas, hagersmoke, padpulsm2, piktemp, pikvolt, develco.
+
+When a new field is detected from a meter, a new discovery messages is sent to HA.
+This handles meters that send two completely different telegrams, one every minute with
+the consumption, and one every day with a status update or similar.
+
+Thanks to copystring, wmbusmeters now support remote serial ports using using
+gensiot and ser2net with the RFC2217 protocol. Yay! Copystring also provided
+an upstream fix in gensio so that wmbusmeters could pass the desired serial
+speed and other settings on the command line, instead of inside the protocol.
+copystring also fixed bidirectional CMD serial devices, with locking and
+tests for CUL over CMD. Thanks copystring!
+
+The hex digits in a meter id can now be written in upper case, eg
+004444DD, before such an id silently matched nothing.
+
+M=APT in a meter address now also matches meters that set the top bit
+of the manufacturer field, eg apator08.
+
+An encrypted telegram (AES-CBC-IV, security mode 5) whose encrypted
+content happens to begin with 2f2f, one telegram in 65536, is now
+decrypted. Before it was dropped with the warning "should have been
+fully encrypted, but was not", or decoded as plain content if it was
+the first telegram of a meter with a default key (eg sharky).
+
+ATTENTION! Driver mvt auto-lookup changed!
+
+For telegrams with both a dll mvt triplet and a tpl mvt the behaviour
+has changed. Previously a driver could never match against the dll mvt
+if there was a tpl mvt in the telegram. Now the dll mvt is tested
+first and then the tpl mvt. If two drivers match the same telegram,
+one against the dll and the other against the tpl, then the driver mvt
+matching the dll mvt wins. As before, only a single driver may register
+a specific mvt triplet, however dynamically added drivers can override
+internal drivers. If two or more dynamically loaded drivers try
+to register the same mvt, the first one wins. An exact mvt (eg SEN,99,07)
+and a wildcard mvt (eg SEN,*,07) do not conflict, the exact mvt wins.
+A driver file with an exact mvt, eg SAP,99,15, now overrides the izarv2
+driver (SAP,*,15) only for that version, instead of removing izarv2.
+
+Hopefully this should not affect many meters, but it might, and the drivers
+might need to have their mvt:s updated. But since auto-detect is not
+recommended in production, most running systems should be un-affected,
+even if there is a problem.
+
+New makefiles for building:
+
+./configure                        # Build with your default compiler
+CXX=/opt/fil/bin/fil++ ./configure # Build with the filc compiler
+make                               # builds release
+make release                       # Same as above
+make debug                         # Build a gdb debuggable version
+make asan                          # Build with asan to trap memory errors and more.
+
+make test                          # Test the release build
+make testd                         # Test the debug build
+make testa                         # Test the asan build
+
+Solarboaters fixed --oneshot so that it now waits for every meter id in a comma-separated list,
+added the fmradio4 driver for Techem FM radio 4 water meters (version
+0x52), with total_m3, target_m3, target_date and meter_date.
+Thanks Solarboaters!
+
+Fixed a crash when wired M-Bus meters were polled at the same time as a
+wireless meter was created from a template. Thanks BeamerE32!
+
+Fixed a race when polling wired M-Bus meters, where a fast response could be
+missed, which gave a false "did not send a response!" warning and stopped the
+fetching of further telegrams (0x1f) from the meter.
+
+kzajac83 added pollonstart, added config and customer numbers and
+WRONG_FLOW_DIRECTION to kamheat, fixed fhkvdataiii mixing the 0x94 and
+0x08 telegrams, and fixed --listdrivers and --addtelegramdetails. Thanks kzajac83!
+
+pollonstart=false in a meter file (and --pollonstart=false on the command
+line) for polled M-Bus meters: the first poll waits a full pollinterval instead
+of being sent directly at startup, so a restart of wmbusmeters does not trigger
+an extra round of polling. The default (true) keeps the current behaviour.
+
+Fixed the same race for commands sent to the wmbus dongles (im871a, im170a,
+amb8465, iu891a, iu880b and cul), where a fast response could be missed and
+reported as a timeout.
+
+Fixed --analyze, which always printed "Similar driver : unknown 00/00" and 00/00 for the
+used driver, since the builtin drivers are loaded on demand.
+
+A meter with a selected driver that does not detect its telegrams prints a warning
+again (once per id) naming the drivers that would detect it, eg
+"meter detection did not match the selected driver qheat! correct driver is: qheatv2".
+The telegram is still decoded with the selected driver.
+
+Fixed a driver file overriding a builtin driver with the same name, that had not
+yet been loaded, still being auto detected for the mvts of the builtin driver.
+
+A driver with more than one field with the STATUS attribute now reports
+"only one field can be marked as STATUS" on stderr and in a driver_error json field.
+The eurisii and unismart drivers had a second STATUS field, which is now an ordinary
+flags field; their output is unchanged.
+
+Andrew Jessop made CMD receivers independent of auto-detected dongles,
+rejected invalid BCD readings, added the DME-07 transport alarms to the
+status, added the fmradio4 driver, made --oneshot wait for every id in
+a list and made efr32 listen to s1m as S1. Thanks Andrew!
+
+Michal Strnad added stateless decode requests. Thanks Michal!
+
+jgrim made a wrong key for an izarv2 telegram give an error instead
+of wrong values, and fixed a crash in allDrivers(). Thanks jgrim!
+
+Jan Kundrát added the CRC check of compact frames. Thanks Jan!
+
+Igor K added the kayonwater driver and a new qheatv2 mvt. Thanks Igor!
+
+Kuba Sawulski and witoldo7 added phase currents to the amiplus driver.
+Thanks Kuba and witoldo7!
+
+Kustonium and pelik911 added the hydroclimav34 driver. Thanks Kustonium and pelik911!
+
+rorar added the Techem fhkvdataiv version 0x6a. Thanks rorar!
+
+Mitch E stopped the daemon from creating world writable files. Thanks Mitch!
+
+The daemon (wmbusmetersd) no longer clears the umask, so its log file and meter files
+are created as rw-r--r-- instead of world writable rw-rw-rw-.
+
+dkadioglu fixed an index error in the iu891a id assignment and improved
+its verbose messages. Thanks dkadioglu!
+
+Martin Klein added actuality_duration to the c5isf, minomess and
+omnipower drivers. Thanks Martin!
+
+Version 3.1.1 2026-10-31
+
+Shad Malloy added a second fuzzer based on clang that complements the AFL fuzzer.
+It already found a bunch of mistakes that are now fixed. Thanks Shad!
+
+Add new mvt to qcaloric driver.
+Fixed several cases where too short telegrams triggered asserts,
+ie wmbusmeters was looking for certain bytes that did not exist.
+
+Tmtom created the nzr_dhz_5_63 driver, improved the AGENTS.md
+and fixed a bug in the config file reading that ignored the bus setting. Thanks Tmtom!
+
+Christoph Gommel made several improvements on decoding compact profiles,
+ie variable length entries that store multiple values in time in a more
+space efficient way. Thanks Cristoph!
+
+Krzysztof Kozioł improved the qwaterv2 driver to accept different
+versions of the meter. Thanks Krzysztof!
+
+Petr Cernohorsky improved the minomess driver by
+working around a meter bug using ixml. Thanks Petr!
+
+Version 3.1.0 2026-10-16
+Version 3.1.0-RC1 2026-10-16
+
+Version nr pattern for ha-addon changes from 3.0.0-123 to 3.0.0.123
+The ha-addon now automaticall generates discovery messages from the driver.
+This will lead to changes in the sensor names in HA.
+
+The code for automatic generation of discovery was developed by:
+Kzajac83 using supporting code from Jan Kundrát for structured flags
+and me for driver details. A multi-year project has now been completed!
+Kzajac83 also fixed a lot of other problems discovered while we
+developed the automatic generation of discovery.
 
 ATTENTION! Breaking changes to the kamwater driver. There were a lot of bugs
 on how the flow_temperature_c was picked up. These are now fixed
@@ -19,36 +207,72 @@ this option will in the json add details about the quantity, unit and info(help)
 for each field. This will be used to automatically generate the discovery messages
 for HA.
 
+Added --addtelegramstructured
+this option will add status_flags where each potential flag is set to false or true
+depending if it is set or not.
+
 Added --addtelegramhex=[true|false]
 add "hex": "...." with the (decrypted) telegram received.
 Useful for debugging.
+
+Added --rawshell='shell command' which executes for every received telegram
+configured or not.
+
+Added --analyze=json:<driver>:<key> <hex>
+which will output the analyze as a json structure.
 
 Cleaned up some AI generated code that duplicated functionality over
 wmbus_xmqtty.cc and wmbus_socket.cc Common code for these are now
 in command_handler.cc
 
+Stricter handling of flags. Use Quantity=Flags for a field. Predeclare flags { ... }
+Stricter handling of the status field, there can only be one field with the STATUS attribute.
+
+Improved apator162 driver.
 Improved aquastream driver.
+Added telmetricsmart driver.
+Added brunatawm driver.
+Added metronahca driver.
+Added cma12w driver.
 Handle too short qheat telegram when forced analyzed=qheat.
 Detect too short izar telegrams and fail gracefull instead of allocation exception.
+Deprecated drivers and fields now declare themselves as deprecated, e.g.
+"deprecated_by"; "izarv2, update before 2026-12-01"
+"current_status_deprecated_by": "status, update before 2026-12-01"
+Improve slip frame handling to fix startup problems for iu891a.
 
-Hynek Moravec improved the drivers: kadenwater, q400, hydroclimav2, caltose, picoflux. Thanks Hynek!
+Added the unit Gcal (Giga calorie) with the conversion factor 1 Gcal = 1163 kWh.
+Add override_vif_unit to xmq driver for mfct specific field with Gcal in sensostar driver.
+
+Hynek Moravec improved the drivers: kadenwater, q400, hydroclimav2,
+caltose, picoflux, and added the joyh100 driver. Thanks Hynek!
 Bartosz Bbiegun improved the ista driver. Thanks Bartosz!
-Christoph Gommel improved the ultraheat driver. Thanks Christoph!
-Jan Kundrát improved the kamheat and kamwater drivers. Thanks Jan!
+Christoph Gommel improved the ultraheat driver and
+the Qundis walk-by IV and improved compact profile decoding,
+improved the qwaterv2 and qheatv2 drivers. Christoph also added support
+for inverse compact profiles with multiple bases, like energy consumption and production
+and give compact profile points an actuality duration when no base time is sent.
+Thanks Christoph!
+Jan Kundrát improved the kamheat and kamwater drivers and did a lot of
+work on structured flags information in the telegrams. Jan also added a lot
+of compact telegram signatures to kamwater and kamheat.
+Jan did a lot of other fixes and improvements. Thanks Jan!
 Aras Abbasi created a great AGENTS.md which deserves to be read by human developers too! Thanks Aras!
 Timur Saitov improved the emerlin868 driver. Thanks Timur!
 bartman081523 fixed type G date decoding where 0xffff decodes to null
-and added decoding of mfct specific walk-by datasets for qundis meters. Thanks!
-Michal Strnad improved the hydroclimav2 driver. Thanks Michal!
-Christoph Gommel improved the qwaterv2 and qheatv2 drivers. Christoph also added support
-for inverse compact profiles with multiple bases, like energy consumption and production.
-Thanks Christoph!
+and added decoding of mfct specific walk-by datasets for qundis meters
+and added support for OMS security profile D (TPL security mode 10, AES-CCM). Thanks bartman081523!
+Michal Strnad improved the hydroclimav2 driver and the qheat_us_55 driver
+and the kamhet driver. Thanks Michal!
 Karl Tremain found an important bug in the rtl_wmbus checker, it failed to detect that
 a T1 telegram had errors (the 3outof6 check number was not tested!) Thanks Karl!
-
-Version nr pattern for ha-addon changes from 3.0.0-123 to 3.0.0.123
-The ha-addon adds test version for the development of the automatic
-generation of mqtt discovery messages.
+Ihor Kushnirenko added the apatoreitn40 driver. Thanks Ihor!
+Heziegl added support for Custom C/T mode in IU891A (link mode 07). Thanks Heziegl!
+Boris Prüßmann improved the tsd2 driver. Thanks Boris!
+Brychu wrote a workaround for the buggy Sanxing meter. Thanks Brychu!
+Krzysztof Kozioł improved the amiplus driver to support reactive power and
+reactive energy fields, detect Gama 350 and Apator Otus 3. Thanks Krzysztof!
+Marcin Rudnik improved the amiplus driver. Thanks Marcin!
 
 Version 3.0.0 2026-06-17
 Version 3.0.0-RC1 2026-06-17
@@ -256,7 +480,9 @@ Josef Eisl improved driver detection for the Develco Products Electricity Meter.
 Bibo improved the docker and the snap. Thanks Bibo!
 Sergio Catalan added the hydrocalm4 driver. Thanks Sergio!
 Makischu added cooling fields for the mc303 meter to the kamhet driver. Thanks Makishu!
-Kzajac83 added the elf2 driver and improved the werhlemodwm driver. Thanks kzajac83!
+Kzajac83 added the elf2 driver and improved the werhlemodwm driver and cleaned up
+and improved the flags in many drivers. Thanks kzajac83!
+
 Saganos added the apator-na-1 driver. Thanks Saganos!
 Marton Czwick added the maddalena driver. Thanks Marton!
 

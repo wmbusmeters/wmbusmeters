@@ -30,13 +30,18 @@ string CommandHandler::processRequest(const std::string &line)
     // Parse JSON input: {"_": "decode", "telegram": "HEX", "key": "HEX", "driver": "auto", "format": "wmbus"}
     // Parse XMQ  input: decode{telegram=HEX key=HEX driver=auto format=wmbus}
     // Parse XML  input: <decode><telegram>HEX</telegram><key>HEX</key><driver>auto</driver><format>wmbus</format></decode>
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *req = rd.doc;
+    XMQDoc *req = NULL;
+    XMQStatus rc = xmqNewDoc(&req);
+    assert(rc == XMQ_OK);
 
-    bool ok = xmqParseBufferWithType(req, line.c_str(), line.c_str()+line.length(), NULL, XMQ_CONTENT_DETECT, 0);
+    rc = xmqParseBufferWithType(req, line.c_str(), line.c_str()+line.length(), NULL, XMQ_CONTENT_DETECT, 0);
 
-    if (!ok) return xmqDocError(req);
+    if (rc != XMQ_OK)
+    {
+        string err = xmqDocError(req);
+        xmqFreeDoc(req);
+        return err;
+    }
 
     string s = handle(req);
 
@@ -68,25 +73,60 @@ string CommandHandler::handle(XMQDoc *req)
 string CommandHandler::handleDecode(XMQDoc *req)
 {
     string telegram_hex, key_hex, driver_name, format_str;
+    bool stateless = false;
 
-    const char *telegram_hex_s = xmqGetString(req, "/decode/telegram");
-    if (!telegram_hex_s) return generateError("missing 'telegram' field in JSON input", "");
+    // The query is freed on every return. A field given more than once is an error (XMQ_ERROR_TOO_MANY).
+    XMQQuery *q = NULL;
+    XMQStatus rc = xmqNewQuery(req, NULL, &q);
+    assert(rc == XMQ_OK);
+    unique_ptr<XMQQuery, void(*)(XMQQuery*)> q_owner(q, xmqFreeQuery);
+
+    const char *telegram_hex_s = NULL;
+    rc = xmqGetString(q, "/decode/telegram", &telegram_hex_s);
+    if (rc == XMQ_ERROR_NOT_FOUND) return generateError("missing 'telegram' field in JSON input", "");
+    if (rc != XMQ_OK) return generateError(string("invalid 'telegram' field, ")+xmqParseErrorToString(rc), "");
     telegram_hex = telegram_hex_s;
 
     // Key is optional - can be empty or "NOKEY"
-    const char *key_hex_s = xmqGetString(req, "/decode/key");
+    const char *key_hex_s = NULL;
+    rc = xmqGetString(q, "/decode/key", &key_hex_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'key' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (key_hex_s == NULL || !strcmp(key_hex_s, "NOKEY")) key_hex = "";
     else key_hex = key_hex_s;
 
     // Driver is optional - defaults to "auto"
-    const char *driver_name_s = xmqGetString(req, "/decode/driver");
+    const char *driver_name_s = NULL;
+    rc = xmqGetString(q, "/decode/driver", &driver_name_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'driver' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (driver_name_s == NULL) driver_name = "auto";
     else driver_name = driver_name_s;
 
     // Format is optional - "wmbus", "mbus", or auto-detect if not specified
-    const char *format_s = xmqGetString(req, "/decode/format");
+    const char *format_s = NULL;
+    rc = xmqGetString(q, "/decode/format", &format_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) return generateError(string("invalid 'format' field, ")+xmqParseErrorToString(rc), telegram_hex);
     if (format_s == NULL) format_str = "";
     else format_str = format_s;
+
+    // Stateless is optional - defaults to false. A cached meter keeps the values
+    // of earlier telegrams with the same id and prints them with later ones.
+    // With stateless=true the telegram is decoded by a fresh meter that is neither
+    // taken from nor stored in the cache, so no values are carried over from
+    // earlier requests.
+    const char *stateless_s = NULL;
+    rc = xmqGetString(q, "/decode/stateless", &stateless_s);
+    if (rc == XMQ_OK)
+    {
+        if (!strcmp(stateless_s, "true")) stateless = true;
+        else if (strcmp(stateless_s, "false"))
+        {
+            return generateError("invalid 'stateless' field, expected true or false", telegram_hex);
+        }
+    }
+    else if (rc != XMQ_ERROR_NOT_FOUND)
+    {
+        return generateError(string("invalid 'stateless' field, ")+xmqParseErrorToString(rc), telegram_hex);
+    }
 
     // Convert hex to binary
     vector<uchar> input_frame;
@@ -149,66 +189,51 @@ string CommandHandler::handleDecode(XMQDoc *req)
     ok = t.parseHeader(input_frame);
     if (!ok) return generateError("failed to parse telegram header", telegram_hex);
 
-    // Get meter ID from telegram
-    string meter_id = t.addresses.back().id;
-
-    // Try to find meter in cache by meter_id
     shared_ptr<Meter> meter;
-    auto it = meter_cache_.find(meter_id);
+    string error;
 
-    bool need_new_meter = (it == meter_cache_.end());
-
-    if (!need_new_meter)
+    if (stateless)
     {
-        // Found cached meter - check if key changed
-        if (it->second.key == key_hex)
+        meter = createMeterForTelegram(t, key_hex, driver_name, &error);
+        if (meter == NULL) return generateError(error, telegram_hex);
+    }
+    else
+    {
+        // Reuse the cached meter for this id while the request asks for the same
+        // key and driver, otherwise replace it. A differently spelled request for
+        // the same driver (an alias, or auto picking the cached driver) keeps it.
+        string meter_id = t.addresses.back().id;
+        auto it = meter_cache_.find(meter_id);
+
+        bool reuse = false;
+        if (it != meter_cache_.end() && it->second.key == key_hex)
         {
-            // Same key, reuse meter (driver is already resolved)
+            if (it->second.driver == driver_name)
+            {
+                reuse = true;
+            }
+            else if (resolveDriverName(t, driver_name) == it->second.meter->driverName().str())
+            {
+                it->second.driver = driver_name;
+                reuse = true;
+            }
+        }
+
+        if (reuse)
+        {
             meter = it->second.meter;
         }
         else
         {
-            // Key changed, need to create new meter
-            need_new_meter = true;
+            meter = createMeterForTelegram(t, key_hex, driver_name, &error);
+            if (meter == NULL) return generateError(error, telegram_hex);
+
+            CachedMeter cached;
+            cached.meter = meter;
+            cached.key = key_hex;
+            cached.driver = driver_name;
+            meter_cache_[meter_id] = cached;
         }
-    }
-
-    if (need_new_meter)
-    {
-        // Find best driver if auto (only when creating new meter)
-        if (driver_name == "auto")
-        {
-            DriverInfo auto_di = pickMeterDriver(&t);
-            if (auto_di.name().str() != "")
-            {
-                driver_name = auto_di.name().str();
-            }
-            else
-            {
-                driver_name = "unknown";
-            }
-        }
-
-        // Create new meter and cache it
-        MeterInfo mi;
-        mi.key = key_hex;
-        mi.address_expressions.clear();
-        mi.address_expressions.push_back(AddressExpression(t.addresses.back()));
-        mi.identity_mode = IdentityMode::ID;
-        mi.driver_name = DriverName(driver_name);
-        mi.poll_interval = 1000*1000*1000;  // Fake a high value to silence warning
-
-        DriverInfo di;
-        bool ok = lookupDriverInfo(mi.driver_name.str(), &di);
-        if (!ok) return generateError(string("failed to create meter no such driver: ")+mi.driver_name.str(), telegram_hex);
-
-        meter = createMeter(&mi);
-        if (meter == NULL) return generateError("failed to create meter", telegram_hex);
-
-        CachedMeter cached;
-        cached.meter = meter;
-        cached.key = key_hex;
-        meter_cache_[meter_id] = cached;
     }
 
     bool match = false;
@@ -220,9 +245,9 @@ string CommandHandler::handleDecode(XMQDoc *req)
     string hr, fields;
     vector<string> envs, more_json, selected_fields;
 
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *rsp = rd.doc;
+    XMQDoc *rsp = NULL;
+    rc = xmqNewDoc(&rsp);
+    assert(rc == XMQ_OK);
 
     meter->printMeter(&out_telegram, &hr, &fields, '\t', &envs, &more_json, &selected_fields, rsp);
 
@@ -260,41 +285,76 @@ string CommandHandler::handleDecode(XMQDoc *req)
     return json;
 }
 
-string CommandHandler::generateError(const string &error_msg, const string &telegram_hex)
+string CommandHandler::resolveDriverName(Telegram &t, const string &driver_name)
 {
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *rsp = rd.doc;
-
-    auto rn = xmqAddRootElement(rsp, "response", NS_NONE);
-    xmqAddKeyValue(rsp, rn.node, "error", error_msg.c_str(), NS_PARENT);
-    if (!telegram_hex.empty())
+    // The name of the driver a request selects: auto picks one from the telegram,
+    // an alias resolves to its driver. Empty when no such driver exists.
+    if (driver_name == "auto")
     {
-        xmqAddKeyValue(rsp, rn.node, "telegram", telegram_hex.c_str(), NS_PARENT);
+        DriverInfo auto_di = pickMeterDriver(&t);
+        if (auto_di.name().str() != "") return auto_di.name().str();
+        return "unknown";
     }
 
-    return docToString(rsp, XMQ_CONTENT_JSON, false);
+    DriverInfo di;
+    if (!lookupDriverInfo(driver_name, &di)) return "";
+    return di.name().str();
+}
+
+shared_ptr<Meter> CommandHandler::createMeterForTelegram(Telegram &t, const string &key_hex,
+                                                        string driver_name, string *error)
+{
+    // Find the best driver if auto.
+    if (driver_name == "auto")
+    {
+        driver_name = resolveDriverName(t, driver_name);
+    }
+
+    shared_ptr<Meter> meter = createMeterForAddress(t.addresses.back(), key_hex, driver_name);
+    if (meter == NULL) *error = "failed to create meter no such driver: "+driver_name;
+    return meter;
+}
+
+string CommandHandler::generateError(const string &error_msg, const string &telegram_hex)
+{
+    XMQDoc *rsp = NULL;
+    XMQStatus rc = xmqNewDoc(&rsp);
+    assert(rc == XMQ_OK);
+
+    XMQNode *response = NULL;
+    rc = xmqAddRootElement(rsp, "response", NS_NONE, &response);
+    assert(rc == XMQ_OK);
+    xmqAddKeyValue(rsp, response, "error", error_msg.c_str(), NS_PARENT);
+    if (!telegram_hex.empty())
+    {
+        xmqAddKeyValue(rsp, response, "telegram", telegram_hex.c_str(), NS_PARENT);
+    }
+
+    string json = docToString(rsp, XMQ_CONTENT_JSON, false);
+    xmqFreeDoc(rsp);
+
+    return json;
 }
 
 string CommandHandler::handleListDrivers()
 {
-    auto rd = xmqNewDoc();
-    assert(rd.status == XMQ_OK);
-    XMQDoc *rsp = rd.doc;
+    XMQDoc *rsp = NULL;
+    XMQStatus rc = xmqNewDoc(&rsp);
+    assert(rc == XMQ_OK);
 
-    auto rn = xmqAddRootElement(rsp, "response", NS_NONE);
-    assert(rd.status == XMQ_OK);
-    XMQNode *response = rn.node;
+    XMQNode *response = NULL;
+    rc = xmqAddRootElement(rsp, "response", NS_NONE, &response);
+    assert(rc == XMQ_OK);
 
-    rn = xmqAddElementWithAttrs(rsp, response, "drivers", NS_PARENT, XMQ_ATTRS( { "A", "" } )); // A means that this will be a json array.
-    assert(rd.status == XMQ_OK);
-    XMQNode *drivers = rn.node;
+    XMQNode *drivers = NULL;
+    rc = xmqAddElementWithAttrsOut(rsp, response, "drivers", NS_PARENT, XMQ_ATTRS( { "A", "" } ), &drivers); // A means that this will be a json array.
+    assert(rc == XMQ_OK);
 
     for (DriverInfo *di : allDrivers())
     {
-        rn = xmqAddElement(rsp, drivers, "_", NS_PARENT);
-        assert(rn.status == XMQ_OK);
-        XMQNode *driver = rn.node;
+        XMQNode *driver = NULL;
+        rc = xmqAddElementOut(rsp, drivers, "_", NS_PARENT, &driver);
+        assert(rc == XMQ_OK);
         xmqAddKeyValue(rsp, driver, "name", di->name().str().c_str(), NS_PARENT);
         xmqAddKeyValue(rsp, driver, "type", toString(di->type()), NS_PARENT);
 
@@ -302,9 +362,9 @@ string CommandHandler::handleListDrivers()
 
         if (!aliases_list.empty())
         {
-            rn = xmqAddElementWithAttrs(rsp, driver, "aliases", NS_PARENT, XMQ_ATTRS({"A",""}));
-            assert(rn.status == XMQ_OK);
-            XMQNode *aliases = rn.node;
+            XMQNode *aliases = NULL;
+            rc = xmqAddElementWithAttrsOut(rsp, driver, "aliases", NS_PARENT, XMQ_ATTRS({"A",""}), &aliases);
+            assert(rc == XMQ_OK);
 
             for (size_t i = 0; i < aliases_list.size(); ++i)
             {
@@ -313,5 +373,8 @@ string CommandHandler::handleListDrivers()
         }
     }
 
-    return docToString(rsp, XMQ_CONTENT_JSON, false);
+    string json = docToString(rsp, XMQ_CONTENT_JSON, false);
+    xmqFreeDoc(rsp);
+
+    return json;
 }

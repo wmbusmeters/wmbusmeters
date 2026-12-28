@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2019-2021 Fredrik Öhrström (gpl-3.0-or-later)
+ Copyright (C) 2019-2026 Fredrik Öhrström (gpl-3.0-or-later)
 
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -104,6 +104,7 @@ struct Configuration
     bool pretty_print_output {};
     bool colorize_output {};
     int  pollinterval {}; // Time between polling of mbus meters.
+    bool poll_on_start {true}; // Poll mbus meters directly after startup (default), false waits a full pollinterval.
     IdentityMode identity_mode {}; // How to group meters identities into state objects.
     bool fields {};
     char separator { ';' };
@@ -133,6 +134,7 @@ struct Configuration
     std::set<std::string> do_not_probe_ttys; // Do not probe these ttys! all = all of them.
     LinkModeSet auto_device_linkmodes; // The linkmodes specified by auto:c1,t1
     bool single_device_override {}; // Set to true if there is a stdin/file or simulation device.
+    bool command_override {};       // Set to true if there is at least one command (CMD) device.
     bool simulation_found {};
     LinkModeSet default_device_linkmodes; // Backwards compatible --listento=c1 or --c1 will set the default_linkmodes.
                                           // A device without a :t1 suffix, will use this linkmode.
@@ -155,6 +157,8 @@ struct Configuration
 
 std::shared_ptr<Configuration> loadConfiguration(std::string root, ConfigOverrides overrides);
 
+bool isWMBusMetersConfigXMQ(std::vector<char> &buf);
+bool isMeterConfigXMQ(std::vector<char> &buf);
 void parseMeterConfig(Configuration *c, std::vector<char> &buf, std::string file);
 void handleSelectedFields(Configuration *c, std::string s);
 bool handleDeviceOrHex(Configuration *c, std::string devicefilehex);

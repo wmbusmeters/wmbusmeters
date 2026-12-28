@@ -95,7 +95,7 @@ Read the wiki for more info on how to use the snap: https://wmbusmeters.github.i
 
 Building and installing from source is easy and recommended since the
 development progresses quickly.  First remove the wmbus dongle
-(im871a,iu891a,amb8465(metis),amb3665,cul,rc1180) or the generic rtlsdr dongle (RTL2832U)
+(im871a,iu891a,amb8465(metis),amb3665,metise,cul,rc1180,efr32) or the generic rtlsdr dongle (RTL2832U)
 from your computer. Then do:
 
 `./configure; make; sudo make install` will install wmbusmeters as a daemon.
@@ -103,7 +103,7 @@ from your computer. Then do:
 # Usage
 
 Check the contents of your `/etc/wmbusmeters.conf` file, assuming it
-has `device=auto:t1` and you are using a im871a,iu891a,amb8465(metis),amb3665,rc1180,cul or rtlsdr device,
+has `device=auto:t1` and you are using a im871a,iu891a,amb8465(metis),amb3665,metise,rc1180,cul,efr32 or rtlsdr device,
 then you can now start the daemon with `sudo systemctl start wmbusmeters`
 or you can try it from the command line `wmbusmeters auto:t1`
 
@@ -203,6 +203,7 @@ device=MAIN=/dev/ttyUSB1:mbus:2400
 # But do not probe this serial tty.
 donotprobe=/dev/ttyACM2
 logtelegrams=false
+logsummary=false
 format=json
 meterfiles=/var/lib/wmbusmeters/meter_readings
 meterfilesaction=overwrite
@@ -282,6 +283,8 @@ or a subset: `id=11111111.T=16` or all telegrams from 22222222 except those with
 `id=22222222,!22222222.V=77` You can also use the fully specified secondary address that is
 printed by libmbus after doing a bus scan, ie `100002842941011B` which is equivalent to
 `10000284.M=PII.V=01.T=1B`
+
+Some meters have hex digits in the id, which can be written in upper or lower case, ie `id=004444DD` is the same as `id=004444dd`.
 
 When matching all meters from the command line you can use `ANYID` instead of `*` to avoid shell quotes.
 
@@ -458,13 +461,17 @@ depending on if you are running as a daemon or not.
 # Running without config files, good for experimentation and test.
 
 ```
-wmbusmeters version: 3.0.0
+wmbusmeters version: 3.1.1
 Usage: wmbusmeters {options} [device] { [meter_name] [meter_driver] [meter_id] [meter_key] }*
        wmbusmeters {options} [hex]    { [meter_name] [meter_driver] [meter_id] [meter_key] }*
        wmbusmetersd {options} [pid_file]
 
 As {options} you can use:
 
+    --addtelegramdetails=never|onchange|always Add meta-data (fields, mvt, flags) about the telegram contents to the json.
+                         onchange adds it whenever a new field is detected by the driver; always adds it to every telegram.
+    --addtelegramstructured=true|false Add structured representation of statuses and other data to the json.
+    --addtelegramhex=true|false Add hex=... with the original telegram potentially decrypted to the json.
     --alarmexpectedactivity=mon-fri(08-17),sat-sun(09-12) Specify when the timeout is tested, default is mon-sun(00-23)
     --alarmshell=<cmdline> invokes cmdline when an alarm triggers
     --alarmtimeout=<time> Expect a telegram to arrive within <time> seconds, eg 60s, 60m, 24h during expected activity.
@@ -480,7 +487,7 @@ As {options} you can use:
     --driver=<file> load a driver
     --driversdir=<dir> load all drivers in dir
     --exitafter=<time> exit program after time, eg 20h, 10m 5s
-    --format=<hr/json/fields> for human readable, json or semicolon separated fields
+    --format=<hr/json/fields> for human readable, json (optionally with subfields) or semicolon separated fields
     --help list all options
     --identitymode=(id|id-mfct|full|none) group meter state based on the identity mode. Default is id.
     --ignoreduplicates=<bool> ignore duplicate telegrams, remember the last 10 telegrams
@@ -495,6 +502,7 @@ As {options} you can use:
     --listdrivers=<search> list all meter drivers containing the text <search>
     --listunits list all unit suffixes that can be used for typing values
     --logfile=<file> use this file for logging or --logfile=syslog
+    --logsummary print the summary of every telegram heard, even when meters are configured (config: logsummary=true)
     --logtelegrams log the contents of the telegrams for easy replay
     --logtimestamps=<when> add log timestamps: always never important
     --meterfiles=<dir> store meter readings in dir
@@ -527,7 +535,7 @@ As {options} you can use:
 
 As device you can use:
 
-`auto:c1`, to have wmbusmeters probe for devices: im871a, iu891a, amb8465(metis), amb3665, cul, rc1180 or rtlsdr (spawns rtlwmbus).
+`auto:c1`, to have wmbusmeters probe for devices: im871a, iu891a, amb8465(metis), amb3665, metise, cul, rc1180, efr32 or rtlsdr (spawns rtlwmbus).
 
 `iu891a:c1` to start all connected *iu891a* devices in *c1* mode, ignore all other devices.
 
@@ -540,7 +548,7 @@ You can also specify rtlwmbus and if you set the serial in the rtlsdr
 dongle using `rtl_eeprom -s 1234` you can also refer to a specific
 rtlsdr dongle like this `rtlwmbus[1234]`.
 
-`/dev/ttyUSB0:amb8465`, if you have an amb8465(metis) dongle assigned to ttyUSB0. Other suffixes are iu891a,cul.
+`/dev/ttyUSB0:amb8465`, if you have an amb8465(metis) dongle assigned to ttyUSB0. Other suffixes are iu891a,cul,efr32.
 
 (Note that a plain `/dev/ttyUSB0` no longer works, you have to specify the device expected on the device.)
 
@@ -599,6 +607,11 @@ These telegrams are expected to have the data link layer crc bytes removed alrea
 `stdin:jsonl`, to read decode requests as json lines.
 `{"_":"decode", "telegram":"234433300602010014007a8e0400002f2f0efd3a1147000000008e40fd3a341200000000", "key":"...", "driver":"...", "format":"mbus"}`
 Only the "_" and "telegram" fields are required.
+A meter is created for each id and reused for its later telegrams, so a response also
+carries values from earlier telegrams of the same meter that this telegram lacks.
+Add `"stateless":true` to decode with a fresh meter, without carrying forward field
+values from earlier requests or updating the meter cache. The same applies to decode
+requests sent to a `socket` device.
 
 `telegrams.jsonl:jsonl`, to read the file telegrams.jsonl and decode each line as json.
 
@@ -633,104 +646,15 @@ IMST 871a (im871a)
 IMST 891a (iu891a)
 Amber 8465-M/8665-M/8626-M/Metis-II (amb8465) 868MHz
 Amber 3665-M (amb3665) 169MHz
+Würth Elektronik Metis-e (metise) 868MHz
 CUL family (cul)
 Radiocraft (rc1180)
+Z-Wave dongles with [wmbus-efr32 firmware](https://github.com/stevew817/efr32-wmbusmeters-firmware) (efr32)
 rtl_wmbus (rtlwmbus)
 rtl_433 (rtl433)
 
-Supported mbus dongles:
-Any bus controller dongle/board behaving like a plain serial port.
-
-Supported water meters:
-Aventies (aventieswm)
-Apator at-wmbus-08   (apator08) (non-standard protocol)
-Apator at-wmbus-08-2   (apator082) (non-standard protocol)
-Apator at-wmbus-16-2 (apator162) (non-standard protocol)
-Apator at-wmbus-17-2 (apator172) (non-standard protocol)
-Apator Ultrimis (ultrimis)
-Aquametro/Integra Topas Es Kr (topaseskr)
-Axioma W1 (q400)
-Bmeters Hydrodigit (hydrodigit) (partly non-standard protocol)
-Bmeters GSD8-I with IWM-TX5 module (iwmtx5)
-Diehl/Sappel IZAR RC 868 I R4 PL and R3 (izar) (non-standard protocol)
-Diehl HYDRUS (hydrus)
-Diehl IZAR RC I G4 (dme_07)
-Elster Merlin 868 (emerlin868)
-Elster V200H (ev200)
-GWF Water (gwfwater)
-Maddalena EVO 868 (evo868)
-Honeywell Q400 (q400)
-Itron (itron)
-Kamstrup Multical 21 (kamwater)
-Kamstrup flowIQ 2200 (kamwater)
-Kamstrup flowIQ 3100 (kamwater)
-Qundis QWater5.5 (lse_07_17)
-Sontex Supercom 587 (supercom587)
-Sensus iPERL (iperl)
-Techem MK Radio 3 and 4 (mkradio3,mkradio4) (non-standard protocols)
-Waterstar M (waterstarm)
-Watertech (watertech)
-Zenner Minomess (minomess)
-
-Supported heat cost allocators:
-Apator E-ITN 30.51 (apatoreitn)
-Engelmann HCA e2 (hcae2)
-Innotas EurisII  (eurisii)
-Qundis Q caloric (qcaloric)
-Sontex 868 (sontex868)
-Techem FHKV data II/III (fhkvdataiii)
-Siemens WHE542 (whe5x)
-BMeters Hydroclima RFM (hydroclima)
-BFW 240 (bfw240radio)
-
-Supported heat meters:
-Heat meter Techem Compact V / Compact Ve (compact5) (non-standard protocol)
-Heat meter Techem vario 3 type 3.2.1 (compact5)
-Heat meter Techem vario 4 (vario451) (non-standard protocol)
-Heat and Cooling meters Kamstrup Multical 302,403,602,603,803 (kamheat)
-Heat meter Apator Elf (elf)
-Heat meter Enercal F2 (enercal)
-Heat meter Diehl Sharky 775 (sharky)
-Heat meter Diehl Sharky 774 (sharky774)
-Heat meter Maddelena microClima (microclima)
-Heat and Cooling meter BMeters Hydrocal-M3 (hydrocalm3)
-Heat and Cooling meter Axioma Qualcosonic E3 (qualcosonic)
-Heat meter Qundis Q heat 5.5 (qheat)
-Heat meter Sensus Pollucom F (pollucomf)
-
-Supported room sensors:
-Bmeters RFM-AMB Thermometer/Hygrometer (rfmamb)
-Elvaco CMa12w Thermometer (cma12w)
-Lansen Thermometer/Hygrometer (lansenth)
-Weptech Munia / Robin Thermometer/Hygrometer (munia)
-PiiGAB Thermometer/Hygrometer (piigth) wired
-
-Supported smoke detectors:
-Lansen Smoke Detector (lansensm)
-EI Electronics Smoke Detector ei6500-oms (ei6500)
-
-Supported door/window detectors:
-Lansen Door/Window Detector (lansendw)
-
-Supported pulse counter:
-Lansen Pulse Counter (lansenpu)
-
-Supported electricity meters:
-Easy Meter ESYS-WM20 (esyswm)
-eBZ wMB-E01 (ebzwmbe)
-EMH Metering (ehzp)
-Tauron Amiplus (amiplus) (includes vendors apator, echelon and elgama gama 350)
-Gavazzi EM24 (em24)
-Gransystems 301 and 303 (gransystems)
-Kamstrup Omnipower (omnipower)
-
-Supported gas meters:
-uniSMART (unismart)
-
-Supported pressure sensors:
-Kamstrup Pressure Sensor (kampress)
-
-
+A lot of meters are supported through the drivers.
+Check https://wmbusmeters.org/drivers
 ```
 
 The wmbus dongle im871a can listen to either s1, c1 or t1.
@@ -745,6 +669,11 @@ The wmbus dongle iu891a can listen to either s1, c1 or t1 or c1,t1 at the same t
 The amb8465 dongle (new model name is Metis-II) can listen to either
 s1, c1 or t1.  It can also listen to c1 and t1 at the same time.
 
+The Metis-e (metise) is a different module with a different protocol than
+the Metis-II. It can listen to either s1, c1 or t1, or c1 and t1 at the
+same time. It is expected at 115200 bps, use eg `/dev/ttyUSB0:metise:9600:c1,t1`
+if you have changed its speed. It cannot send telegrams.
+
 With the latest rtlwmbus you can listen to s1, c1 and t1 at
 the same time. But you might want to disable some if you want
 to save cpu usage.
@@ -752,13 +681,19 @@ to save cpu usage.
 The cul dongle can listen to c1 and t1 at the same time, but only
 if you specify c1! If you specify t1 or s1, then it will only listen to t1 or s1.
 
-Important!!!! Note that the cul dongle is limited to shorter
+Important!!!! Note that the nano cul dongle is limited to shorter
 telegrams. There is a firmware fix that allows somewhat longer,
 but still not full length telegrams. This can be a serious blocker
 if you want to receive long telegrams from advanced meters.
 Read the wiki to find this firmware.
 
 The rc1180 dongle can listen only to t1.
+
+EFR32 Sub-GHz dongles (e.g. a Z-Wave stick) reflashed with the [wmbus-efr32 firmware](https://github.com/stevew817/efr32-wmbusmeters-firmware))
+can listen to c1 and t1 at the same time, or to s1. If you specify s1
+together with c1 and/or t1, it hops between the frequencies and will miss
+some telegrams. It can send `wmbus_c_field` telegrams using c2, t2 and s2 (to a meter)
+or c1, t1 and s1m (as a meter), within the EU duty cycle limits.
 
 # Usage examples
 
@@ -881,6 +816,59 @@ However the hr and fields output will print your localtime.
 You can add `shell=commandline` to a meter file stored in `wmbusmeters.d`, then this meter will use
 this shell command instead of the command stored in `wmbusmeters.conf`.
 
+### Extra json fields: details, structured status and raw hex
+
+The json output can optionally be extended with three extra sub-trees. All three
+are off by default:
+
+* `--addtelegramdetails=(never|onchange|always)` adds a `details.fields` object with
+  meta-data for every printed field: its `quantity`, `unit`, `change` behaviour,
+  its `flags` list and an `info` description. `onchange` includes the details only
+  when a new field is detected by the driver, `always` includes them on every
+  telegram, and `never` (the default) omits them.
+* `--addtelegramstructured=true` adds a `structured` object that expands the meter
+  status into a tree of boolean flags, eg `structured.status_flags.DRY`,
+  `structured.status_flags.LEAK`, plus the raw unknown status bits under
+  `structured.*\_lookups_unknowns`.
+* `--addtelegramhex=true` adds a `hex` field holding the received telegram in
+  uppercase hex (still encrypted if the meter is encrypted and you passed NOKEY).
+
+Example for a multical21 with all three enabled:
+
+```json
+{
+  "name": "MyTapWater",
+  "id": "76348799",
+  "total_m3": 6.408,
+  "status": "DRY",
+  "timestamp": "1111-11-11T11:11:11Z",
+  "details": {
+    "fields": {
+      "total_m3": { "quantity": "Volume", "unit": "m3", "change": "Increasing", "info": "The current total volume" },
+      "status":   { "quantity": "Flags", "flags": ["DRY", "LEAK", "BURST", "REVERSE"], "info": "Status and error flags" }
+    }
+  },
+  "structured": {
+    "status_flags": { "DRY": true, "LEAK": false, "BURST": false, "REVERSE": false, "POWER_LOW": false },
+    "status_lookups_unknowns": { "ERROR_FLAGS": 0, "TPL_STS": 0 }
+  },
+  "hex": "2A442D2C998734761B168D2091D37CAC21576C7802FF207100041308190000441308190000615B7F616713"
+}
+```
+
+### More shell and alarm env variables
+
+Besides the `METER_*` variables listed by `--listenvs`, a few more are set:
+
+* `METER_CHANGED_TELEGRAM` is `true` if any of the selected fields changed since
+  the last telegram for this meter, otherwise `false`.
+* `--rawshell` additionally sets `TELEGRAM_HEX` (the telegram as received, i.e.
+  not decrypted with the meter key), `TELEGRAM_ID`, `TELEGRAM_DEVICE` and
+  `TELEGRAM_RSSI_DBM`, and fires for every received telegram (even for meters
+  that are not configured).
+* `--alarmshell` sets `ALARM_TYPE` and `ALARM_MESSAGE` and fires whenever an
+  alarm (eg. the meter has not reported within `--alarmtimeout`) triggers.
+
 You can use `--debug` to get both verbose output and the actual data bytes sent back and forth with the wmbus usb dongle.
 
 If the meter does not use encryption of its meter data, then enter NOKEY on the command line.
@@ -888,6 +876,38 @@ If the meter does not use encryption of its meter data, then enter NOKEY on the 
 ```shell
 wmbusmeters --format=json --meterfiles=/home/me/meter_readings /dev/ttyUSB0:im871a:c1 MyTapWater multical21:c1 12345678 NOKEY
 ```
+
+# Using a remote serial port for normal wmbus dongles using gensiot and ser2net
+
+Create serial-server.yaml on your computer 192.168.1.55 with the serial port:
+```
+connection: &usb_serial
+  accepter: telnet(rfc2217),tcp,3001
+  connector: serialdev,/dev/ttyACM0,9600N81
+```
+
+And on that computer start:
+```
+sudo ser2net -n -c ./serial-server.yaml
+```
+
+Then on another computer run:
+```
+wmbusmeters 'iu891a:c1,t1:CMD(gensiot "telnet(rfc2217,${SERIAL_BPS}${SERIAL_PARITY}${SERIAL_BITS}${SERIAL_STOPBITS}),tcp,192.168.1.55,3001")' MyTempMeter minomess 11223344 NOKEY
+```
+
+This should also work for remote mbus ports where you need different serial speeds for different meters.
+This communication is not encrypted. Gensiot should be able to encrypt the communication.
+
+# Using a remote tcp->serial mbus service using netcat
+
+The mbus service opens a tcp port and relays data back and forth. The serial speed etc is fixed by the service.
+
+```
+wmbusmeters --pollinterval=5 MAIN='mbus:CMD(nc 192.168.1.55 4000)' MyTempMeter minomess:MAIN:mbus 15363320 NOKEY
+```
+
+This communication is not encrypted either.
 
 # Using wmbusmeters in a pipe
 
@@ -1008,27 +1028,64 @@ time that the MacOSX travis build is disabled for the moment.)
 
 `./configure && make && make test`
 
-Binary generated: `./build/wmbusmeters`
+Binary generated: `./build/x86_64-pc-linux-gnu/release/wmbusmeters`
+(the directory is named after the configured host). The latest build
+also links `./build/wmbusmeters` to its binary.
 
 `make install` will install this binary.
 
-`make HOST=arm` to cross compile from GNU/Linux to Raspberry PI.
+The compiler is chosen when configuring, eg `CXX=clang++ ./configure`
+or `CXX=/opt/fil/bin/fil++ ./configure` for the memory safe Fil-C.
+With Fil-C, librtlsdr and libusb are only used if Fil-C builds of them
+exist (rtlsdr dongles are not detected without librtlsdr). Use
+`--without-rtlsdr` or `--without-libusb` to build without them elsewhere.
 
-Binary generated: `./build_arm/wmbusmeters`
+`make debug` (or `make DEBUG=true`) builds `./build/<host>/debug/wmbusmeters`
+with -O0 and gcov coverage, `make testd` runs all tests with it.
 
-`make DEBUG=true`
-
-Binary generated: `./build_debug/wmbusmeters`
-
-`make testd` to run all tests using the debug build.
+`make asan` builds `./build/<host>/asan/wmbusmeters` with the address and
+undefined behaviour sanitizers, `make testa` runs all tests with it.
 
 Debug builds only work on FreeBSD if the compiler is LLVM. If your
-system default compiler is gcc, set `CXX=clang++` to the build
-environment to force LLVM to be used.
+system default compiler is gcc, configure with `CXX=clang++` to force
+LLVM to be used.
 
-`make DEBUG=true HOST=arm`
+To cross compile from GNU/Linux to a 32 bit Raspberry PI (armhf), install
+the cross compiler and the armhf libraries, eg on Debian/Ubuntu:
 
-Binary generated: `./build_arm_debug/wmbusmeters`
+```
+sudo dpkg --add-architecture armhf
+sudo apt update
+sudo apt install crossbuild-essential-armhf librtlsdr-dev:armhf libusb-1.0-0-dev:armhf
+```
+
+Then configure for armhf, with pkg-config looking at the armhf libraries,
+and select that configuration with HOST=arm:
+
+```
+PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig \
+    ./configure --host=arm-linux-gnueabihf
+make HOST=arm
+```
+
+Binary generated: `./build/arm-unknown-linux-gnueabihf/release/wmbusmeters`
+
+A native build and an arm build can be configured side by side, plain
+`make` builds the native one.
+
+# How to run fuzzing
+
+```
+make build_fuzz
+make run_fuzz_telegrams
+or
+make run_fuzz_difvifparser
+```
+
+```
+make build_fuzz_clang
+build/x86_64-pc-linux-gnu/fuzz_clang/fuzztelegram fuzz_testcases/telegrams_clang
+```
 
 # System configuration
 
@@ -1074,7 +1131,7 @@ If you like to send the bytes manually, the correct bytes are:
 # How to add a new driver
 
 Drivers for OMS-compliant meters are text files `drivers/src/*.xmq`
-First collect an unecrypted telegram as a hex string <hex> using --logtelegrams and any other driver, like iperl:
+First collect an unencrypted telegram as a hex string <hex> using --logtelegrams and any other driver, like iperl:
 
 `wmbusmeters --logtelegrams <hex> MyMeter iperl <id> <key>`
 
@@ -1105,7 +1162,6 @@ how the meters send their data.
 
 ## Documentation
 
-Architecture decisions are recorded in
-[docs/adr/](docs/adr/0001-architecture-decision-records.md) and
-mermaid views of the current architecture live in
-[docs/architecture/](docs/architecture/README.md).
+The completed work is summarized in [doc/HISTORY.md](doc/HISTORY.md),
+the design decisions are recorded in [doc/DECISIONS.md](doc/DECISIONS.md)
+and known bugs, limitations and deferred work are listed in [doc/TODO.md](doc/TODO.md).
