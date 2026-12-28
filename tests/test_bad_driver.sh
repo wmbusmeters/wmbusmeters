@@ -286,6 +286,7 @@ PointInTime
 RelativeHumidity
 HCA
 Text
+Hex
 Angle
 Dimensionless
 Flags
@@ -334,6 +335,7 @@ PointInTime
 RelativeHumidity
 HCA
 Text
+Hex
 Angle
 Dimensionless
 Flags
