@@ -46,6 +46,9 @@ decrypted. Before it was dropped with the warning "should have been
 fully encrypted, but was not", or decoded as plain content if it was
 the first telegram of a meter with a default key (eg sharky).
 
+The qheatv2 driver now also decodes walk-by telegrams with 0x10 in the
+fourth header byte, before it warned about a wrong key.
+
 ATTENTION! Driver mvt auto-lookup changed!
 
 For telegrams with both a dll mvt triplet and a tpl mvt the behaviour
