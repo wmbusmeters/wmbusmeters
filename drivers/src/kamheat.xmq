@@ -56,6 +56,8 @@ driver {
         difvif = 040F04FF0704FF08041484401484804014043B0259025D142D84100F84200F04FF22026C440F4414C44014C4804014426C
         // MC 303 heat
         difvif = 0406041404FF0704FF080259025D023B02FF22026C44064414426C
+        // MC 303 heat, energy in GJ (vif 0F)
+        difvif = 040F041404FF0704FF080259025D023B02FF22026C440F4414426C
     }
     library {
         use = fabrication_no
@@ -1086,6 +1088,13 @@ driver {
             telegram = 68c7c76808d472696767672d2c3004010800000c7869676767040ef57b0000048eff020f00000004ff07cf2f070004ff0831050600041342c10e000422454600003422ab07000002591c09025dc10a02615bfe042d00000000142d05000000043b00000000143bbc00000002fd170200046d2d20493a440ef17b0000448eff020f00000044ff070b2f070044ff087704060044137abf0e00542d04000000543b0b010000426c5e3907ff0f61368f4b0000000004ff1182b4000004ff12f0f8ca0002ff1a011802fd0e01085a16
             json     = '{"_":"telegram","media":"heat","driver":"kamheat","name":"HeatReverseFlow","id":"67676769","config_number_1_nr":46210,"config_number_2_nr":13302000,"customer_number_nr":1267676769,"flow_return_temperature_difference_c":-4.21,"forward_energy_m3c":470991,"max_flow_m3h":0.188,"max_power_kw":0.5,"on_time_h":17989,"on_time_at_error_h":1963,"power_kw":0,"return_energy_m3c":394545,"t1_temperature_c":23.32,"t2_temperature_c":27.53,"target_date":"2026-09-30","target_energy_kwh":8813.611111,"target_energy_cooling_kwh":4.166667,"target_forward_energy_m3c":470795,"target_max_flow_m3h":0.267,"target_max_power_kw":0.4,"target_return_energy_m3c":394359,"target_volume_m3":966.522,"total_energy_consumption_kwh":8814.722222,"total_energy_cooling_kwh":4.166667,"total_volume_m3":966.978,"volume_flow_m3h":0,"fabrication_no":"67676769","meter_datetime":"2026-10-09 00:45","meter_type":"1801","status":"PERMANENT_ERROR WRONG_FLOW_DIRECTION","timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'HeatReverseFlow;67676769;8814.722222;966.978;PERMANENT_ERROR WRONG_FLOW_DIRECTION;1111-11-11 11:11.11'
+        }
+        test {
+            comment  = 'KAM,40,04 - MULTICAL 303, compact frame with energy in GJ, format signature 5714. Synthetic decrypted telegram.'
+            args     = 'HeatGJ kamheat 12345678 NOKEY'
+            telegram = 3B442D2C7856341240048D208D1620D2207223_7914578970_39300000CD81010098FF0000CAA800008F19E110C8010000543CE02E000018730100413C
+            json     = '{"_":"telegram","media":"heat","driver":"kamheat","name":"HeatGJ","id":"12345678","forward_energy_m3c":65432,"return_energy_m3c":43210,"t1_temperature_c":65.43,"t2_temperature_c":43.21,"target_date":"2026-12-01","target_energy_kwh":33333.333333,"target_volume_m3":950,"total_energy_consumption_kwh":34291.666667,"total_volume_m3":987.65,"volume_flow_m3h":0.456,"meter_date":"2026-12-20","status":"OK","timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'HeatGJ;12345678;34291.666667;987.65;OK;1111-11-11 11:11.11'
         }
     }
     test {
