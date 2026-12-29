@@ -1,4 +1,5 @@
-// Copyright (C) 2026 Kustonium (gpl-3.0-or-later)
+/* Copyright (C) 2026 Kustonium (gpl-3.0-or-later)
+   Copyright (C) 2026 Kuba Sawulski (gpl-3.0-or-later) */
 driver {
     name           = hydroclimav34
     meter_type     = HeatCostAllocationMeter
@@ -11,12 +12,16 @@ driver {
         // Hydroclima allocators with version 0x34 send a manufacturer block after CI 0x78:
         // 0F, a seed (low byte of the telegram counter), a frame type (13/12 long, 17 short),
         // then 16-bit little-endian words, each obfuscated the same way:
-        //   c = ((((p + A) ^ K[seed & 15]) + 0x02D3) ^ 0x7ADE) + D   (mod 2^16)
+        //   c = ((((p + A) ^ K[seed & 15]) + 0x02D3) ^ X) + D   (mod 2^16)
         // A comes from the four address bytes: ((id0 ^ id3) << 8) | (id1 ^ id2).
-        // D differs between meters; a long frame always carries the plain value 0x0800
-        // in one word (offset 33 in type 13, 31 in type 12), which gives D.
-        // Short frames (type 17, monthly history) carry no such word and are not decoded:
-        // they repeat the values of the last long frame.
+        // Across two installations, D only ever took two values (0xCE9A and 0x923F),
+        // while X differed between installations (0x7ADE vs 0x7B28). Every long frame
+        // carries three fixed plain words: 0x0000, 0x001F and 0x0800 (ending with
+        // 0x0000, <word>, 0x001F, 0x0800 at offset 44 in type 13, 42 in type 12).
+        // We derive X from 0x0800 for each known D and verify that it decodes both
+        // 0x0000 and 0x001F; unmatched frames stay null.
+        // Short frames (type 17, monthly history) carry none of these words and are not
+        // decoded: they repeat the values of the last long frame.
         field {
             name               = payload_decoder
             quantity           = Text
@@ -24,8 +29,8 @@ driver {
             match_entire_frame = true
             ixml               = "decode = skip4, id0, id1, id2, id3, skip2, '780F', frame.
                                   -frame = long13 | long12 | short17.
-                                  -long13 = seed, t13, skip6, wu, wtu, wc, wtc, skip16, wk, rest.
-                                  -long12 = seed, t12, skip6, wu, wtu, wc, wtc, skip14, wk, rest.
+                                  -long13 = seed, t13, skip6, wu, wtu, wc, wtc, skip10, w0, skip2, w1f, wk, rest.
+                                  -long12 = seed, t12, skip6, wu, wtu, wc, wtc, skip8, w0, skip2, w1f, wk, rest.
                                   -short17 = byte, '17', rest.
                                   -t13 = '13'.
                                   -t12 = '12'.
@@ -35,8 +40,8 @@ driver {
                                   -skip2 = byte, byte.
                                   -skip4 = byte, byte, byte, byte.
                                   -skip6 = word, word, word.
-                                  -skip14 = word, word, word, word, word, word, word.
-                                  -skip16 = word, skip14.
+                                  -skip8 = word, word, word, word.
+                                  -skip10 = word, skip8.
                                   -rest = byte*.
                                   id0 = byte, @DV_id0.
                                   id1 = byte, @DV_id1.
@@ -47,6 +52,8 @@ driver {
                                   wtu = word, @DV_tu.
                                   wc = word, @DV_c.
                                   wtc = word, @DV_tc.
+                                  w0 = word, @DV_w0.
+                                  w1f = word, @DV_w1f.
                                   wk = word, @DV_k.
                                   DV_id0>dvk  = +'01FF20'.
                                   DV_id1>dvk  = +'01FF21'.
@@ -57,7 +64,9 @@ driver {
                                   DV_tu>dvk   = +'02FF31'.
                                   DV_c>dvk    = +'02FF32'.
                                   DV_tc>dvk   = +'02FF33'.
-                                  DV_k>dvk    = +'02FF35'."
+                                  DV_w0>dvk   = +'02FF34'.
+                                  DV_k>dvk    = +'02FF35'.
+                                  DV_w1f>dvk  = +'02FF36'."
         }
         field {
             name           = id0_raw
@@ -159,6 +168,17 @@ driver {
             }
         }
         field {
+            name           = w0_raw
+            quantity       = Dimensionless
+            attributes     = HIDE
+            vif_scaling    = None
+            dif_signedness = Unsigned
+            info           = 'Obfuscated word whose plain value is always 0x0000.'
+            match {
+                difvifkey = 02FF34
+            }
+        }
+        field {
             name           = k_raw
             quantity       = Dimensionless
             attributes     = HIDE
@@ -170,11 +190,15 @@ driver {
             }
         }
         field {
-            name       = valid
-            quantity   = Dimensionless
-            attributes = HIDE
-            info       = '0 until a long frame has been seen; x % 0 is NaN, so the values stay null until then. A short frame carries none of these words, the values of the last long frame are kept.'
-            calculate  = '(k_raw_counter + u_raw_counter + c_raw_counter) > 0counter'
+            name           = w1f_raw
+            quantity       = Dimensionless
+            attributes     = HIDE
+            vif_scaling    = None
+            dif_signedness = Unsigned
+            info           = 'Obfuscated word whose plain value is always 0x001F.'
+            match {
+                difvifkey = 02FF36
+            }
         }
         field {
             name       = row
@@ -198,35 +222,105 @@ driver {
             calculate  = '((id0_raw_counter ^ id3_raw_counter) << 8counter) | (id1_raw_counter ^ id2_raw_counter)'
         }
         field {
+            name       = u0
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'Inner term for plain 0x0000.'
+            calculate  = '((a_counter ^ k_counter) + 723counter) % 65536counter'
+        }
+        field {
+            name       = u1f
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'Inner term for plain 0x001F.'
+            calculate  = '((((31counter + a_counter) % 65536counter) ^ k_counter) + 723counter) % 65536counter'
+        }
+        field {
+            name       = uk
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'Inner term for plain 0x0800.'
+            calculate  = '((((2048counter + a_counter) % 65536counter) ^ k_counter) + 723counter) % 65536counter'
+        }
+        field {
+            name       = x_d1
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'Candidate X for D = 0xCE9A.'
+            calculate  = '((k_raw_counter + 65536counter - 52890counter) % 65536counter) ^ uk_counter'
+        }
+        field {
+            name       = ok_d1
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = '1 if D = 0xCE9A and x_d1 decode both 0x0000 and 0x001F.'
+            calculate  = '((((w0_raw_counter + 65536counter - 52890counter) % 65536counter) ^ x_d1_counter) == u0_counter) && ((((w1f_raw_counter + 65536counter - 52890counter) % 65536counter) ^ x_d1_counter) == u1f_counter)'
+        }
+        field {
+            name       = x_d2
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'Candidate X for D = 0x923F.'
+            calculate  = '((k_raw_counter + 65536counter - 37439counter) % 65536counter) ^ uk_counter'
+        }
+        field {
+            name       = ok_d2
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = '1 if D = 0x923F and x_d2 decode both 0x0000 and 0x001F.'
+            calculate  = '((((w0_raw_counter + 65536counter - 37439counter) % 65536counter) ^ x_d2_counter) == u0_counter) && ((((w1f_raw_counter + 65536counter - 37439counter) % 65536counter) ^ x_d2_counter) == u1f_counter)'
+        }
+        field {
+            name       = use_d2
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'Select D = 0x923F if D = 0xCE9A did not match.'
+            calculate  = '(1counter - ok_d1_counter) * ok_d2_counter'
+        }
+        field {
+            name       = valid
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = '0 until a long frame with a verified (X, D) pair has been seen; x % 0 is NaN, so values stay null until then. Short frames keep the last long frame values.'
+            calculate  = 'ok_d1_counter + use_d2_counter'
+        }
+        field {
+            name       = x
+            quantity   = Dimensionless
+            attributes = HIDE
+            info       = 'Selected XOR constant X.'
+            calculate  = '(ok_d1_counter * x_d1_counter) + (use_d2_counter * x_d2_counter)'
+        }
+        field {
             name       = d
             quantity   = Dimensionless
             attributes = HIDE
-            info       = 'Meter offset, from the 0x0800 word.'
-            calculate  = '(k_raw_counter + 65536counter - ((((((2048counter + a_counter) % 65536counter) ^ k_counter) + 723counter) % 65536counter) ^ 31454counter)) % 65536counter'
+            info       = 'Selected meter offset D.'
+            calculate  = '(ok_d1_counter * 52890counter) + (use_d2_counter * 37439counter)'
         }
         field {
             name      = allocation
             quantity  = HCA
             info      = 'Heat cost allocation so far in this billing period (C on the display).'
-            calculate = '((((((((c_raw_counter + 65536counter - d_counter) % 65536counter) ^ 31454counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 10counter * 1hca + (0hca * (1counter % valid_counter))'
+            calculate = '((((((((c_raw_counter + 65536counter - d_counter) % 65536counter) ^ x_counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 10counter * 1hca + (0hca * (1counter % valid_counter))'
         }
         field {
             name      = target
             quantity  = HCA
             info      = 'Heat cost allocation of the previous billing period (U on the display).'
-            calculate = '((((((((u_raw_counter + 65536counter - d_counter) % 65536counter) ^ 31454counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 10counter * 1hca + (0hca * (1counter % valid_counter))'
+            calculate = '((((((((u_raw_counter + 65536counter - d_counter) % 65536counter) ^ x_counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 10counter * 1hca + (0hca * (1counter % valid_counter))'
         }
         field {
             name      = previous_average_ambient_temperature
             quantity  = Temperature
             info      = 'Average ambient temperature in the previous billing period (tU on the display).'
-            calculate = '((((((((tu_raw_counter + 65536counter - d_counter) % 65536counter) ^ 31454counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 100counter * 1c + (0c * (1counter % valid_counter))'
+            calculate = '((((((((tu_raw_counter + 65536counter - d_counter) % 65536counter) ^ x_counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 100counter * 1c + (0c * (1counter % valid_counter))'
         }
         field {
             name      = average_ambient_temperature
             quantity  = Temperature
             info      = 'Average ambient temperature in the current billing period (tC on the display).'
-            calculate = '((((((((tc_raw_counter + 65536counter - d_counter) % 65536counter) ^ 31454counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 100counter * 1c + (0c * (1counter % valid_counter))'
+            calculate = '((((((((tc_raw_counter + 65536counter - d_counter) % 65536counter) ^ x_counter) + 64813counter) % 65536counter) ^ k_counter) + 65536counter - a_counter) % 65536counter) / 100counter * 1c + (0c * (1counter % valid_counter))'
         }
     }
     tests {
@@ -243,6 +337,13 @@ driver {
             telegram = 2D44B009450440673408780FDD1200009CB133567C517A49EF4ECD461C47EF4EDE3F9954EF4EEF4E904EEF46134F
             json     = '{"_":"telegram","media":"heat cost allocation","driver":"hydroclimav34","name":"Hydro","id":"67400445","allocation_hca":0,"target_hca":13.9,"average_ambient_temperature_c":21.42,"previous_average_ambient_temperature_c":21.85,"timestamp":"1111-11-11T11:11:11Z"}'
             fields   = 'Hydro;67400445;0;13.9;21.42;1111-11-11 11:11.11'
+        }
+        test {
+            args     = 'Hydro hydroclimav34 94023609 NOKEY'
+            comment  = 'Long frame type 0x13 with X=0x7B28, D=0xCE9A (from #2110).'
+            telegram = 2D44B009093602943408780FE3130000CC3BF2802CC5C69DFFC4219EFFC4DCC5FFC4FFC4DCC5DCC5DCC585C6DC9D
+            json     = '{"_":"telegram","media":"heat cost allocation","driver":"hydroclimav34","name":"Hydro","id":"94023609","allocation_hca":42.1,"target_hca":27.2,"average_ambient_temperature_c":21.23,"previous_average_ambient_temperature_c":21.42,"timestamp":"1111-11-11T11:11:11Z"}'
+            fields   = 'Hydro;94023609;42.1;27.2;21.23;1111-11-11 11:11.11'
         }
     }
 }
