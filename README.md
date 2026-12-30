@@ -480,6 +480,7 @@ As {options} you can use:
     --analyze=<key> Analyze a telegram to find the best driver use the provided decryption key.
     --analyze=<driver> Analyze a telegram and use only this driver.
     --analyze=<driver>:<key> Analyze a telegram and use only this driver with this key.
+    --basicauth=<user>:<password> use basic auth when downloading drivers, eg @iperl (config: basicauth=user:password)
     --calculate_field_unit='...' Add field_unit to the json and calculate it using the formula. E.g.
     --calculate_sumtemp_c='external_temperature_c+flow_temperature_c'
     --calculate_flow_f=flow_temperature_c
@@ -514,12 +515,14 @@ As {options} you can use:
                           timestamp (localtime) with the given resolution.
     --metershell=<cmdline> invokes cmdline with env variables the first time a meter is seen since startup
     --nodeviceexit if no wmbus devices are found, then exit immediately
+    --nonet do not download drivers, eg @iperl, only use those already downloaded (config: nonet=true)
     --normal for normal logging
     --oneshot wait for an update from each meter, then quit
     --overridedevice=<device> override device in config files. Use only in combination with --useconfig= option
     --ppjson pretty print the json
     --pollinterval=<time> time between polling of meters, must be set to get polling.
     --pollonstart=<true|false> poll mbus meters directly after startup (default true), false waits a full pollinterval.
+    --profile=<n> use with --analyze=<driver> to decode the telegram n times and print the time per telegram and memory use
     --rawshell=<cmdline> invokes cmdline for every received telegram, also from unconfigured meters,
                          with env variables TELEGRAM_ID, TELEGRAM_HEX (as received, not decrypted),
                          TELEGRAM_DEVICE and TELEGRAM_RSSI_DBM
