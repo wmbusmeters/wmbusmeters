@@ -114,7 +114,18 @@ const char *toString(BusDeviceType t);
 const char *toLowerCaseString(BusDeviceType t);
 BusDeviceType toBusDeviceType(std::string &t);
 
+struct AboutTelegram;
+
+// An identical telegram that arrives this many seconds after the first one is not a duplicate.
+#define DEFAULT_IGNORE_DUPLICATES_TIME_LIMIT (5*60)
+
 void setIgnoreDuplicateTelegrams(bool idt);
+void setIgnoreDuplicatesTimeLimit(int seconds);
+// Returns true if this wmbus telegram is identical to a recently seen telegram and should be dropped.
+// If not, then the telegram is remembered.
+bool isDuplicateTelegram(AboutTelegram &about, std::vector<uchar> &frame);
+// Used by isDuplicateTelegram, now is seconds from a monotonic clock.
+bool seenThisTelegramBefore(std::vector<uchar> &frame, int64_t now);
 void setTelegramDetails(TelegramDetails td);
 TelegramDetails getTelegramDetails();
 void setAddTelegramHex(bool b);
@@ -304,7 +315,9 @@ const char *toString(FrameType ft);
 
 struct AboutTelegram
 {
-    // wmbus device used to receive this telegram.
+    // wmbus device used to receive this telegram. If the telegram was extracted from another telegram,
+    // then this is the driver and address of the outer telegram, followed by the device that received it,
+    // eg "lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]"
     std::string device;
     // The device's opinion of the rssi, best effort conversion into the dbm scale.
     // -100 dbm = 0.1 pico Watt to -20 dbm = 10 micro W
@@ -314,6 +327,12 @@ struct AboutTelegram
     LinkMode link_mode {};
     // WMBus or MBus
     FrameType type {};
+    // Set when this telegram has been logged by logTelegram.
+    bool logged {};
+    // Set when the telegram is handled by a temporary meter, only to extract the inner telegram.
+    bool only_extract {};
+    // Guard against infinite recursion when ExtractAsTelegram re-injects frames.
+    int extract_depth {};
     // time the telegram was received
     time_t timestamp;
 

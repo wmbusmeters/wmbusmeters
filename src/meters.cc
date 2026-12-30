@@ -1800,9 +1800,14 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
         return false;
     }
 
-    char log_prefix[256];
-    snprintf(log_prefix, 255, "(%s) log", driverName().str().c_str());
-    logTelegram(t.original, t.frame, t.header_size, t.suffix_size);
+    // When only extracting, a listener might already have logged this telegram.
+    if (!about.only_extract || !about.logged)
+    {
+        char log_prefix[256];
+        snprintf(log_prefix, 255, "(%s) log", driverName().str().c_str());
+        logTelegram(t.original, t.frame, t.header_size, t.suffix_size);
+        about.logged = true;
+    }
 
     if (usesPolling())
     {
@@ -1878,6 +1883,61 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
     }
     // Invoke any calculators working on the extracted fields.
     processFieldCalculators();
+
+    // Re-inject any fields marked with action=ExtractAsTelegram back into the
+    // telegram handling loop.
+    bool extracted_any = false;
+    bool extracted_handled = false;
+    if (meter_manager_ && about.extract_depth < 4)
+    {
+        for (FieldInfo &fi : field_infos_)
+        {
+            if (fi.action() != FieldAction::ExtractAsTelegram || !hasStringValue(&fi))
+            {
+                continue;
+            }
+            string hex = getStringValue(&fi);
+            vector<uchar> inner;
+            if (!hex2bin(hex, &inner) || inner.size() < 10)
+            {
+                continue;
+            }
+            if ((size_t)inner[0] + 1u != inner.size() || !isValidWMBusCField(inner[1]) || inner[1] == 0xc4)
+            {
+                continue;
+            }
+            extracted_any = true;
+            AboutTelegram inner_about = about;
+            inner_about.logged = false;
+            inner_about.only_extract = false;
+            inner_about.extract_depth = about.extract_depth + 1;
+            // Show that the inner telegram was extracted from another telegram and not received directly,
+            // eg "lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]". A telegram inside a telegram
+            // inside a telegram, adds another via.
+            inner_about.device = driverName().str()+" "+t.addresses.back().str();
+            if (about.device != "") inner_about.device += " via "+about.device;
+            debug("(wmbus) %s %s: extracting inner telegram id %02x%02x%02x%02x (%zu bytes).\n",
+                  driverName().str().c_str(),
+                  t.addresses.back().str().c_str(),
+                  inner[7], inner[6], inner[5], inner[4], inner.size());
+            // The same inner telegram can also be received directly, or through another bridge,
+            // or be found on its own in a log where both the outer and the inner telegram were logged.
+            if (isDuplicateTelegram(inner_about, inner))
+            {
+                extracted_handled = true;
+                continue;
+            }
+            bool ih = meter_manager_->handleTelegram(inner_about, inner, simulated);
+            if (!inner_about.logged) logTelegram(inner, inner, 0, 0);
+            if (ih) extracted_handled = true;
+        }
+    }
+
+    if (about.only_extract)
+    {
+        if (out_analyzed != NULL) *out_analyzed = t;
+        return extracted_any ? extracted_handled : false;
+    }
 
     // All done....
 

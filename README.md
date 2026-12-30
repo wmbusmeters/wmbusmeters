@@ -215,6 +215,7 @@ alarmshell=/usr/bin/mosquitto_pub -h localhost -t wmbusmeters_alarm -m "$ALARM_T
 alarmtimeout=1h
 alarmexpectedactivity=mon-sun(00-23)
 ignoreduplicates=true
+ignoreduplicatestimelimit=5m
 ```
 
 Then add a meter file in /etc/wmbusmeters.d/MyTapWater
@@ -479,6 +480,7 @@ As {options} you can use:
     --analyze=<key> Analyze a telegram to find the best driver use the provided decryption key.
     --analyze=<driver> Analyze a telegram and use only this driver.
     --analyze=<driver>:<key> Analyze a telegram and use only this driver with this key.
+    --basicauth=<user>:<password> use basic auth when downloading drivers, eg @iperl (config: basicauth=user:password)
     --calculate_field_unit='...' Add field_unit to the json and calculate it using the formula. E.g.
     --calculate_sumtemp_c='external_temperature_c+flow_temperature_c'
     --calculate_flow_f=flow_temperature_c
@@ -487,10 +489,11 @@ As {options} you can use:
     --driver=<file> load a driver
     --driversdir=<dir> load all drivers in dir
     --exitafter=<time> exit program after time, eg 20h, 10m 5s
-    --format=<hr/json/fields> for human readable, json (optionally with subfields) or semicolon separated fields
+    --format=(hr|json|fields|xml|xmq) for human readable (default), json, semicolon separated fields, xml or xmq
     --help list all options
     --identitymode=(id|id-mfct|full|none) group meter state based on the identity mode. Default is id.
-    --ignoreduplicates=<bool> ignore duplicate telegrams, remember the last 10 telegrams
+    --ignoreduplicates=<bool> ignore duplicate telegrams, remember the last 100 telegrams, default is true
+    --ignoreduplicatestimelimit=<time> accept an identical telegram again after this time, default is 5m
     --field_xxx=yyy always add "xxx"="yyy" to the json output and add shell env METER_xxx=yyy (--json_xxx=yyy also works)
     --license print GPLv3+ license
     --listento=<mode> listen to one of the c1,t1,s1,s1m,n1a-n1f link modes, or cct for iU891A Custom C/T mode
@@ -512,11 +515,14 @@ As {options} you can use:
                           timestamp (localtime) with the given resolution.
     --metershell=<cmdline> invokes cmdline with env variables the first time a meter is seen since startup
     --nodeviceexit if no wmbus devices are found, then exit immediately
+    --nonet do not download drivers, eg @iperl, only use those already downloaded (config: nonet=true)
     --normal for normal logging
     --oneshot wait for an update from each meter, then quit
     --overridedevice=<device> override device in config files. Use only in combination with --useconfig= option
     --ppjson pretty print the json
     --pollinterval=<time> time between polling of meters, must be set to get polling.
+    --pollonstart=<true|false> poll mbus meters directly after startup (default true), false waits a full pollinterval.
+    --profile=<n> use with --analyze=<driver> to decode the telegram n times and print the time per telegram and memory use
     --rawshell=<cmdline> invokes cmdline for every received telegram, also from unconfigured meters,
                          with env variables TELEGRAM_ID, TELEGRAM_HEX (as received, not decrypted),
                          TELEGRAM_DEVICE and TELEGRAM_RSSI_DBM

@@ -77,3 +77,34 @@ then
 fi
 
 if [ "$TESTRESULT" = "ERROR" ]; then printERROR "$TESTNAME";  exit 1; fi
+
+####################################################
+TESTNAME="Test duplicates are accepted again after the time limit"
+TESTRESULT="ERROR"
+
+# The second telegram arrives within the time limit and is dropped, the third arrives after the time limit.
+TELEGRAM="2E44333073020001031A7AC40020052F2F02FD971D000004FD084C02000004FD3A467500002F2F2F2F2F2F2F2F2F2F"
+cat > $TEST/simulation_duplicates_time_limit.txt <<EOF
+telegram=|$TELEGRAM|+0
+telegram=|$TELEGRAM|+1
+telegram=|$TELEGRAM|+5
+EOF
+
+COUNT=$($PROG --format=json --ignoreduplicatestimelimit=4s $TEST/simulation_duplicates_time_limit.txt \
+          Rummet lansensm 01000273 "" | grep -c Rummet)
+COUNT_DEFAULT=$($PROG --format=json $TEST/simulation_duplicates_time_limit.txt \
+          Rummet lansensm 01000273 "" | grep -c Rummet)
+
+if [ "$COUNT" = "2" ] && [ "$COUNT_DEFAULT" = "1" ]
+then
+    if $PROG --ignoreduplicatestimelimit=0 $TEST/simulation_duplicates_time_limit.txt > $TEST/test_output.txt 2>&1
+    then
+        echo "Expected the time limit 0 to be refused."
+    else
+        TESTRESULT="OK"
+    fi
+else
+    echo "Expected 2 telegrams with the time limit 4s and 1 with the default, got $COUNT and $COUNT_DEFAULT"
+fi
+
+if [ "$TESTRESULT" = "ERROR" ]; then printERROR "$TESTNAME";  exit 1; else printOK "$TESTNAME"; fi

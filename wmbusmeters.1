@@ -7,14 +7,14 @@ wmbusmeters \- Acquire,query and decode wired and wireless mbus telegrams, then 
 
 .B wmbusmeters {options} [hex]    { [name] [driver] [id] [key] }*
 
-.B wmbusmetersd {options} [pid_file>]
+.B wmbusmetersd {options} [pid_file]
 
 .SH DESCRIPTION
 
 Wmbusmeters acquires wired or wireless mbus telegrams, decodes them and relays them to
 some other software for further processing.  It can for example listen
-to radio traffic using dedicated wmbus dongles (eg im871a,im170a,amb8465,
-amb8335,cul,rc1180,efr32) or a software defined radio dongle (rtl_sdr) with an
+to radio traffic using dedicated wmbus dongles (eg im871a,im170a,iu891a,
+amb8465,amb3665,metise,cul,rc1180,efr32) or a software defined radio dongle (rtl_sdr) with an
 RTL2832U (decoded using rtl_wmbus, rtl_433).
 
 After the acquired telegram has been decrypted and parsed, it can then
@@ -50,6 +50,8 @@ the original telegram in uppercase hex, potentially decrypted.
 \fB\--analyze=\fR<driver>:<key> Analyze a telegram and use only this driver with this key.
 Add :verbose to any analyze to get more verbose analyze output.
 
+\fB\--basicauth=\fR<user>:<password> use basic auth when downloading drivers, eg @iperl (config: basicauth=user:password)
+
 \fB\--calculate_xxx_yyy=\fR... Add xxx_yyy to the json and calculate it using the formula. E.g.
 \fB\--calculate_sumtemp_c=\fR'external_temperature_c+flow_temperature_c'
 \fB\--calculate_flow_f\fR=flow_temperature_c Units are automatically translated if possible.
@@ -58,15 +60,21 @@ Add :verbose to any analyze to get more verbose analyze output.
 
 \fB\--donotprobe=\fR<tty> do not auto-probe this tty. Use multiple times for several ttys or specify "all" for all ttys
 
+\fB\--driver=\fR<file> load a driver
+
+\fB\--driversdir=\fR<dir> load all drivers in dir
+
 \fB\--exitafter=\fR<time> exit program after time, eg 20h, 10m 5s
 
-\fB\--format=\fR(hr|json|fields|xml|xmq) for human readable, json (optionally with subfields) or semicolon separated fields
+\fB\--format=\fR(hr|json|fields|xml|xmq) for human readable (default), json, semicolon separated fields, xml or xmq
 
 \fB\--help\fR list all options
 
 \fB\--identitymode\fR=(id,id-mfct,full,none) group meter state based on the identity mode. Default is id.
 
-\fB\--ignoreduplicates\fR=<bool> ignore duplicate telegrams, remember the last 10 telegrams. Default is true.
+\fB\--ignoreduplicates\fR=<bool> ignore duplicate telegrams, remember the last 100 telegrams. Default is true.
+
+\fB\--ignoreduplicatestimelimit=\fR<time> accept an identical telegram again after this time, eg 30s, 5m, 1h. Default is 5m.
 
 \fB\--field_xxx=yyy\fR always add "xxx"="yyy" to the json output and add shell env METER_xxx=yyy The field xxx can also be selected or added using selectfields=. Equivalent older command is --json_xxx=yyy.
 
@@ -88,7 +96,7 @@ Add :verbose to any analyze to get more verbose analyze output.
 
 \fB\--listunits=\fR list all unit suffixes that can be used for typing values
 
-\fB\--logfile=\fR<dir> use this file for logging or --logfile=syslog
+\fB\--logfile=\fR<file> use this file for logging or --logfile=syslog
 
 \fB\--logsummary\fR print the summary of every telegram heard, even when meters are configured (config: logsummary=true)
 
@@ -104,7 +112,11 @@ Add :verbose to any analyze to get more verbose analyze output.
 
 \fB\--meterfilestimestamp=\fR(never|day|hour|minute|micros) the meter file is suffixed with a timestamp (localtime) with the given resolution.
 
+\fB\--metershell=\fR<cmdline> invokes cmdline with env variables the first time a meter is seen since startup
+
 \fB\--nodeviceexit\fR if no wmbus devices are found, then exit immediately
+
+\fB\--nonet\fR do not download drivers, eg @iperl, only use those already downloaded (config: nonet=true)
 
 \fB\--normal\fR for normal logging
 
@@ -112,9 +124,13 @@ Add :verbose to any analyze to get more verbose analyze output.
 
 \fB\--overridedevice=\fR<device> override device in config files. Can only be used in combination with --useconfig= option
 
-\fB\--pollinterval=\fR<interval> poll mbus meters every <interval>, default is 10m.
+\fB\--pollinterval=\fR<time> time between polling of meters, eg 60s, 10m, 1h. Must be set to get polling.
+
+\fB\--pollonstart=\fR<true|false> poll mbus meters directly after startup, false waits a full pollinterval. Default is true.
 
 \fB\--ppjson\fR pretty print the json output
+
+\fB\--profile=\fR<n> use with --analyze=<driver> to decode the telegram n times and print the time per telegram and memory use
 
 \fB\--rawshell=\fR<cmdline> invokes cmdline for every received telegram, also from unconfigured meters, with env variables TELEGRAM_ID, TELEGRAM_HEX (as received, not decrypted), TELEGRAM_DEVICE and TELEGRAM_RSSI_DBM
 
@@ -156,7 +172,17 @@ This will significantly reduce the amount of probing done on the serial ports.
 \fB/dev/ttyUSB0:amb8465:c1,t1\fR expect an amb8465 on this tty.
 
 .TP
-\fBrtlwmbus\fR use software defined radio rtl_sdr|rtl_wmbus to receive wmbus telegrams.This defaults to 868.95MHz, use for example \fBrtlwmbus:868.9M\fR to tune the rtl_sdr dongle to slightly lower frequency.
+\fBrtlwmbus\fR use software defined radio rtl_sdr|rtl_wmbus to receive wmbus telegrams. This defaults to 868.625MHz, which receives S1, T1 and C1.
+Use for example \fBrtlwmbus:868.9M\fR to tune the rtl_sdr dongle to another frequency.
+
+.TP
+\fBrtlwmbus(ppm=17)\fR adjust for the frequency error of the rtl_sdr dongle, works for rtl433 as well.
+
+.TP
+\fBrtlwmbus:CMD(<command line>)\fR run this command line, which must output rtlwmbus formatted data. The command line cannot contain parentheses. Works for rtl433 as well.
+
+.TP
+\fBrtl433\fR use rtl_433 to receive wmbus telegrams. This defaults to 868.95MHz, use for example \fBrtl433:433M\fR to tune to another frequency.
 
 .TP
 \fBrtlwmbus[alfa]:433M:c1,t1 rtlwmbus[beta]:868.9M:c1,t1\fR Use two rtlsdr dongles, one has its id set to alfa (using rtl_eeprom)
@@ -178,6 +204,15 @@ and the other set to beta. Alfa has an antenna tuned for 433M, beta has an anten
 \fBstdin:hex\fR decode any hex found on stdin, non-hex characters are ignored.
 
 .TP
+\fBstdin:jsonl\fR read decode requests as json lines from stdin, eg {"_":"decode","telegram":"2344...","key":"...","driver":"...","format":"mbus"} Only the "_" and "telegram" fields are required.
+
+.TP
+\fBmyfile.jsonl:jsonl\fR read decode requests as json lines from this file instead.
+
+.TP
+\fBsocket(/path/to/socket):c1\fR listen on this unix domain socket for decode requests as json lines, the responses are written back to the socket. A link mode must be given, but it is not used.
+
+.TP
 \fBstdin:rtlwmbus\fR read rtlwmbus formatted data from stdin.
 
 .TP
@@ -197,7 +232,7 @@ and the other set to beta. Alfa has an antenna tuned for 433M, beta has an anten
 .TP
 \fBmeter_id\fR one or more addresses separated with commas, a single '*' wildcard, or a prefix '76543*' with wildcard. You can as a suffix fully or partially specify manufacturer, version and type: 12345678.M=KAM.V=1b.T=16 You can use p0 to p250 to specify an mbus primary address. You can filter out telegrams: 76543*,!76543210
 .TP
-\fBmeter_key\fR a unique key for the meter, if meter telegrams are not encrypted, you must supply an empty key: ""
+\fBmeter_key\fR a unique key for the meter, if meter telegrams are not encrypted, then supply NOKEY or an empty key: ""
 
 .SH EXAMPLES
 .TP
@@ -277,6 +312,7 @@ driver=multical21:c1
 id=12345678
 key=001122334455667788AABBCCDDEEFF
 field_floor=4
+.fi
 
 .TP
 You can use the driver auto, but it is not recommended for production.
@@ -286,7 +322,7 @@ whereas a fixed driver name should generate backwards compatible json.
 .SH ENVIRONMENT
 The shell commands started by \fB\--shell=\fR, \fB\--metershell=\fR and \fB\--rawshell=\fR are
 invoked with the following environment variables set.
-They are also listed by \fB\--listenvs=\fR<meter_driver\fR.
+They are also listed by \fB\--listenvs=\fR<meter_driver>.
 For \fB\--shell=\fR and \fB\--metershell=\fR:
 
 .TP
@@ -311,7 +347,8 @@ For \fB\--shell=\fR and \fB\--metershell=\fR:
 \fBMETER_RSSI_DBM\fR the rssi signal strength in dbm of this telegram
 
 .TP
-\fBMETER_DEVICE\fR the device the telegram was received on
+\fBMETER_DEVICE\fR the device the telegram was received on. If the telegram was extracted from another telegram, then this is the
+driver and address of the outer telegram, eg lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]
 
 .TP
 \fBMETER_TIMESTAMP\fR the timestamp in robot readable format (UTC)
@@ -357,7 +394,7 @@ For \fB\--alarmshell=\fR:
 Written by Fredrik Öhrström.
 
 .SH COPYRIGHT
-Copyright \(co 2017-2022 Fredrik Öhrström.
+Copyright \(co 2017-2026 Fredrik Öhrström.
 .br
 License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>.
 .br

@@ -586,6 +586,7 @@ bool start(Configuration *config)
     stderrEnabled(config->use_stderr_for_log);
     setAlarmShells(config->alarm_shells);
     setIgnoreDuplicateTelegrams(config->ignore_duplicate_telegrams);
+    setIgnoreDuplicatesTimeLimit(config->ignore_duplicates_time_limit);
     setAddTelegramHex(config->add_telegram_hex);
     setAddTelegramStructured(config->add_telegram_structured);
     setTelegramDetails(config->telegram_details);
@@ -700,6 +701,7 @@ bool start(Configuration *config)
                     string info = string("(")+toString(about.type)+")";
                     t.explainParse(info.c_str(), 0);
                     logTelegram(t.original, t.frame, 0, 0);
+                    about.logged = true;
                     return true;
                 });
         }
