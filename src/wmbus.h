@@ -116,10 +116,16 @@ BusDeviceType toBusDeviceType(std::string &t);
 
 struct AboutTelegram;
 
+// An identical telegram that arrives this many seconds after the first one is not a duplicate.
+#define DEFAULT_IGNORE_DUPLICATES_TIME_LIMIT (5*60)
+
 void setIgnoreDuplicateTelegrams(bool idt);
+void setIgnoreDuplicatesTimeLimit(int seconds);
 // Returns true if this wmbus telegram is identical to a recently seen telegram and should be dropped.
 // If not, then the telegram is remembered.
 bool isDuplicateTelegram(AboutTelegram &about, std::vector<uchar> &frame);
+// Used by isDuplicateTelegram, now is seconds from a monotonic clock.
+bool seenThisTelegramBefore(std::vector<uchar> &frame, int64_t now);
 void setTelegramDetails(TelegramDetails td);
 TelegramDetails getTelegramDetails();
 void setAddTelegramHex(bool b);

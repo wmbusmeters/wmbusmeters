@@ -215,6 +215,7 @@ alarmshell=/usr/bin/mosquitto_pub -h localhost -t wmbusmeters_alarm -m "$ALARM_T
 alarmtimeout=1h
 alarmexpectedactivity=mon-sun(00-23)
 ignoreduplicates=true
+ignoreduplicatestimelimit=5m
 ```
 
 Then add a meter file in /etc/wmbusmeters.d/MyTapWater
@@ -490,7 +491,8 @@ As {options} you can use:
     --format=<hr/json/fields> for human readable, json (optionally with subfields) or semicolon separated fields
     --help list all options
     --identitymode=(id|id-mfct|full|none) group meter state based on the identity mode. Default is id.
-    --ignoreduplicates=<bool> ignore duplicate telegrams, remember the last 10 telegrams
+    --ignoreduplicates=<bool> ignore duplicate telegrams, remember the last 100 telegrams
+    --ignoreduplicatestimelimit=<time> accept an identical telegram again after this time, default is 5m
     --field_xxx=yyy always add "xxx"="yyy" to the json output and add shell env METER_xxx=yyy (--json_xxx=yyy also works)
     --license print GPLv3+ license
     --listento=<mode> listen to one of the c1,t1,s1,s1m,n1a-n1f link modes, or cct for iU891A Custom C/T mode

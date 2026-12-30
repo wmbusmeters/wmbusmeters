@@ -1,3 +1,8 @@
+Ignore duplicates now remembers the last 100 telegrams, was 10, and an
+identical telegram is accepted again after 5 minutes. Some meters always
+send the same telegram, they now get a telegram through every 5 minutes.
+Change the time with --ignoreduplicatestimelimit=5m
+
 Added support for the Würth Elektronik Metis-e wmbus module (metise).
 
 Steven Cooreman added support for the efr32 dongle (eg a Z-Wave stick

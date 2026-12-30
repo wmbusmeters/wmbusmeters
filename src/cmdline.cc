@@ -510,6 +510,14 @@ static shared_ptr<Configuration> parseNormalCommandLine(Configuration *c, int ar
             i++;
             continue;
         }
+        if (!strncmp(argv[i], "--ignoreduplicatestimelimit=", 28)) {
+            if (strlen(argv[i]) > 28) c->ignore_duplicates_time_limit = parseTime(argv[i]+28);
+            if (strlen(argv[i]) == 28 || c->ignore_duplicates_time_limit <= 0) {
+                errorAndExit(EXIT_USAGE_ERROR, "Not a valid time limit for ignoring duplicates. \"%s\"\n", argv[i]+28);
+            }
+            i++;
+            continue;
+        }
         if (!strncmp(argv[i], "--ignoreduplicates", 18)) {
             if (argv[i][18] == 0)
             {

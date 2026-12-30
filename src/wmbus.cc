@@ -43,6 +43,7 @@
 #include<sys/types.h>
 #include<unistd.h>
 
+#include<chrono>
 #include<deque>
 #include<algorithm>
 
@@ -231,27 +232,50 @@ void Telegram::printTPL()
     verbose("\n");
 }
 
-// Store the hashes of the last 10 telegrams here.
-deque<SHA256_HASH> seen_telegrams;
+// Remember at most this many telegrams.
+#define MAX_SEEN_TELEGRAMS 100
 
-bool seen_this_telegram_before(vector<uchar> &frame)
+struct SeenTelegram
 {
+    SHA256_HASH hash;
+    // When the telegram was accepted, in seconds from a monotonic clock.
+    int64_t accepted;
+};
+
+// Store the hashes of the last telegrams here, oldest first.
+static deque<SeenTelegram> seen_telegrams_;
+
+// Identical telegrams are only duplicates within this number of seconds.
+static int ignore_duplicates_time_limit_ = DEFAULT_IGNORE_DUPLICATES_TIME_LIMIT;
+
+void setIgnoreDuplicatesTimeLimit(int seconds)
+{
+    ignore_duplicates_time_limit_ = seconds;
+}
+
+bool seenThisTelegramBefore(vector<uchar> &frame, int64_t now)
+{
+    // The oldest telegrams are first. Forget those that have reached the time limit.
+    while (!seen_telegrams_.empty() && now - seen_telegrams_.front().accepted >= ignore_duplicates_time_limit_)
+    {
+        seen_telegrams_.pop_front();
+    }
+
     SHA256_HASH hash;
     Sha256Calculate(safeButUnsafeVectorPtr(frame), frame.size(), &hash);
 
-    auto i = std::find(seen_telegrams.begin(), seen_telegrams.end(), hash);
-
-    if (i != seen_telegrams.end())
+    for (SeenTelegram &st : seen_telegrams_)
     {
-        // Found it!
-        return true;
+        // Found it! Do not update the accepted time, since a meter that always sends
+        // the same telegram should get a telegram through every time the limit is reached.
+        if (st.hash == hash) return true;
     }
 
-    if (seen_telegrams.size() >= 10)
+    if (seen_telegrams_.size() >= MAX_SEEN_TELEGRAMS)
     {
-        seen_telegrams.pop_front();
+        seen_telegrams_.pop_front();
     }
-    seen_telegrams.push_back(hash);
+    seen_telegrams_.push_back({ hash, now });
 
     return false;
 }
@@ -4705,7 +4729,13 @@ void setIgnoreDuplicateTelegrams(bool idt)
 
 bool isDuplicateTelegram(AboutTelegram &about, vector<uchar> &frame)
 {
-    if (ignore_duplicate_telegrams_ && about.type == FrameType::WMBUS && seen_this_telegram_before(frame))
+    if (!ignore_duplicate_telegrams_ || about.type != FrameType::WMBUS) return false;
+
+    // Use a monotonic clock, the time limit must not be affected when the system time is adjusted.
+    auto since_start = chrono::steady_clock::now().time_since_epoch();
+    int64_t now = chrono::duration_cast<chrono::seconds>(since_start).count();
+
+    if (seenThisTelegramBefore(frame, now))
     {
         verbose("(wmbus) skipping already handled telegram leng=%zu.\n", frame.size());
         return true;
