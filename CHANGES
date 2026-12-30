@@ -1,3 +1,16 @@
+Julian added support for LSE (Landis+Staefa) bridges that relay telegrams
+from other meters (driver lse_bridge). The inner telegram is extracted and
+handled as if it was received directly, you only need to configure the inner
+meter.
+The device of the inner telegram shows where it came from, eg
+lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]
+Both the outer and the inner telegram are logged with --logtelegrams
+Thanks Julian!
+
+A driver field can set action = ExtractAsTelegram when its content is a
+telegram from another meter. The content is then extracted and handled as
+a received telegram.
+
 Ignore duplicates now remembers the last 100 telegrams, was 10, and an
 identical telegram is accepted again after 5 minutes. Some meters always
 send the same telegram, they now get a telegram through every 5 minutes.
