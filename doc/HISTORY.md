@@ -321,3 +321,10 @@ decrypted with a default key (eg sharky). `Telegram::potentiallyDecrypt` now fir
 key decrypts the first block of such a content into 2f2f, unless its encrypted blocks end with 2f2f, the fillers of a
 decrypted content. An already decrypted content without two such fillers is therefore taken as encrypted one time in
 65536 when a key is in use, and a default key is then kept, so later decrypted telegrams of that meter are refused.
+
+## 2026-12: No rssi_dbm for wired M-Bus telegrams
+
+A telegram from a wired M-Bus device was printed with `"rssi_dbm":0`, although there is no radio signal to measure
+(#1659), and the gateway rssi decoded by minomess was renamed to `rssi_dbm[0]`. `rssi_dbm`, `METER_RSSI_DBM` and
+`TELEGRAM_RSSI_DBM` are now left out for wired telegrams, a selected `rssi_dbm` field prints null unless the driver
+has such a field. Telegrams from radio devices are printed as before.
