@@ -1915,16 +1915,13 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
             // inside a telegram, adds another via.
             inner_about.device = driverName().str()+" "+t.addresses.back().str();
             if (about.device != "") inner_about.device += " via "+about.device;
-            notice("(wmbus) %s %s: extracting inner telegram id %02x%02x%02x%02x (%zu bytes).\n",
-                   driverName().str().c_str(),
-                   t.addresses.back().str().c_str(),
-                   inner[7], inner[6], inner[5], inner[4], inner.size());
+            debug("(wmbus) %s %s: extracting inner telegram id %02x%02x%02x%02x (%zu bytes).\n",
+                  driverName().str().c_str(),
+                  t.addresses.back().str().c_str(),
+                  inner[7], inner[6], inner[5], inner[4], inner.size());
             bool ih = meter_manager_->handleTelegram(inner_about, inner, simulated);
             if (!inner_about.replay_logged) logTelegram(inner, inner, 0, 0);
             if (ih) extracted_handled = true;
-            notice("(wmbus) %s inner telegram was %s.\n",
-                   driverName().str().c_str(),
-                   ih ? "handled" : "not handled");
         }
     }
 
