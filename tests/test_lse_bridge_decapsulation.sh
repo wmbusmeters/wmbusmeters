@@ -65,7 +65,22 @@ then
                             $PROG --debug "$NESTED_C4" > $TEST/test_nested.txt 2>&1
                             if ! grep -q "extracting inner telegram" $TEST/test_non_lse.txt && grep -q "driver: unknown!" $TEST/test_non_lse.txt && ! grep -q "extracting inner telegram" $TEST/test_nested.txt
                             then
-                                TESTRESULT="OK"
+                                # A configured bridge remembers its field values. The second telegram is from the same bridge
+                                # but does not match the ixml grammar (c-field 0x44), so it has no inner telegram.
+                                # The inner telegram of the first telegram must not be extracted again.
+                                grep '^telegram=|43C465B257604000' simulations/simulation_lse_bridge.txt > $TEST/simulation_lse_stale.txt
+                                sed 's/|43C4/|4344/' $TEST/simulation_lse_stale.txt > $TEST/stale_second.txt
+                                cat $TEST/stale_second.txt >> $TEST/simulation_lse_stale.txt
+                                $PROG --ignoreduplicates=false $TEST/simulation_lse_stale.txt mybridge lse_bridge 00406057 NOKEY hca qcaloric 88441603 NOKEY > $TEST/test_stale.txt 2>&1
+                                BRIDGE_COUNT=$(grep -c '^mybridge	00406057	' $TEST/test_stale.txt)
+                                STALE_COUNT=$(grep -c '^hca	88441603	291 hca' $TEST/test_stale.txt)
+                                if [ "$BRIDGE_COUNT" = "2" ] && [ "$STALE_COUNT" = "1" ]
+                                then
+                                    TESTRESULT="OK"
+                                else
+                                    echo "Expected 2 bridge readings and 1 inner reading, got $BRIDGE_COUNT and $STALE_COUNT:"
+                                    cat $TEST/test_stale.txt
+                                fi
                             else
                                 echo "Unexpected LSE bridge decapsulation for negative test cases:"
                                 cat $TEST/test_non_lse.txt

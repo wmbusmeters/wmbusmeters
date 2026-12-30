@@ -1880,6 +1880,16 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
         }
     }
 
+    // The field values are remembered between telegrams, since a meter can send different fields in different
+    // telegrams. But a field with action=ExtractAsTelegram contains a whole telegram and must only be extracted
+    // from the telegram that carried it. If the current telegram lacks the field, eg because the ixml grammar did
+    // not match, then a remembered value would be extracted again and an old reading would be reported with a new
+    // timestamp. The duplicate check only hides this until its time limit has passed. Therefore forget the old value.
+    for (FieldInfo &fi : field_infos_)
+    {
+        if (fi.action() == FieldAction::ExtractAsTelegram) string_values_.erase(fi.vname());
+    }
+
     // Invoke ixml extractors!
     processFieldIXMLs(&t);
 
@@ -1936,7 +1946,11 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
                 extracted_handled = true;
                 continue;
             }
+            // This meter can itself match the inner telegram, eg when its id is *, and then handles it (and forgets
+            // the field, see above) inside this call. Restore the field so that it is printed for the outer telegram.
+            StringField extracted = string_values_[fi.vname()];
             bool ih = meter_manager_->handleTelegram(inner_about, inner, simulated);
+            string_values_[fi.vname()] = extracted;
             if (!inner_about.logged) logTelegram(inner, inner, 0, 0);
             if (ih) extracted_handled = true;
         }
