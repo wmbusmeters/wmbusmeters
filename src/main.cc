@@ -699,11 +699,8 @@ bool start(Configuration *config)
                     t.print();
                     string info = string("(")+toString(about.type)+")";
                     t.explainParse(info.c_str(), 0);
-                    if (!about.suppress_replay_log)
-                    {
-                        logTelegram(t.original, t.frame, 0, 0);
-                        about.replay_logged = true;
-                    }
+                    logTelegram(t.original, t.frame, 0, 0);
+                    about.logged = true;
                     return true;
                 });
         }

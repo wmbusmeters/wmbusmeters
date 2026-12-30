@@ -1800,12 +1800,13 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
         return false;
     }
 
-    if (!t.about.suppress_replay_log)
+    // When only extracting, a listener might already have logged this telegram.
+    if (!about.only_extract || !about.logged)
     {
         char log_prefix[256];
         snprintf(log_prefix, 255, "(%s) log", driverName().str().c_str());
         logTelegram(t.original, t.frame, t.header_size, t.suffix_size);
-        about.replay_logged = true;
+        about.logged = true;
     }
 
     if (usesPolling())
@@ -1907,8 +1908,8 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
             }
             extracted_any = true;
             AboutTelegram inner_about = about;
-            inner_about.replay_logged = false;
-            inner_about.suppress_replay_log = false;
+            inner_about.logged = false;
+            inner_about.only_extract = false;
             inner_about.extract_depth = about.extract_depth + 1;
             // Show that the inner telegram was extracted from another telegram and not received directly,
             // eg "lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]". A telegram inside a telegram
@@ -1919,13 +1920,20 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
                   driverName().str().c_str(),
                   t.addresses.back().str().c_str(),
                   inner[7], inner[6], inner[5], inner[4], inner.size());
+            // The same inner telegram can also be received directly, or through another bridge,
+            // or be found on its own in a log where both the outer and the inner telegram were logged.
+            if (isDuplicateTelegram(inner_about, inner))
+            {
+                extracted_handled = true;
+                continue;
+            }
             bool ih = meter_manager_->handleTelegram(inner_about, inner, simulated);
-            if (!inner_about.replay_logged) logTelegram(inner, inner, 0, 0);
+            if (!inner_about.logged) logTelegram(inner, inner, 0, 0);
             if (ih) extracted_handled = true;
         }
     }
 
-    if (t.about.suppress_replay_log)
+    if (about.only_extract)
     {
         if (out_analyzed != NULL) *out_analyzed = t;
         return extracted_any ? extracted_handled : false;

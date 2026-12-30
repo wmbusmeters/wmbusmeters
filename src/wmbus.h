@@ -114,7 +114,12 @@ const char *toString(BusDeviceType t);
 const char *toLowerCaseString(BusDeviceType t);
 BusDeviceType toBusDeviceType(std::string &t);
 
+struct AboutTelegram;
+
 void setIgnoreDuplicateTelegrams(bool idt);
+// Returns true if this wmbus telegram is identical to a recently seen telegram and should be dropped.
+// If not, then the telegram is remembered.
+bool isDuplicateTelegram(AboutTelegram &about, std::vector<uchar> &frame);
 void setTelegramDetails(TelegramDetails td);
 TelegramDetails getTelegramDetails();
 void setAddTelegramHex(bool b);
@@ -316,10 +321,10 @@ struct AboutTelegram
     LinkMode link_mode {};
     // WMBus or MBus
     FrameType type {};
-    // Set when a receiver has logged this telegram for replay.
-    bool replay_logged {};
-    // Suppress replay logging for transient wrapper extraction passes.
-    bool suppress_replay_log {};
+    // Set when this telegram has been logged by logTelegram.
+    bool logged {};
+    // Set when the telegram is handled by a temporary meter, only to extract the inner telegram.
+    bool only_extract {};
     // Guard against infinite recursion when ExtractAsTelegram re-injects frames.
     int extract_depth {};
     // time the telegram was received

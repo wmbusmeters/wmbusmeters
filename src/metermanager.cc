@@ -347,12 +347,9 @@ public:
                 if (di.name().str() != "" && di.hasExtractAsTelegram())
                 {
                     // Tell the listeners about the outer telegram before the inner telegram is extracted.
-                    // Only the inner telegram is logged for replay, otherwise a replay would see it twice.
-                    AboutTelegram outer_about = about;
-                    outer_about.suppress_replay_log = true;
                     for (auto f : telegram_listeners_)
                     {
-                        f(outer_about, input_frame);
+                        f(about, input_frame);
                     }
 
                     MeterInfo mi;
@@ -364,8 +361,7 @@ public:
                     auto extractor = createMeter(&mi);
                     extractor->setMeterManager(this);
                     AboutTelegram ext_about = about;
-                    ext_about.suppress_replay_log = true;
-                    ext_about.replay_logged = false;
+                    ext_about.only_extract = true;
                     vector<Address> ext_addresses;
                     bool ext_match = false;
                     bool ext_handled = extractor->handleTelegram(ext_about, input_frame, simulated, &ext_addresses, &ext_match);

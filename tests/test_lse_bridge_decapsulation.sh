@@ -32,16 +32,18 @@ then
     diff $TEST/test_expected.txt $TEST/test_output.txt
     if [ "$?" = "0" ]
     then
-        # Verify --logtelegrams does not log the decapsulated inner telegram twice
-        # when a configured meter handles it (without configuring the bridge itself).
+        # Verify that --logtelegrams logs both the outer and the inner telegram, once each,
+        # when a configured meter handles the inner telegram (without configuring the bridge itself).
         $PROG --logtelegrams simulations/simulation_lse_bridge.txt hca qcaloric 88441603 NOKEY > $TEST/test_log_output.txt 2>&1
         if [ "$?" = "0" ]
         then
             TG_COUNT=$(grep -c '^telegram=|' $TEST/test_log_output.txt)
-            if [ "$TG_COUNT" = "1" ]
+            if [ "$TG_COUNT" = "2" ]
             then
                 cp $TEST/test_log_output.txt $TEST/simulation_lse_replay.txt
-                $PROG --ignoreduplicates=false $TEST/simulation_lse_replay.txt hca qcaloric 88441603 NOKEY > $TEST/test_replay_output.txt 2>&1
+                # The replay extracts the inner telegram from the outer telegram, the logged inner telegram
+                # is then dropped as a duplicate.
+                $PROG $TEST/simulation_lse_replay.txt hca qcaloric 88441603 NOKEY > $TEST/test_replay_output.txt 2>&1
                 REPLAY_COUNT=$(grep -c '^hca	88441603	291 hca' $TEST/test_replay_output.txt)
                 if [ "$REPLAY_COUNT" = "1" ]
                 then
@@ -82,7 +84,7 @@ then
                     cat $TEST/test_replay_output.txt
                 fi
             else
-                echo "Expected 1 logged telegram, got $TG_COUNT:"
+                echo "Expected 2 logged telegrams, got $TG_COUNT:"
                 cat $TEST/test_log_output.txt
             fi
         else

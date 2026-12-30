@@ -4703,6 +4703,16 @@ void setIgnoreDuplicateTelegrams(bool idt)
     ignore_duplicate_telegrams_ = idt;
 }
 
+bool isDuplicateTelegram(AboutTelegram &about, vector<uchar> &frame)
+{
+    if (ignore_duplicate_telegrams_ && about.type == FrameType::WMBUS && seen_this_telegram_before(frame))
+    {
+        verbose("(wmbus) skipping already handled telegram leng=%zu.\n", frame.size());
+        return true;
+    }
+    return false;
+}
+
 static TelegramDetails telegram_details_ = TelegramDetails::NEVER;
 
 void setTelegramDetails(TelegramDetails td)
@@ -4757,9 +4767,8 @@ bool BusDeviceCommonImplementation::handleTelegram(AboutTelegram &about, vector<
         return false;
     }
 
-    if (ignore_duplicate_telegrams_ && about.type == FrameType::WMBUS && seen_this_telegram_before(frame))
+    if (isDuplicateTelegram(about, frame))
     {
-        verbose("(wmbus) skipping already handled telegram leng=%zu.\n", frame.size());
         return true;
     }
 
