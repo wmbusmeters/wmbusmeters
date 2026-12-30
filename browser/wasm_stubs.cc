@@ -33,41 +33,50 @@
 
 using namespace std;
 
-// ── Semaphore (polling via usleep) ──────────────────────
-static map<Semaphore*, bool> g_semaphore_notified;
+// ── ResponseWaiter (polling via usleep) ─────────────────
+// There is only a single thread in the browser, the response is delivered
+// by the callbacks invoked from tickDataOnly while waiting. No locking is needed.
+ResponseWaiter::ResponseWaiter(const char *name) : name_(name) {}
+ResponseWaiter::~ResponseWaiter() {}
 
-Semaphore::Semaphore(const char *name) : name_(name)
+void ResponseWaiter::expect(int id)
 {
-    g_semaphore_notified[this] = false;
+    // Forget any response to an earlier request that was not waited for.
+    expecting_ = true;
+    expected_id_ = id;
+    responded_ = false;
 }
 
-Semaphore::~Semaphore()
+bool ResponseWaiter::wait(int timeout_ms, int *value)
 {
-    g_semaphore_notified.erase(this);
-}
-
-bool Semaphore::wait()
-{
-    g_semaphore_notified[this] = false;
-    // 500 × 10ms = 5s Timeout
-    for (int i = 0; i < 500 && !g_semaphore_notified[this]; i++) {
+    double stop_at = emscripten_get_now() + timeout_ms;
+    while (expecting_ && !responded_ && emscripten_get_now() < stop_at)
+    {
         // Only drain serial data — do NOT fire timers here.
         // tickCallbacks() would fire HOT_PLUG_DETECTOR, triggering a second
         // detectAndConfigureWmbusDevices while a probe is already in progress.
-        // Each nested probe also calls Semaphore::wait → usleep, growing the
+        // Each nested probe also calls ResponseWaiter::wait → usleep, growing the
         // ASYNCIFY saved-stack until the 1 MB buffer overflows ("function
         // signature mismatch" on second start).
         if (g_web_serial_manager) g_web_serial_manager->tickDataOnly();
-        usleep(10000); // 10ms
+        if (!responded_) usleep(10000); // 10ms
     }
-    bool ok = g_semaphore_notified[this];
-    g_semaphore_notified[this] = false;
+    bool ok = responded_;
+    if (ok && value != NULL) *value = value_;
+    expecting_ = false;
+    responded_ = false;
     return ok;
 }
 
-void Semaphore::notify()
+bool ResponseWaiter::respond(int value, int id)
 {
-    g_semaphore_notified[this] = true;
+    bool ok = expecting_ && !responded_ && id == expected_id_;
+    if (ok)
+    {
+        responded_ = true;
+        value_ = value;
+    }
+    return ok;
 }
 
 // ── RecursiveMutex ────────────────────────────────────────────────────────────
