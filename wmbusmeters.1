@@ -116,6 +116,8 @@ Add :verbose to any analyze to get more verbose analyze output.
 
 \fB\--pollinterval=\fR<interval> poll mbus meters every <interval>, default is 10m.
 
+\fB\--pollonstart=\fR<true|false> poll mbus meters directly after startup, false waits a full pollinterval. Default is true.
+
 \fB\--ppjson\fR pretty print the json output
 
 \fB\--rawshell=\fR<cmdline> invokes cmdline for every received telegram, also from unconfigured meters, with env variables TELEGRAM_ID, TELEGRAM_HEX (as received, not decrypted), TELEGRAM_DEVICE and TELEGRAM_RSSI_DBM
