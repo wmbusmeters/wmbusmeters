@@ -151,6 +151,17 @@ void BusManager::openBusDeviceAndPotentiallySetLinkmodes(Configuration *config, 
     verbose("(main) regular reset of %s %s%s will happen every %d seconds\n",
             toString(detected->found_type), file.c_str(), cmd.c_str(), regular_reset);
 
+    // Listen for telegrams before setting the link modes, since the device can receive
+    // telegrams as soon as the link modes are set, and they would otherwise be lost.
+    bool simulated = false;
+    if (detected->found_type == DEVICE_SIMULATION)
+    {
+        simulated = true;
+        debug("(main) added %s to files\n", detected->found_file.c_str());
+        simulation_files_.insert(detected->specified_device.file);
+    }
+    wmbus->onTelegram([&, simulated](AboutTelegram &about,vector<uchar> data){return meter_manager_->handleTelegram(about, data, simulated);});
+
     if (wmbus->canSetLinkModes(lms))
     {
         wmbus->setLinkModes(lms);
@@ -160,14 +171,6 @@ void BusManager::openBusDeviceAndPotentiallySetLinkmodes(Configuration *config, 
         warning("Warning! Desired link modes %s cannot be set for device %s\n",
                 lms.hr().c_str(), wmbus->hr().c_str());
     }
-    bool simulated = false;
-    if (detected->found_type == DEVICE_SIMULATION)
-    {
-        simulated = true;
-        debug("(main) added %s to files\n", detected->found_file.c_str());
-        simulation_files_.insert(detected->specified_device.file);
-    }
-    wmbus->onTelegram([&, simulated](AboutTelegram &about,vector<uchar> data){return meter_manager_->handleTelegram(about, data, simulated);});
     wmbus->setTimeout(config->alarm_timeout, config->alarm_expected_activity);
 }
 
