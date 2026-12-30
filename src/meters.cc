@@ -1910,6 +1910,11 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
             inner_about.replay_logged = false;
             inner_about.suppress_replay_log = false;
             inner_about.extract_depth = about.extract_depth + 1;
+            // Show that the inner telegram was extracted from another telegram and not received directly,
+            // eg "lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]". A telegram inside a telegram
+            // inside a telegram, adds another via.
+            inner_about.device = driverName().str()+" "+t.addresses.back().str();
+            if (about.device != "") inner_about.device += " via "+about.device;
             notice("(wmbus) %s %s: extracting inner telegram id %02x%02x%02x%02x (%zu bytes).\n",
                    driverName().str().c_str(),
                    t.addresses.back().str().c_str(),

@@ -11,11 +11,18 @@ TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOF
 No meters configured. Printing id:s of all telegrams heard!
+Received telegram from: 00406057
+          manufacturer: (LSE) Landis Staefa electronic (0xb265)
+                  type: Unknown (0xdb)
+                   ver: 0xf0
+                driver: lse_bridge
 (wmbus) lse_bridge 00406057.M=LSE.V=f0.T=db: extracting inner telegram id 88441603 (50 bytes).
 Received telegram from: 88441603
           manufacturer: (LSE) Landis Staefa electronic (0x3265)
                   type: Heat Cost Allocator (0x08)
                    ver: 0x34
+                device: lse_bridge 00406057.M=LSE.V=f0.T=db
+                  rssi: 0 dBm
                 driver: qcaloric
 (wmbus) lse_bridge inner telegram was not handled.
 EOF

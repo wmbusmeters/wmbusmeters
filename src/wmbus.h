@@ -304,7 +304,9 @@ const char *toString(FrameType ft);
 
 struct AboutTelegram
 {
-    // wmbus device used to receive this telegram.
+    // wmbus device used to receive this telegram. If the telegram was extracted from another telegram,
+    // then this is the driver and address of the outer telegram, followed by the device that received it,
+    // eg "lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]"
     std::string device;
     // The device's opinion of the rssi, best effort conversion into the dbm scale.
     // -100 dbm = 0.1 pico Watt to -20 dbm = 10 micro W

@@ -346,6 +346,15 @@ public:
                 DriverInfo di = pickMeterDriver(&t);
                 if (di.name().str() != "" && di.hasExtractAsTelegram())
                 {
+                    // Tell the listeners about the outer telegram before the inner telegram is extracted.
+                    // Only the inner telegram is logged for replay, otherwise a replay would see it twice.
+                    AboutTelegram outer_about = about;
+                    outer_about.suppress_replay_log = true;
+                    for (auto f : telegram_listeners_)
+                    {
+                        f(outer_about, input_frame);
+                    }
+
                     MeterInfo mi;
                     mi.name = di.name().str();
                     mi.driver_name = di.name();
@@ -360,10 +369,8 @@ public:
                     vector<Address> ext_addresses;
                     bool ext_match = false;
                     bool ext_handled = extractor->handleTelegram(ext_about, input_frame, simulated, &ext_addresses, &ext_match);
-                    if (ext_match)
-                    {
-                        return ext_handled;
-                    }
+                    // The listeners have already been invoked, do not fall through to them.
+                    return ext_match && ext_handled;
                 }
             }
         }
