@@ -489,10 +489,10 @@ As {options} you can use:
     --driver=<file> load a driver
     --driversdir=<dir> load all drivers in dir
     --exitafter=<time> exit program after time, eg 20h, 10m 5s
-    --format=<hr/json/fields> for human readable, json (optionally with subfields) or semicolon separated fields
+    --format=(hr|json|fields|xml|xmq) for human readable (default), json, semicolon separated fields, xml or xmq
     --help list all options
     --identitymode=(id|id-mfct|full|none) group meter state based on the identity mode. Default is id.
-    --ignoreduplicates=<bool> ignore duplicate telegrams, remember the last 100 telegrams
+    --ignoreduplicates=<bool> ignore duplicate telegrams, remember the last 100 telegrams, default is true
     --ignoreduplicatestimelimit=<time> accept an identical telegram again after this time, default is 5m
     --field_xxx=yyy always add "xxx"="yyy" to the json output and add shell env METER_xxx=yyy (--json_xxx=yyy also works)
     --license print GPLv3+ license
