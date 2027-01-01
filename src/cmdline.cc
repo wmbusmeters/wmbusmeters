@@ -174,8 +174,7 @@ static shared_ptr<Configuration> parseNormalCommandLine(Configuration *c, int ar
             i++;
             continue;
         }
-        if (!strncmp(argv[i], "--device=", 9) || // Deprecated
-            !strncmp(argv[i], "--overridedevice=", 17))
+        if (!strncmp(argv[i], "--overridedevice=", 17))
         {
             errorAndExit(EXIT_USAGE_ERROR, "You can only use --overridedevice=xyz with --useconfig=xyz\n");
         }
@@ -333,13 +332,6 @@ static shared_ptr<Configuration> parseNormalCommandLine(Configuration *c, int ar
             !strcmp(argv[i], "-p"))
         {
             c->pretty_print_output = true;
-            i++;
-            continue;
-        }
-        if (!strcmp(argv[i], "--colorize") ||
-            !strcmp(argv[i], "-c"))
-        {
-            c->colorize_output = true;
             i++;
             continue;
         }
@@ -507,6 +499,14 @@ static shared_ptr<Configuration> parseNormalCommandLine(Configuration *c, int ar
         }
         if (!strncmp(argv[i], "--usestderr", 11)) {
             c->use_stderr_for_log = true;
+            i++;
+            continue;
+        }
+        if (!strncmp(argv[i], "--ignoreduplicatestimelimit=", 28)) {
+            if (strlen(argv[i]) > 28) c->ignore_duplicates_time_limit = parseTime(argv[i]+28);
+            if (strlen(argv[i]) == 28 || c->ignore_duplicates_time_limit <= 0) {
+                errorAndExit(EXIT_USAGE_ERROR, "Not a valid time limit for ignoring duplicates. \"%s\"\n", argv[i]+28);
+            }
             i++;
             continue;
         }
@@ -965,13 +965,6 @@ shared_ptr<Configuration> parseCommandLineWithUseConfig(Configuration *c, int ar
         {
             c->overrides.loglevel_override = "trace";
             debug("(useconfig) loglevel override \"%s\"\n", c->overrides.loglevel_override.c_str());
-            i++;
-            continue;
-        }
-        if (!strncmp(argv[i], "--device=", 9)) // Deprecated
-        {
-            c->overrides.device_override = string(argv[i]+9);
-            debug("(useconfig) device override \"%s\"\n", c->overrides.device_override.c_str());
             i++;
             continue;
         }

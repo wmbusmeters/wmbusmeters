@@ -1,3 +1,24 @@
+Julian added support for LSE (Landis+Staefa) bridges that relay telegrams
+from other meters (driver lse_bridge). The inner telegram is extracted and
+handled as if it was received directly, you only need to configure the inner
+meter.
+The device of the inner telegram shows where it came from, eg
+lse_bridge 00406057.M=LSE.V=f0.T=db via im871a[12345678]
+Both the outer and the inner telegram are logged with --logtelegrams
+Thanks Julian!
+
+A driver field can set action = ExtractAsTelegram when its content is a
+telegram from another meter. The content is then extracted and handled as
+a received telegram.
+
+Ignore duplicates now remembers the last 100 telegrams, was 10, and an
+identical telegram is accepted again after 5 minutes. Some meters always
+send the same telegram, they now get a telegram through every 5 minutes.
+Change the time with --ignoreduplicatestimelimit=5m
+
+Removed the deprecated option --device=xyz, use --overridedevice=xyz
+Removed the options --colorize and -c, they had no effect.
+
 Added support for the Würth Elektronik Metis-e wmbus module (metise).
 
 Steven Cooreman added support for the efr32 dongle (eg a Z-Wave stick
@@ -45,6 +66,9 @@ content happens to begin with 2f2f, one telegram in 65536, is now
 decrypted. Before it was dropped with the warning "should have been
 fully encrypted, but was not", or decoded as plain content if it was
 the first telegram of a meter with a default key (eg sharky).
+
+Wired M-Bus telegrams no longer get "rssi_dbm":0 in the json, nor METER_RSSI_DBM=0
+and TELEGRAM_RSSI_DBM=0 in the shells, since a wired bus has no rssi.
 
 ATTENTION! Driver mvt auto-lookup changed!
 

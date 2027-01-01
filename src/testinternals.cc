@@ -115,6 +115,7 @@ bool verbose_ = false;
     X(formulas_rounding)                        \
     X(formulas_extended_ops)                    \
     X(response_waiter)                          \
+    X(ignore_duplicates)                        \
 
 #define X(t) void test_##t();
 LIST_OF_TESTS
@@ -3847,6 +3848,7 @@ LIST_OF_QUANTITIES
     // I do not know how to handle the text quantity yet.
     // Mark it as tested....
     q_set.erase(Quantity::Text);
+    q_set.erase(Quantity::Hex);
 
     // I do not know how to handle the flags quantity yet.
     // Mark it as tested....
@@ -4488,6 +4490,42 @@ void test_dynamic_loading()
         printf("ERROR in dynamic loading got %s but expected %s!\n",
                toString(vr), toString(VIFRange::DateTime));
     }
+}
+
+void check_seen(int nr, int64_t now, bool expected)
+{
+    vector<uchar> frame = { 0x03, 0x44, (uchar)(nr >> 8), (uchar)(nr & 0xff) };
+    bool seen = seenThisTelegramBefore(frame, now);
+    if (seen != expected)
+    {
+        printf("ERROR in ignore duplicates, telegram %d at %d expected seen %d but got %d!\n",
+               nr, (int)now, expected, seen);
+    }
+}
+
+void test_ignore_duplicates()
+{
+    setIgnoreDuplicatesTimeLimit(300);
+
+    // A meter that always sends the same telegram gets a telegram through every 300 seconds,
+    // the dropped telegrams do not extend the time.
+    check_seen(1, 1000, false);
+    check_seen(1, 1000, true);
+    check_seen(1, 1200, true);
+    check_seen(1, 1299, true);
+    check_seen(1, 1300, false);
+    check_seen(1, 1599, true);
+    check_seen(1, 1600, false);
+
+    // The last 100 telegrams are remembered.
+    for (int i = 0; i < 100; ++i) check_seen(1000+i, 5000, false);
+    for (int i = 0; i < 100; ++i) check_seen(1000+i, 5001, true);
+    // One more telegram pushes out the oldest, but not the second oldest.
+    check_seen(2000, 5002, false);
+    check_seen(1001, 5002, true);
+    check_seen(1000, 5002, false);
+
+    setIgnoreDuplicatesTimeLimit(DEFAULT_IGNORE_DUPLICATES_TIME_LIMIT);
 }
 
 void test_response_waiter()

@@ -41,6 +41,7 @@ compile_if_needed() {
 # ── 0. generate authors ────────────────────────────────────────
 
 (cd ..; ./scripts/generate_authors.sh browser/build/authors.h)
+(cd ..; ./scripts/generate_short_manual.sh browser/build/short_manual.h)
 cat <<EOF > build/authors.txt
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -90,6 +91,7 @@ CORE_SRCS="
   $SRC/wmbus/link_mode.cc
   $SRC/wmbus_amb8465.cc  $SRC/wmbus_im871a.cc  $SRC/wmbus_iu891a.cc $SRC/wmbus_metise.cc
   $SRC/wmbus_cul.cc  $SRC/wmbus_rc1180.cc  $SRC/wmbus_rawtty.cc
+  $SRC/wmbus_efr32.cc  $SRC/generated_library.cc  $SRC/utils/doc.cc
   $SRC/bus.cc
 "
 DRIVER_SRCS=$(ls "$SRC"/driver_*.cc)
@@ -133,9 +135,12 @@ ALL_OBJS="$ALL_OBJS $BINDINGS_OBJ"
 # ── 8. Link ─────────────────────────────────────────
 echo "==> Linking wmbusmeters WASM..."
 
+# The javascript library of emscripten needs htons and ntohs. Some versions (eg 3.1.69 in Debian)
+# add them too late when linking with -flto, therefore ask for them here.
 em++ \
   $ALL_OBJS \
   -flto \
+  -Wl,-u,htons,-u,ntohs \
   -lidbfs.js \
   -s FORCE_FILESYSTEM=1 \
   -s WASM=1 \

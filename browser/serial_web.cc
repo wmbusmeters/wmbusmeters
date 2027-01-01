@@ -89,6 +89,11 @@ bool SerialDeviceImp::send(vector<uchar>& data) {
     return true;
 }
 
+// Only subcommands have an input that can be closed and there are none in the browser.
+bool SerialDeviceImp::sendAndCloseAfter(vector<uchar>& data) {
+    return send(data);
+}
+
 // Helper: pull pending data from JS read-loop buffer into rxBuffer.
 static void drainFromJS(int index) {
     EM_ASM({
@@ -204,7 +209,7 @@ shared_ptr<SerialDevice> SerialCommunicationManagerImp::createSerialDeviceTTY(
 }
 
 shared_ptr<SerialDevice> SerialCommunicationManagerImp::createSerialDeviceCommand(
-    string, string, vector<string>, vector<string>, string) { return nullptr; }
+    string, string, vector<string>, vector<string>, string, bool) { return nullptr; }
 shared_ptr<SerialDevice> SerialCommunicationManagerImp::createSerialDeviceFile(string, string) { return nullptr; }
 shared_ptr<SerialDevice> SerialCommunicationManagerImp::createSerialDeviceSimulator() { return nullptr; }
 shared_ptr<SerialDevice> SerialCommunicationManagerImp::createSerialDeviceSocket(string, string) { return nullptr; }
@@ -344,10 +349,10 @@ void SerialCommunicationManagerImp::tickCallbacks() {
 }
 
 // ── Drain disconnect events from JS ──────────────────
-// ── Data-only tick: for use inside Semaphore::wait ───
+// ── Data-only tick: for use inside ResponseWaiter::wait ───
 // Processes incoming serial data and connect/disconnect events, but
 // deliberately skips fireTimers() to prevent recursive HOT_PLUG_DETECTOR
-// invocations while a device probe (which itself blocks in Semaphore::wait)
+// invocations while a device probe (which itself blocks in ResponseWaiter::wait)
 // is already executing.  Each nested detection adds ASYNCIFY frames; without
 // this guard the 1 MB buffer overflows, producing "function signature mismatch".
 void SerialCommunicationManagerImp::tickDataOnly() {
@@ -419,7 +424,7 @@ void SerialCommunicationManagerImp::drainConnects() {
 // ── Fire due timers ──────────────────────────────────
 void SerialCommunicationManagerImp::fireTimers() {
     // Re-entrancy guard: a timer callback (e.g. HOT_PLUG_DETECTOR) may call
-    // Semaphore::wait → tickDataOnly (not tickCallbacks), but if something
+    // ResponseWaiter::wait → tickDataOnly (not tickCallbacks), but if something
     // else triggers tickCallbacks while a timer is running, prevent a second
     // round of timer dispatches — each nesting adds ASYNCIFY frames that can
     // overflow the 1 MB buffer and produce "function signature mismatch".

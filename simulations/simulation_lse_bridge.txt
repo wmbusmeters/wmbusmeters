@@ -1,0 +1,3 @@
+# LSE bridge frame (C-field 0xc4) carrying a complete inner wMBus telegram
+# starting at offset 18 with its own length byte and no trailing CRC.
+telegram=|43C465B257604000F0DBA2_8311004259C700314465320316448834087A1C0000000B6E9102004B6E831300426C3F3C326CFFFF046D1A155A3982046C5F388B046E910200|

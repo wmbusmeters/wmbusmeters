@@ -125,23 +125,6 @@ build/wmbusmeters --format=json 4E4401061010101002027A00004005_2F2F0E03504069150
 
 (issue #1797)
 
-## A wired M-Bus telegram prints rssi_dbm 0
-
-Telegrams from a wired M-Bus device are created with rssi 0 (`src/mbus_rawtty.cc`) and
-`MeterCommonImplementation` prints `rssi_dbm` whenever the device is set, so every wired reading
-has `"rssi_dbm":0`, also in `METER_RSSI_DBM` and the fields output. The agreement in the issue is
-to omit `rssi_dbm` when the device did not supply a value (wired M-Bus, cul without rssi). It
-also collides with a driver field of the same name: minomess decodes the gateway RSSI record
-`01FD71` as `rssi_dbm`, and the JSON then gets two renamed keys:
-
-```sh
-echo 685F5F6808007220333615496A0116A20000000C1397750500026C513A82046C413A8C0413AADB00008D0493132C33FED0D200A6CD007EC8009CC10048BA00FAB3009BAD00D2A80028A2004F9B00F694009B8F00F9890048860002FD17000001FD71AAE616 | xxd -r -p > /tmp/f.bin
-build/wmbusmeters --format=json 'BUS1=mbus:CMD(sleep 1; cat /tmp/f.bin; sleep 3)' Water minomess 15363320 NOKEY
-# {...,"rssi_dbm[0]":-86,...,"device":"BUS1","rssi_dbm[1]":0}
-```
-
-(issue #1659)
-
 ## Gateway records are decoded only by minomess
 
 A wireless to wired M-Bus gateway (eg RelAir R2M) appends the RSSI (`01FD71`) and the age
@@ -149,8 +132,7 @@ A wireless to wired M-Bus gateway (eg RelAir R2M) appends the RSSI (`01FD71`) an
 minomess has `use = rssi_dbm` and `use = actuality_duration_s` in its library section; other
 drivers ignore the records. The plan in the issue is to add such fields to any meter from the
 configuration (a template in the new xmq config format, eg `template = uses_gateway`) instead of
-from every driver, which also needs the name collision with the telegram `rssi_dbm` of the TODO
-entry above solved.
+from every driver.
 
 ```sh
 build/wmbusmeters --analyze 685F5F6808007220333615496A0116A20000000C1397750500026C513A82046C413A8C0413AADB00008D0493132C33FED0D200A6CD007EC8009CC10048BA00FAB3009BAD00D2A80028A2004F9B00F694009B8F00F9890048860002FD17000001FD71AAE616

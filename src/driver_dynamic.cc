@@ -239,6 +239,16 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
         sel.reset(s);
         if (rc != XMQ_OK) throw_driver_select_error(doc, s);
         while (xmqSelectionNext(s, &node)) add_flag(q, node, di);
+        rc = xmqSelect(doc, "/driver/fields/field/action", &s);
+        sel.reset(s);
+        if (rc != XMQ_OK) throw_driver_select_error(doc, s);
+        while (xmqSelectionNext(s, &node))
+        {
+            const char *val = NULL;
+            rc = xmqGetStringRel(q, ".", node, &val);
+            if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(q, file);
+            if (val && string(val) == "ExtractAsTelegram") di->setHasExtractAsTelegram(true);
+        }
         sel.reset();
 
         if (!deprecated_by)
@@ -546,7 +556,7 @@ void DriverDynamic::add_field(XMQDoc *doc, XMQQuery *q, XMQNode *field, DriverDy
     if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(q, dd->fileName());
     Change change = check_field_change(quantity, change_s, dd);
 
-    // Text fields are either version strings or lookups from status bits.
+    // Text and Hex fields are non-numeric string fields.
     // All other fields are numeric, ie they have a unit. This also includes date and datetime.
     bool is_numeric = !nonNumericQuantity(quantity);
 
@@ -611,6 +621,27 @@ void DriverDynamic::add_field(XMQDoc *doc, XMQQuery *q, XMQNode *field, DriverDy
     const char *deprecated_by = NULL;
     rc = xmqGetStringRel(q, "deprecated_by", field, &deprecated_by);
     if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(q, dd->fileName());
+
+    // Optional field action (e.g. ExtractAsTelegram).
+    FieldAction field_action = FieldAction::None;
+    const char *action_s = NULL;
+    rc = xmqGetStringRel(q, "action", field, &action_s);
+    if (rc != XMQ_OK && rc != XMQ_ERROR_NOT_FOUND) throw_driver_lookup_error(q, dd->fileName());
+    if (action_s)
+    {
+        if (string(action_s) == "ExtractAsTelegram")
+        {
+            field_action = FieldAction::ExtractAsTelegram;
+        }
+        else
+        {
+            warning("(driver) error in %s, action cannot be %s\n"
+                    "Allowed values are ExtractAsTelegram.\n",
+                    dd->fileName().c_str(),
+                    action_s);
+            throw 1;
+        }
+    }
 
     // The info fields explains what the value is for. Ie. is storage 1 the previous day or month value etc.
     const char *info_s = NULL;
@@ -918,6 +949,14 @@ void DriverDynamic::add_field(XMQDoc *doc, XMQQuery *q, XMQNode *field, DriverDy
             if (use_tpl_aes_cbc_iv_payload_transform)
             {
                 dd->lastAddedField()->setTPLAESCBCIVPayloadTransform(payload_offset, payload_length, tpl_acc_offset);
+            }
+            if (quantity == Quantity::Hex)
+            {
+                dd->lastAddedField()->setQuantity(Quantity::Hex);
+            }
+            if (field_action != FieldAction::None)
+            {
+                dd->lastAddedField()->setAction(field_action);
             }
         }
     }

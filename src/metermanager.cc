@@ -337,6 +337,39 @@ public:
                 }
             }
         }
+        if (!handled && !exact_id_match && about.extract_depth < 4)
+        {
+            Telegram t;
+            t.about = about;
+            if (t.parseHeader(input_frame))
+            {
+                DriverInfo di = pickMeterDriver(&t);
+                if (di.name().str() != "" && di.hasExtractAsTelegram())
+                {
+                    // Tell the listeners about the outer telegram before the inner telegram is extracted.
+                    for (auto f : telegram_listeners_)
+                    {
+                        f(about, input_frame);
+                    }
+
+                    MeterInfo mi;
+                    mi.name = di.name().str();
+                    mi.driver_name = di.name();
+                    AddressExpression ae;
+                    ae.id = "*";
+                    mi.address_expressions.push_back(ae);
+                    auto extractor = createMeter(&mi);
+                    extractor->setMeterManager(this);
+                    AboutTelegram ext_about = about;
+                    ext_about.only_extract = true;
+                    vector<Address> ext_addresses;
+                    bool ext_match = false;
+                    bool ext_handled = extractor->handleTelegram(ext_about, input_frame, simulated, &ext_addresses, &ext_match);
+                    // The listeners have already been invoked, do not fall through to them.
+                    return ext_match && ext_handled;
+                }
+            }
+        }
         for (auto f : telegram_listeners_)
         {
             f(about, input_frame);

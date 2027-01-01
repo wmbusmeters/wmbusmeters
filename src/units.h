@@ -57,6 +57,7 @@
     X(RelativeHumidity,RH)    \
     X(HCA,HCA)                \
     X(Text,TXT)               \
+    X(Hex,TXT)                \
     X(Angle,DEGREE)           \
     X(Dimensionless,COUNTER)  \
     X(Flags,TXT)  \

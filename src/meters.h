@@ -171,6 +171,7 @@ private:
     std::vector<std::string> default_fields_;
     int force_mfct_index_ = -1; // Used for meters not declaring mfct specific data using the dif 0f.
     bool has_process_content_ = false; // Mark this driver as having mfct specific decoding.
+    bool has_extract_as_telegram_ = false; // Mark this driver as extracting wrapped telegrams.
     std::string media_type_; // Override the media string derived from dll_type (for non-standard type bytes).
     std::shared_ptr<XMQDoc> dynamic_driver_ {}; // Configuration loaded from driver file.
     std::string dynamic_file_name_; // Name of actual loaded driver file.
@@ -247,6 +248,8 @@ public:
     bool isCloseEnoughMedia(uchar type);
     int forceMfctIndex() { return force_mfct_index_; }
     bool hasProcessContent() { return has_process_content_; }
+    void setHasExtractAsTelegram(bool b) { has_extract_as_telegram_ = b; }
+    bool hasExtractAsTelegram() { return has_extract_as_telegram_; }
 
     void errorInDriver(const std::string& msg)
     {
@@ -339,6 +342,11 @@ PrintProperties toPrintProperties(std::string s);
 
 #define DEFAULT_PRINT_PROPERTIES 0
 
+enum class FieldAction {
+    None,
+    ExtractAsTelegram
+};
+
 struct FieldInfo
 {
     ~FieldInfo();
@@ -426,6 +434,9 @@ struct FieldInfo
     int decimals() { return decimals_; }
     void setChange(Change c) { change_ = c; }
     Change getChange() { return change_; }
+    void setAction(FieldAction a) { action_ = a; }
+    FieldAction action() const { return action_; }
+    void setQuantity(Quantity q) { xuantity_ = q; display_unit_ = defaultUnitForQuantity(q); }
     void setTPLAESCBCIVPayloadTransform(int payload_offset, int payload_length, int tpl_acc_offset)
     {
         has_tpl_aes_cbc_iv_payload_transform_ = true;
@@ -487,6 +498,7 @@ private:
     // If set, this extracted value is treated as null (no data).
     bool has_null_value_ {};
     double null_value_ {};
+    FieldAction action_ { FieldAction::None };
 
     // The maximum number of decimals printed, see valueToString.
     int decimals_ { DEFAULT_DECIMALS };

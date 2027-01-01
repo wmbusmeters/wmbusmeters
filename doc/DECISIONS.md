@@ -285,3 +285,15 @@ A numeric field prints at most `decimals` decimals (0-15, default 6 as before), 
 A mode 5 content that begins with 2f2f is still encrypted if the key that would be used decrypts its
 first block into 2f2f, unless its encrypted blocks end with 2f2f, the fillers of a decrypted content.
 With a key in use an already decrypted content without such fillers is misjudged one time in 65536.
+
+## D56 2026-12-30 Both the outer and the extracted inner telegram are logged
+
+`--logtelegrams` logs a telegram and the telegram extracted from it (`action = ExtractAsTelegram`). Extracted
+telegrams pass the same duplicate check as received telegrams, so a replay of the log, or the same telegram
+relayed by two bridges, gives one reading.
+
+## D57 2026-12-30 Duplicates are only ignored for 5 minutes
+
+Duplicates have technical causes (repeaters, several dongles, replayed logs) and arrive quickly. Some meters always
+send the same telegram, so an identical telegram is accepted again 5 minutes (`--ignoreduplicatestimelimit`) after
+the last accepted one, dropped telegrams do not extend the time. The last 100 telegrams are remembered.

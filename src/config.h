@@ -96,13 +96,13 @@ struct Configuration
     bool use_logfile {};
     bool use_stderr_for_log = true; // Default is to use stderr for logging.
     bool ignore_duplicate_telegrams = true; // Default is to ignore duplicates.
+    int  ignore_duplicates_time_limit = DEFAULT_IGNORE_DUPLICATES_TIME_LIMIT; // Seconds until an identical telegram is accepted again.
     TelegramDetails telegram_details = TelegramDetails::NEVER;
     bool add_telegram_hex = false; // Add hex=... with (decrypted) telegram hex data.
     bool add_telegram_structured = false; // Add structured{status_flags{...}...}
     std::string logfile;
     XMQContentType output_format {};
     bool pretty_print_output {};
-    bool colorize_output {};
     int  pollinterval {}; // Time between polling of mbus meters.
     bool poll_on_start {true}; // Poll mbus meters directly after startup (default), false waits a full pollinterval.
     IdentityMode identity_mode {}; // How to group meters identities into state objects.

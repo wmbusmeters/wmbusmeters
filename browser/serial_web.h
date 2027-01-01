@@ -47,6 +47,7 @@ struct SerialDeviceImp : public SerialDevice
     bool open(bool fail_if_not_ok) override;
     void close() override;
     bool send(vector<uchar>& data) override;
+    bool sendAndCloseAfter(vector<uchar>& data) override;
     int receive(vector<uchar>* out) override;
     bool working() override;
     string device() override;
@@ -107,7 +108,8 @@ struct SerialCommunicationManagerImp : public SerialCommunicationManager
     // SerialCommunicationManager Interface
     shared_ptr<SerialDevice> createSerialDeviceTTY(string dev, int baud_rate, PARITY parity, string purpose) override;
     shared_ptr<SerialDevice> createSerialDeviceCommand(string identifier, string command, vector<string> args,
-                                                       vector<string> envs, string purpose) override;
+                                                       vector<string> envs, string purpose,
+                                                       bool bidirectional = false) override;
     shared_ptr<SerialDevice> createSerialDeviceFile(string file, string purpose) override;
     shared_ptr<SerialDevice> createSerialDeviceSimulator() override;
     shared_ptr<SerialDevice> createSerialDeviceSocket(string path, string purpose) override;
@@ -138,7 +140,7 @@ struct SerialCommunicationManagerImp : public SerialCommunicationManager
     // drain disconnects, fire timers, check pending data
     void tickCallbacks();
 
-    // Called from Semaphore::wait — only drains data, does NOT fire timers.
+    // Called from ResponseWaiter::wait — only drains data, does NOT fire timers.
     // Avoids recursive device-detection while a probe is already in progress.
     void tickDataOnly();
 

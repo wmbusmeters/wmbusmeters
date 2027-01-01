@@ -506,6 +506,17 @@ void handleIgnoreDuplicateTelegrams(Configuration *c, string value)
     }
 }
 
+void handleIgnoreDuplicatesTimeLimit(Configuration *c, string value)
+{
+    int limit = value.length() > 0 ? parseTime(value) : 0;
+    if (limit <= 0)
+    {
+        warning("Not a valid time limit for ignoring duplicates. \"%s\"\n", value.c_str());
+        return;
+    }
+    c->ignore_duplicates_time_limit = limit;
+}
+
 void handleAddTelegramDetails(Configuration *c, string value)
 {
     if (value == "never")
@@ -962,6 +973,7 @@ static void handleGlobalConfigKey(Configuration *c, string key, string value)
     else if (key == "nonet") handleNoNet(c, value);
     else if (key == "basicauth") handleBasicAuth(c, value);
     else if (key == "ignoreduplicates") handleIgnoreDuplicateTelegrams(c, value);
+    else if (key == "ignoreduplicatestimelimit") handleIgnoreDuplicatesTimeLimit(c, value);
     else if (key == "addtelegramdetails") handleAddTelegramDetails(c, value);
     else if (key == "addtelegramhex") handleAddTelegramHex(c, value);
     else if (key == "addtelegramstructured") handleAddTelegramStructured(c, value);

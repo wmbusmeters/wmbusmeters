@@ -24,8 +24,7 @@ do
 done
 [ "$1" = tx ] || [ "$1" = modes ] && exit 0
 printf 'efr32_dongle.sh link modes set\n' >&2
-# Give wmbusmeters time to finish its setup, as a real meter would.
-sleep 1
+# Send the frames immediately, a telegram received while wmbusmeters finishes its setup must not be lost.
 # T1 frame A, apator162 88888888 (from tests/rtlwmbus_water.sh).
 printf 'RX:1000:-71:T:A:6E44010688888888050729827A85006085BC2630713819512EB4CD87CB05FBA554FB43F67CF9654A68EE8E19408896BF160DF752E716238292E8AF1AC2098620CE712EE561D743602466915E42F1105D9C67CD9082A54504E4F099E65A7656B930C73A30F94E775122D2FDF074B5035CFAA7E0050BF302612FAAE03A77989B\n'
 printf '#a log line\n'

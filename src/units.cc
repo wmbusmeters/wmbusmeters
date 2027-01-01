@@ -998,5 +998,5 @@ Change defaultChangeForQuantity(Quantity q)
 
 bool nonNumericQuantity(Quantity q)
 {
-    return q == Quantity::Text || q == Quantity::Flags;
+    return q == Quantity::Text || q == Quantity::Flags || q == Quantity::Hex;
 }
