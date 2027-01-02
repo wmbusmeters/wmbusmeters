@@ -328,3 +328,9 @@ A telegram from a wired M-Bus device was printed with `"rssi_dbm":0`, although t
 (#1659), and the gateway rssi decoded by minomess was renamed to `rssi_dbm[0]`. `rssi_dbm`, `METER_RSSI_DBM` and
 `TELEGRAM_RSSI_DBM` are now left out for wired telegrams, a selected `rssi_dbm` field prints null unless the driver
 has such a field. Telegrams from radio devices are printed as before.
+
+## 2026-12: Correct hour and minute in the apator162 meter_datetime
+
+The new meter_datetime read the hour and minute from the wrong bits, so the time jumped 8 minutes for each real
+minute and could roll over to the next day (#2221). The minute is the low 6 bits of the first byte; the hour is
+its top 2 bits (low part) and the top 3 bits of the second byte (high part). The other date bits were right.

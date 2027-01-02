@@ -12,7 +12,7 @@ TESTNAME="Test efr32 dongle: set link modes, receive frame A and B with crcs"
 TESTRESULT="ERROR"
 
 cat > $TEST/test_expected.txt <<EOT
-{"_":"telegram","media":"water","driver":"apator162","name":"ApWater","id":"88888888","meter_datetime":"2020-01-11 01:02","operating_time_d":386,"target_m3":4.848,"target_h1_m3":4.809,"target_h10_m3":0.043,"target_h11_m3":0.043,"target_h2_m3":4.461,"target_h3_m3":3.794,"target_h4_m3":2.549,"target_h5_m3":1.203,"target_h6_m3":0.109,"target_h7_m3":0.043,"target_h8_m3":0.043,"target_h9_m3":0.043,"total_m3":4.848,"timestamp":"1111-11-11T11:11:11Z","device":"efr32","rssi_dbm":-71}
+{"_":"telegram","media":"water","driver":"apator162","name":"ApWater","id":"88888888","meter_datetime":"2020-01-10 11:08","operating_time_d":386,"target_m3":4.848,"target_h1_m3":4.809,"target_h10_m3":0.043,"target_h11_m3":0.043,"target_h2_m3":4.461,"target_h3_m3":3.794,"target_h4_m3":2.549,"target_h5_m3":1.203,"target_h6_m3":0.109,"target_h7_m3":0.043,"target_h8_m3":0.043,"target_h9_m3":0.043,"total_m3":4.848,"timestamp":"1111-11-11T11:11:11Z","device":"efr32","rssi_dbm":-71}
 {"_":"telegram","media":"cold water","driver":"kamwater","name":"MyTapWater","id":"76348799","min_external_temperature_last_month_c":19,"min_flow_temperature_last_month_c":127,"target_m3":6.408,"total_m3":6.408,"current_status":"DRY","current_status_deprecated_by":"status, update before 2026-12-01","status":"DRY","time_bursting":"","time_dry":"22-31 days","time_leaking":"","time_reversed":"","timestamp":"1111-11-11T11:11:11Z","device":"efr32","rssi_dbm":-62}
 EOT
 
